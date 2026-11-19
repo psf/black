@@ -16,7 +16,7 @@
 - Skip Jupyter notebooks whose `kernelspec` declares a non-Python language when the
   optional `language_info` metadata is missing (#5832)
 - Fix `--line-ranges` over-indenting comments outside the selected ranges when their
-  block is reindented and the file uses 2-space or tab indentation (#XXXX)
+  block is reindented and the file uses 2-space or tab indentation (#5716)
 
 ### Preview style
 
