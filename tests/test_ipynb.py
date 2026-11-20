@@ -655,17 +655,17 @@ def _notebook_with_metadata(metadata: dict[str, object]) -> str:
         "outputs": [],
         "source": ["x=1"],
     }
-    return json.dumps(
-        {"cells": [cell], "metadata": metadata, "nbformat": 4, "nbformat_minor": 5}
-    )
+    return json.dumps({
+        "cells": [cell], "metadata": metadata, "nbformat": 4, "nbformat_minor": 5
+    })
 
 
 def test_non_python_notebook_from_kernelspec() -> None:
     # `language_info` is optional; without it, the kernelspec still says the
     # notebook is not Python.
-    content = _notebook_with_metadata(
-        {"kernelspec": {"display_name": "R", "language": "R", "name": "ir"}}
-    )
+    content = _notebook_with_metadata({
+        "kernelspec": {"display_name": "R", "language": "R", "name": "ir"}
+    })
 
     with pytest.raises(NothingChanged):
         format_file_contents(content, fast=True, mode=JUPYTER_MODE)
