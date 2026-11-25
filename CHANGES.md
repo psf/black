@@ -13,6 +13,9 @@
 
 <!-- Changes that affect Black's stable style -->
 
+- Fix `--line-ranges` producing invalid code when a decorated one-line `def` or `class`
+  outside the selected lines is indented with 2 spaces or tabs (#5747)
+
 ### Preview style
 
 <!-- Changes that affect Black's preview style -->
