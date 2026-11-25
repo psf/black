@@ -15,6 +15,8 @@
 
 - Skip Jupyter notebooks whose `kernelspec` declares a non-Python language when the
   optional `language_info` metadata is missing (#5832)
+- Fix `--line-ranges` producing invalid code when a decorated one-line `def` or `class`
+  outside the selected lines is indented with 2 spaces or tabs (#5747)
 
 ### Preview style
 
