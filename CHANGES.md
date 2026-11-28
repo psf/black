@@ -250,6 +250,8 @@
   library and formats several files in parallel (#5690)
 - Return an empty diff from `BlackDClient.format_code` with `diff=True` when the code is
   already formatted, instead of the unchanged source code (#5730)
+- Write the source back to stdout when `blackd-format -` can't format it, as `black -`
+  does, instead of writing nothing (#5763)
 
 ### Integrations
 

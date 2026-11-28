@@ -128,6 +128,7 @@ def diff(a: str, b: str, a_name: str, b_name: str) -> str:
 
 
 def format_one(src: str, args: argparse.Namespace, headers: dict[str, str]) -> Result:
+    data = b""
     try:
         if src == "-":
             data = sys.stdin.buffer.read()
@@ -146,7 +147,8 @@ def format_one(src: str, args: argparse.Namespace, headers: dict[str, str]) -> R
         then = datetime.now(timezone.utc)
         formatted = request_format(args.url, data, encoding, headers, args.timeout)
     except (OSError, SyntaxError, BlackdError) as e:
-        return Result(src, Changed.ERROR, message=str(e))
+        output = data if src == "-" else ""
+        return Result(src, Changed.ERROR, output=output, message=str(e))
 
     if formatted is None:
         return Result(src, Changed.NO, output=data if src == "-" else "")
@@ -312,16 +314,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         results = list(pool.map(lambda src: format_one(src, args, headers), args.src))
 
     for result in results:
-        if result.changed is Changed.ERROR:
-            print(
-                f"error: cannot format {result.src}: {result.message}", file=sys.stderr
-            )
-            continue
         if isinstance(result.output, bytes):
             if not (args.check or args.diff):
                 sys.stdout.buffer.write(result.output)
         elif result.output:
             sys.stdout.write(result.output)
+        if result.changed is Changed.ERROR:
+            print(
+                f"error: cannot format {result.src}: {result.message}", file=sys.stderr
+            )
+            continue
         if not args.quiet and result.changed is Changed.YES and result.src != "-":
             verb = "would reformat" if args.check or args.diff else "reformatted"
             print(f"{verb} {result.src}", file=sys.stderr)
