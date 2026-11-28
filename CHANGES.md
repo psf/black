@@ -179,6 +179,9 @@
   targeting Python 3.9 or older (#5619)
 - Fix crash when a dict value is a walrus wrapped in redundant parentheses, such as
   `{1: ((a := 1))}` (#5727)
+- Fix the unstable `string_processing` feature producing invalid code for t-strings. It
+  no longer splits a long t-string inside an interpolation, or merges t-strings when
+  that would mean escaping a quote in an interpolation (#XXXX)
 
 ### Configuration
 
