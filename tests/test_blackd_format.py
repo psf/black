@@ -258,6 +258,21 @@ def test_stdin(
 
 
 @pytest.mark.blackd
+def test_stdin_echoes_source_when_formatting_fails(
+    blackd_url: str,
+    monkeypatch: pytest.MonkeyPatch,
+    capsysbinary: pytest.CaptureFixture[bytes],
+) -> None:
+    stdin = io.TextIOWrapper(io.BytesIO(b"def f(:\n"), encoding="utf-8")
+    monkeypatch.setattr(sys, "stdin", stdin)
+
+    code = blackd_format.main([f"--url={blackd_url}", "-q", "-"])
+
+    assert code == 123
+    assert capsysbinary.readouterr().out == b"def f(:\n"
+
+
+@pytest.mark.blackd
 def test_options_reach_blackd(blackd_url: str, tmp_path: Path) -> None:
     src = tmp_path / "a.py"
     src.write_bytes("x = [1, 2, 3]\n".encode())
