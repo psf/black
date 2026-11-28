@@ -181,7 +181,7 @@
   `{1: ((a := 1))}` (#5727)
 - Fix the unstable `string_processing` feature producing invalid code for t-strings. It
   no longer splits a long t-string inside an interpolation, or merges t-strings when
-  that would mean escaping a quote in an interpolation (#XXXX)
+  that would mean escaping a quote in an interpolation (#5764)
 
 ### Configuration
 
