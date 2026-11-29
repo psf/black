@@ -197,6 +197,8 @@
   (#5513)
 - Treat an unreadable cache file as a cache miss instead of failing the formatting run
   with a "cannot format" error (#5641)
+- Honor a negation in a nested `.gitignore` that re-includes a path excluded by an
+  ancestor `.gitignore`, matching git's deepest-file-wins precedence (#5772)
 
 - Reject non-positive `--line-length` values on the command line and in `pyproject.toml`
   instead of silently formatting with them (#5664)
