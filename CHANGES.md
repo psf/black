@@ -16,6 +16,9 @@
 
 <!-- Changes that affect Black's stable style -->
 
+- Format explicit `.pyi` files as stubs in `blackd-format` unless a mode is given
+  explicitly (#5771)
+
 - Fix `--line-ranges` inserting extra blank lines into top-level `async def`,
   `async with`, and `async for` statements whose headers use `# fmt: skip` (#5703)
 
