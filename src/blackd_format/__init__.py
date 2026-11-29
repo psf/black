@@ -143,6 +143,8 @@ def format_one(src: str, args: argparse.Namespace, headers: dict[str, str]) -> R
             if not newline:
                 body = b""
         encoding = tokenize.detect_encoding(io.BytesIO(body).readline)[0]
+        if not args.pyi and not args.target_versions and src.endswith(".pyi"):
+            headers = {**headers, "X-Python-Variant": "pyi"}
         then = datetime.now(timezone.utc)
         formatted = request_format(args.url, data, encoding, headers, args.timeout)
     except (OSError, SyntaxError, BlackdError) as e:
