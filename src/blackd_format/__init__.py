@@ -19,6 +19,7 @@ from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from enum import Enum
+from pathlib import Path
 from typing import NamedTuple
 
 DEFAULT_URL = "http://localhost:45484"
@@ -46,14 +47,14 @@ class BlackdError(Exception):
     pass
 
 
-def build_headers(args: argparse.Namespace) -> dict[str, str]:
+def build_headers(args: argparse.Namespace, src: str) -> dict[str, str]:
     headers = {"X-Protocol-Version": "1"}
     if args.line_length is not None:
         headers["X-Line-Length"] = str(args.line_length)
-    if args.pyi:
-        headers["X-Python-Variant"] = "pyi"
-    elif args.target_versions:
+    if args.target_versions:
         headers["X-Python-Variant"] = ",".join(args.target_versions)
+    elif args.pyi or Path(src).suffix == ".pyi":
+        headers["X-Python-Variant"] = "pyi"
     if args.skip_source_first_line:
         headers["X-Skip-Source-First-Line"] = "yes"
     if args.skip_string_normalization:
@@ -127,7 +128,7 @@ def diff(a: str, b: str, a_name: str, b_name: str) -> str:
     return "".join(lines)
 
 
-def format_one(src: str, args: argparse.Namespace, headers: dict[str, str]) -> Result:
+def format_one(src: str, args: argparse.Namespace) -> Result:
     try:
         if src == "-":
             data = sys.stdin.buffer.read()
@@ -144,6 +145,7 @@ def format_one(src: str, args: argparse.Namespace, headers: dict[str, str]) -> R
                 body = b""
         encoding = tokenize.detect_encoding(io.BytesIO(body).readline)[0]
         then = datetime.now(timezone.utc)
+        headers = build_headers(args, src)
         formatted = request_format(args.url, data, encoding, headers, args.timeout)
     except (OSError, SyntaxError, BlackdError) as e:
         return Result(src, Changed.ERROR, message=str(e))
@@ -307,9 +309,8 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
-    headers = build_headers(args)
     with ThreadPoolExecutor(max_workers=min(args.workers, len(args.src))) as pool:
-        results = list(pool.map(lambda src: format_one(src, args, headers), args.src))
+        results = list(pool.map(lambda src: format_one(src, args), args.src))
 
     for result in results:
         if result.changed is Changed.ERROR:

@@ -53,7 +53,7 @@ def test_build_headers() -> None:
         "--fast",
         "f.py",
     ])
-    assert blackd_format.build_headers(args) == {
+    assert blackd_format.build_headers(args, "f.py") == {
         "X-Protocol-Version": "1",
         "X-Line-Length": "100",
         "X-Python-Variant": "py311,py312",
@@ -69,12 +69,12 @@ def test_build_headers() -> None:
 
 def test_build_headers_defaults() -> None:
     args = blackd_format.parse_args(["f.py"])
-    assert blackd_format.build_headers(args) == {"X-Protocol-Version": "1"}
+    assert blackd_format.build_headers(args, "f.py") == {"X-Protocol-Version": "1"}
 
 
 def test_build_headers_pyi() -> None:
-    args = blackd_format.parse_args(["--pyi", "f.pyi"])
-    assert blackd_format.build_headers(args)["X-Python-Variant"] == "pyi"
+    args = blackd_format.parse_args(["--pyi", "f.py"])
+    assert blackd_format.build_headers(args, "f.py")["X-Python-Variant"] == "pyi"
 
 
 @pytest.mark.parametrize(
@@ -223,6 +223,40 @@ def test_check_unchanged(blackd_url: str, tmp_path: Path) -> None:
     src = tmp_path / "a.py"
     src.write_bytes(FORMATTED.encode())
     assert blackd_format.main([f"--url={blackd_url}", "--check", str(src)]) == 0
+
+
+@pytest.mark.blackd
+@pytest.mark.parametrize(
+    "options, changes_stub",
+    [([], False), (["--target-version", "py311"], True)],
+)
+def test_checks_python_and_stub_files(
+    blackd_url: str,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    options: list[str],
+    changes_stub: bool,
+) -> None:
+    source = b"class Foo: ...\nclass Bar: ...\n"
+    module = tmp_path / "example.py"
+    stub = tmp_path / "example.pyi"
+    module.write_bytes(source)
+    stub.write_bytes(source)
+
+    assert (
+        blackd_format.main([
+            f"--url={blackd_url}",
+            "--check",
+            "--diff",
+            *options,
+            str(module),
+            str(stub),
+        ])
+        == 1
+    )
+    out = capsys.readouterr().out
+    assert f"--- {module}\t" in out
+    assert (f"--- {stub}\t" in out) == changes_stub
 
 
 @pytest.mark.blackd

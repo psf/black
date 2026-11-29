@@ -77,6 +77,9 @@ the request headers described below. Unlike _Black_, `blackd-format` does not re
 explicitly. It exits with 1 when `--check` finds files that would change, and with 123
 when any file could not be formatted.
 
+The client uses stub formatting for `.pyi` files unless you pass `--target-version`.
+Pass `--pyi` to format all inputs, including stdin, as stubs.
+
 ```{program-output} blackd-format --help
 
 ```
