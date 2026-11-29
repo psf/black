@@ -248,7 +248,8 @@
 - Fix blackd startup on Windows with more than 61 logical CPUs (#5667)
 - Add `blackd-format`, a command-line client for blackd that only uses the standard
   library and formats several files in parallel (#5690)
-- Detect `.pyi` files automatically in `blackd-format` when no target version is set (#5770)
+- Detect `.pyi` files automatically in `blackd-format` when no target version is set
+  (#5770)
 - Return an empty diff from `BlackDClient.format_code` with `diff=True` when the code is
   already formatted, instead of the unchanged source code (#5730)
 
