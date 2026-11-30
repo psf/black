@@ -17,8 +17,8 @@
 <!-- Changes that affect Black's stable style -->
 
 - Fix `--line-ranges` miscalculating line numbers when files contain non-newline
-  separators (such as form feeds or Unicode line/paragraph separators) or CR-only
-  line endings (#5773)
+  separators (such as form feeds or Unicode line/paragraph separators) or CR-only line
+  endings (#5773)
 - Fix `--line-ranges` inserting extra blank lines into top-level `async def`,
   `async with`, and `async for` statements whose headers use `# fmt: skip` (#5703)
 
