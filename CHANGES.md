@@ -145,9 +145,9 @@
   (#5513)
 - Treat an unreadable cache file as a cache miss instead of failing the formatting run
   with a "cannot format" error (#5641)
-- Infer the right target versions from a patch-level compatible-release specifier such as
-  `~=3.9.1`, which previously widened the inferred range from Python 3.9 to Python 3.9
-  through 3.15 (#5775)
+- Infer the right target versions from a patch-level compatible-release specifier such
+  as `~=3.9.1`, which previously widened the inferred range from Python 3.9 to Python
+  3.9 through 3.15 (#5775)
 
 ### Packaging
 
