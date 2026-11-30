@@ -2853,6 +2853,46 @@ class BlackTestCase(BlackBaseTestCase):
             == "x = 1\n"
         )
 
+    def test_line_ranges_with_non_newline_separators(self) -> None:
+        # Form feeds and other Unicode separators that str.splitlines() splits
+        # on are not Python line breaks and must not shift --line-ranges onto
+        # unselected lines or defeat trailing-blank-line removal.
+        source_page_break = "\x0c\ndef foo(x,y):\n  return x+y\nb=1\n"
+        expected_page_break = "\x0c\ndef foo(x, y):\n    return x + y\n\n\nb=1\n"
+        assert (
+            black.format_str(source_page_break, mode=black.FileMode(), lines=[(2, 3)])
+            == expected_page_break
+        )
+
+        unformatted = 'print ( "format me" )\n'
+        formatted = 'print("format me")\n'
+        for sep in ("\x0c", "\u2028"):
+            source_disjoint = f'sep = "{sep}"\n' + unformatted * 4
+            expected_disjoint = (
+                f'sep = "{sep}"\n' + formatted + unformatted + formatted + unformatted
+            )
+            assert (
+                black.format_str(
+                    source_disjoint, mode=black.FileMode(), lines=[(2, 2), (4, 4)]
+                )
+                == expected_disjoint
+            )
+
+            source_trailing = f'a = "{sep}"\nx=1\n\n'
+            assert (
+                black.format_str(source_trailing, mode=black.FileMode(), lines=[(2, 3)])
+                == f'a = "{sep}"\nx = 1\n'
+            )
+            assert (
+                black.format_str(source_trailing, mode=black.FileMode(), lines=[(2, 2)])
+                == f'a = "{sep}"\nx = 1\n\n'
+            )
+
+        assert (
+            black.format_str("a=1\rb=2\r", mode=black.FileMode(), lines=[(2, 2)])
+            == "a=1\rb = 2\r"
+        )
+
     def test_line_ranges_with_multiple_sources(self) -> None:
         with TemporaryDirectory() as workspace:
             test1_file = Path(workspace) / "test1.py"
