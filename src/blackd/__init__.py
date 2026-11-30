@@ -253,6 +253,8 @@ def parse_mode(headers: MultiMapping[str]) -> black.Mode:
         line_length = int(headers.get(LINE_LENGTH_HEADER, black.DEFAULT_LINE_LENGTH))
     except ValueError:
         raise HeaderError("Invalid line length header value") from None
+    if line_length < 1:
+        raise HeaderError(f"{LINE_LENGTH_HEADER} must be a positive integer")
 
     if PYTHON_VARIANT_HEADER in headers:
         value = headers[PYTHON_VARIANT_HEADER]
