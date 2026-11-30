@@ -70,7 +70,15 @@ from black.mode import (
 from black.mode import Mode as Mode  # re-exported
 from black.mode import Preview, TargetVersion, supports_feature
 from black.nodes import STARS, is_simple_decorator_expression, syms
-from black.output import color_diff, diff, dump_to_file, err, ipynb_diff, out
+from black.output import (
+    _splitlines_no_ff,
+    color_diff,
+    diff,
+    dump_to_file,
+    err,
+    ipynb_diff,
+    out,
+)
 from black.parsing import (  # noqa F401
     ASTSafetyError,
     InvalidInput,
@@ -1512,8 +1520,8 @@ def _restore_unselected_trailing_blank_lines(
     lines: Collection[tuple[int, int]],
 ) -> str:
     """Restore trailing whitespace-only lines outside requested line ranges."""
-    src_lines = src_contents.splitlines(keepends=True)
-    dst_lines = dst_contents.splitlines(keepends=True)
+    src_lines = _splitlines_no_ff(src_contents)
+    dst_lines = _splitlines_no_ff(dst_contents)
     if len(dst_lines) >= len(src_lines):
         return dst_contents
 

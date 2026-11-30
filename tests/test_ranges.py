@@ -328,3 +328,27 @@ def test_sanitize(
     3.   arg2, arg3):
     4.   pass"""
     assert sanitized == sanitized_lines(lines, source_no_trailing_nl)
+
+
+@pytest.mark.parametrize("sep", ["\x0c", "\x0b", "\x85", "\u2028", "\u2029"])
+def test_adjusted_lines_ignores_non_newline_separators(sep: str) -> None:
+    original = f'a = "{sep}"\ndef foo(x,y):\n  return x+y\nb=1\n'
+    modified = f'a = "{sep}"\ndef foo(x, y):\n    return x + y\n\n\nb=1\n'
+    assert adjusted_lines([(2, 3)], original, modified) == [(2, 5)]
+
+    unformatted = 'print ( "format me" )\n'
+    formatted = 'print("format me")\n'
+    original_disjoint = f'a = "{sep}"\n' + unformatted * 4
+    modified_disjoint = (
+        f'a = "{sep}"\n' + formatted + unformatted + formatted + unformatted
+    )
+    assert adjusted_lines([(2, 2), (4, 4)], original_disjoint, modified_disjoint) == [
+        (2, 2),
+        (4, 4),
+    ]
+
+
+def test_sanitize_cr_line_endings() -> None:
+    assert sanitized_lines([(2, 2)], "a=1\rb=2\rc=3\r") == [(2, 2)]
+    assert sanitized_lines([(1, 10)], "a=1\rb=2\rc=3\r") == [(1, 3)]
+    assert sanitized_lines([(2, 3)], "a=1\rb=2\rc=3") == [(2, 3)]

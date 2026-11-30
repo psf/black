@@ -16,6 +16,7 @@ from black.nodes import (
     last_leaf,
     syms,
 )
+from black.output import _splitlines_no_ff
 from blib2to3.pgen2.token import ASYNC, NEWLINE
 
 
@@ -69,9 +70,7 @@ def sanitized_lines(
     if not src_contents:
         return []
     good_lines = []
-    src_line_count = src_contents.count("\n")
-    if not src_contents.endswith("\n"):
-        src_line_count += 1
+    src_line_count = len(_splitlines_no_ff(src_contents))
     for start, end in lines:
         if start > src_line_count:
             continue
@@ -122,8 +121,8 @@ def adjusted_lines(
       modified_source: the modified source.
     """
     if len(lines) > 1:
-        original_lines = original_source.splitlines(keepends=True)
-        modified_lines = modified_source.splitlines(keepends=True)
+        original_lines = _splitlines_no_ff(original_source)
+        modified_lines = _splitlines_no_ff(modified_source)
         if len(original_lines) == len(modified_lines) and all(
             1 <= start <= end <= len(original_lines) for start, end in lines
         ):
@@ -679,8 +678,8 @@ def _calculate_lines_mappings(
       original_source: the original source.
       modified_source: the modified source.
     """
-    original_lines = original_source.splitlines(keepends=True)
-    modified_lines = modified_source.splitlines(keepends=True)
+    original_lines = _splitlines_no_ff(original_source)
+    modified_lines = _splitlines_no_ff(modified_source)
 
     # SequenceMatcher can align repeated unchanged lines at a different position,
     # making a change in the middle look like an insertion at the start and a
