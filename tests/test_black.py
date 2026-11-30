@@ -2028,6 +2028,14 @@ class BlackTestCase(BlackBaseTestCase):
             result = black.files.infer_target_version(test_toml)
             self.assertEqual(result, expected)
 
+    def test_infer_target_version_compatible_release_with_patch(self) -> None:
+        self.assertEqual(
+            black.files.infer_target_version(
+                {"project": {"requires-python": "~=3.9.1"}}
+            ),
+            [TargetVersion.PY39],
+        )
+
     def test_read_pyproject_toml(self) -> None:
         test_toml_file = THIS_DIR / "test.toml"
         fake_ctx = FakeContext()
