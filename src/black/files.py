@@ -217,7 +217,17 @@ def strip_specifier_set(specifier_set: SpecifierSet) -> SpecifierSet:
     for s in specifier_set:
         if "*" in str(s):
             specifiers.append(s)
-        elif s.operator in ["~=", "==", ">=", "==="]:
+        elif s.operator == "~=":
+            version = Version(s.version)
+            if len(version.release) > 2:
+                lower = ".".join(str(n) for n in version.release[:-1])
+                upper_release = version.release[:-2] + (version.release[-2] + 1,)
+                upper = ".".join(str(n) for n in upper_release)
+                specifiers.append(Specifier(f">={lower}"))
+                specifiers.append(Specifier(f"<{upper}"))
+            else:
+                specifiers.append(s)
+        elif s.operator in ["==", ">=", "==="]:
             version = Version(s.version)
             stripped = Specifier(f"{s.operator}{version.major}.{version.minor}")
             specifiers.append(stripped)
