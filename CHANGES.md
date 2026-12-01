@@ -16,12 +16,14 @@
 
 <!-- Changes that affect Black's stable style -->
 
+- Fix `# fmt: skip` on a later one-line clause with a semicolon-separated body (such as
+  `else: a; b  # fmt: skip`) swallowing earlier clauses of the same compound statement,
+  which skipped formatting them, dedented `# fmt: off` blocks, or crashed (#5774)
 - Fix crash when a comprehension, generator expression or lambda has `# type: ignore`
   comments on more than one of its lines, like `for x in  # type: ignore` ...
   `items  # type: ignore` (#5761)
 - Fix `--line-ranges` inserting extra blank lines into top-level `async def`,
   `async with`, and `async for` statements whose headers use `# fmt: skip` (#5703)
-
 - Fix `# fmt: skip` on a semicolon-separated body on its own line, such as `if x:` ...
   `a; b  # fmt: skip`, joining the body to the header line or crashing (#5674)
 - Fix crash for a `...` body under a `def`, `async def` or `class` header that is left
