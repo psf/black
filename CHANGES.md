@@ -221,6 +221,8 @@
 
 - Fix parsing of unpacking in a generator expression passed as the only argument to a
   call, such as `sum(*x for x in y)` (PEP 798) (#5568)
+- Fix parsing of starred expressions in subscripts that use `or`, `and`, `not`, `if`,
+  comparisons or `lambda`, such as `a[*b or c]` (#5768)
 
 ### Performance
 

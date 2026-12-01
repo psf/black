@@ -1188,6 +1188,8 @@ class BlackTestCase(BlackBaseTestCase):
 
         self.check_features_used("a[*b]", {Feature.VARIADIC_GENERICS})
         self.check_features_used("a[x, *y(), z] = t", {Feature.VARIADIC_GENERICS})
+        self.check_features_used("a[*b or c]", {Feature.VARIADIC_GENERICS})
+        self.check_features_used("a[x, *y if y else z]", {Feature.VARIADIC_GENERICS})
         self.check_features_used("def fn(*args: *T): pass", {Feature.VARIADIC_GENERICS})
         self.check_features_used(
             "def fn(*args: *tuple[*T]): pass", {Feature.VARIADIC_GENERICS}
