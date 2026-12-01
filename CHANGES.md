@@ -124,6 +124,8 @@
 
 <!-- Changes that affect Black's preview style -->
 
+- Split long async function argument lists before parentheses in type parameter bounds.
+  (#3752)
 - Split long method chains consistently when a standalone comment separates two calls
   (#5518)
 - Keep long single-name `from` imports on one line unless they contain comments or a

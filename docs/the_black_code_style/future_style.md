@@ -104,6 +104,8 @@ Currently, the following features are included in the preview style:
   name, number or string.
 - `parenthesize_one_item_sequence_patterns`: Add parentheses around one-item sequence
   patterns in `case` statements, such as `case x,:`.
+- `split_async_function_arguments_before_type_parameters`: Split long async function
+  argument lists before parentheses in type parameter bounds.
 
 (labels/remove-redundant-top-level-parentheses)=
 
