@@ -96,7 +96,8 @@ is rejected with `HTTP 501` (Not Implemented).
 
 The headers controlling how source code is formatted are:
 
-- `X-Line-Length`: corresponds to the `--line-length` command line flag.
+- `X-Line-Length`: corresponds to the `--line-length` command line flag. It must be a
+  positive integer. Invalid values return HTTP 400.
 - `X-Skip-Source-First-Line`: corresponds to the `--skip-source-first-line` command line
   flag. If present and its value is not an empty string, the first line of the source
   code will be ignored.

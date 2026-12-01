@@ -358,7 +358,10 @@ class LineGenerator(Visitor[Line]):
         prev_type: int | None = None
         for i, child in enumerate(node.children):
             if prev_type is None or prev_type == token.SEMI:
-                if is_arith_like(child):
+                if is_arith_like(child) or (
+                    Preview.split_standalone_boolean_expressions in self.mode
+                    and child.type in {syms.and_test, syms.or_test}
+                ):
                     wrap_in_parentheses(node, child, visible=False, index=i)
                 elif (
                     Preview.remove_redundant_top_level_parentheses in self.mode
@@ -2159,9 +2162,7 @@ def type_ignore_comment_split(
     Any other comment in the chain also ends its line: a type ignore that
     follows another comment on the same line is no longer a type ignore.
     """
-    if not line.contains_multiple_type_ignores_at_current_depth() or not any(
-        leaf.type == token.DOT for leaf in line.leaves
-    ):
+    if not line.contains_multiple_type_ignores_at_current_depth():
         raise CannotSplit("Line does not have multiple type ignore comments")
 
     current_line = Line(

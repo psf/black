@@ -77,6 +77,31 @@ def test_build_headers_pyi() -> None:
     assert blackd_format.build_headers(args)["X-Python-Variant"] == "pyi"
 
 
+def test_format_one_infers_pyi_from_filename(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    stub = tmp_path / "stub.pyi"
+    stub.write_text("class Foo: ...\n", encoding="utf-8")
+    sent_headers: list[dict[str, str]] = []
+
+    def fake_request_format(
+        url: str,
+        src: bytes,
+        encoding: str,
+        headers: dict[str, str],
+        timeout: float,
+    ) -> bytes | None:
+        sent_headers.append(headers)
+        return None
+
+    monkeypatch.setattr(blackd_format, "request_format", fake_request_format)
+    args = blackd_format.parse_args([str(stub)])
+    headers = blackd_format.build_headers(args)
+    result = blackd_format.format_one(str(stub), args, headers)
+    assert result.changed is blackd_format.Changed.NO
+    assert sent_headers == [{"X-Protocol-Version": "1", "X-Python-Variant": "pyi"}]
+
+
 @pytest.mark.parametrize(
     "argv",
     [
@@ -255,6 +280,39 @@ def test_stdin(
 
     assert code == 0
     assert capsysbinary.readouterr().out == FORMATTED.encode()
+
+
+@pytest.mark.blackd
+def test_stdin_diff(
+    blackd_url: str,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    stdin = io.TextIOWrapper(io.BytesIO(UNFORMATTED.encode()), encoding="utf-8")
+    monkeypatch.setattr(sys, "stdin", stdin)
+
+    code = blackd_format.main([f"--url={blackd_url}", "--diff", "-"])
+
+    assert code == 0
+    out = capsys.readouterr().out
+    assert out.startswith("--- STDIN\t")
+    assert "\n+++ STDOUT\t" in out
+    assert "\n-print('hello')\n+print(\"hello\")\n" in out
+
+
+@pytest.mark.blackd
+def test_stdin_check_writes_nothing(
+    blackd_url: str,
+    monkeypatch: pytest.MonkeyPatch,
+    capsysbinary: pytest.CaptureFixture[bytes],
+) -> None:
+    stdin = io.TextIOWrapper(io.BytesIO(UNFORMATTED.encode()), encoding="utf-8")
+    monkeypatch.setattr(sys, "stdin", stdin)
+
+    code = blackd_format.main([f"--url={blackd_url}", "-q", "--check", "-"])
+
+    assert code == 1
+    assert capsysbinary.readouterr().out == b""
 
 
 @pytest.mark.blackd
