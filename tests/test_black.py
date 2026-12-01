@@ -1188,6 +1188,8 @@ class BlackTestCase(BlackBaseTestCase):
 
         self.check_features_used("a[*b]", {Feature.VARIADIC_GENERICS})
         self.check_features_used("a[x, *y(), z] = t", {Feature.VARIADIC_GENERICS})
+        self.check_features_used("a[*b or c]", {Feature.VARIADIC_GENERICS})
+        self.check_features_used("a[x, *y if y else z]", {Feature.VARIADIC_GENERICS})
         self.check_features_used("def fn(*args: *T): pass", {Feature.VARIADIC_GENERICS})
         self.check_features_used(
             "def fn(*args: *tuple[*T]): pass", {Feature.VARIADIC_GENERICS}
@@ -2891,6 +2893,13 @@ class BlackTestCase(BlackBaseTestCase):
         assert (
             b"Cannot use line-ranges in the pyproject.toml file." in result.stderr_bytes
         )
+
+    def test_code_in_pyproject_toml(self) -> None:
+        config = THIS_DIR / "data" / "invalid_code.toml"
+        result = BlackRunner().invoke(black.main, [".", "--config", str(config)])
+        assert result.exit_code == 2
+        assert result.stderr_bytes is not None
+        assert b"Cannot use code in the pyproject.toml file." in result.stderr_bytes
 
     def test_lines_with_leading_tabs_expanded(self) -> None:
         # See CVE-2024-21503. Mostly test that this completes in a reasonable

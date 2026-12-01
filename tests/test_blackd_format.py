@@ -77,6 +77,31 @@ def test_build_headers_pyi() -> None:
     assert blackd_format.build_headers(args)["X-Python-Variant"] == "pyi"
 
 
+def test_format_one_infers_pyi_from_filename(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    stub = tmp_path / "stub.pyi"
+    stub.write_text("class Foo: ...\n", encoding="utf-8")
+    sent_headers: list[dict[str, str]] = []
+
+    def fake_request_format(
+        url: str,
+        src: bytes,
+        encoding: str,
+        headers: dict[str, str],
+        timeout: float,
+    ) -> bytes | None:
+        sent_headers.append(headers)
+        return None
+
+    monkeypatch.setattr(blackd_format, "request_format", fake_request_format)
+    args = blackd_format.parse_args([str(stub)])
+    headers = blackd_format.build_headers(args)
+    result = blackd_format.format_one(str(stub), args, headers)
+    assert result.changed is blackd_format.Changed.NO
+    assert sent_headers == [{"X-Protocol-Version": "1", "X-Python-Variant": "pyi"}]
+
+
 @pytest.mark.parametrize(
     "argv",
     [
