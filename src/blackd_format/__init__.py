@@ -37,8 +37,9 @@ class Changed(Enum):
 class Result(NamedTuple):
     src: str
     changed: Changed
-    # A diff for --diff, or the bytes to write to stdout when formatting stdin.
-    output: str | bytes = ""
+    diff: str = ""
+    # What to write to stdout when formatting stdin.
+    stdout: bytes = b""
     message: str = ""
 
 
@@ -149,27 +150,31 @@ def format_one(src: str, args: argparse.Namespace, headers: dict[str, str]) -> R
         return Result(src, Changed.ERROR, message=str(e))
 
     if formatted is None:
-        return Result(src, Changed.NO, output=data if src == "-" else "")
+        return Result(src, Changed.NO, stdout=data if src == "-" else b"")
 
     if args.diff:
         now = datetime.now(timezone.utc)
-        output = diff(
-            data.decode(encoding),
-            formatted.decode(encoding),
-            f"{src}\t{then}",
-            f"{src}\t{now}",
+        # Label stdin the way black does.
+        a_name, b_name = ("STDIN", "STDOUT") if src == "-" else (src, src)
+        return Result(
+            src,
+            Changed.YES,
+            diff=diff(
+                data.decode(encoding),
+                formatted.decode(encoding),
+                f"{a_name}\t{then}",
+                f"{b_name}\t{now}",
+            ),
         )
-    elif src == "-":
-        return Result(src, Changed.YES, output=formatted)
-    else:
-        output = ""
-        if not args.check:
-            try:
-                with open(src, "wb") as f:
-                    f.write(formatted)
-            except OSError as e:
-                return Result(src, Changed.ERROR, message=str(e))
-    return Result(src, Changed.YES, output=output)
+    if src == "-":
+        return Result(src, Changed.YES, stdout=formatted)
+    if not args.check:
+        try:
+            with open(src, "wb") as f:
+                f.write(formatted)
+        except OSError as e:
+            return Result(src, Changed.ERROR, message=str(e))
+    return Result(src, Changed.YES)
 
 
 def plural(count: int, word: str) -> str:
@@ -221,7 +226,10 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         action="append",
         default=[],
         metavar="VERSION",
-        help="Python version the output must support, e.g. py312. Repeatable.",
+        help=(
+            "Python version the output must support, in black's form, e.g. py312"
+            " (not 3.12). Repeatable."
+        ),
     )
     variant.add_argument(
         "--pyi", action="store_true", help="Format all input as typing stubs."
@@ -317,11 +325,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                 f"error: cannot format {result.src}: {result.message}", file=sys.stderr
             )
             continue
-        if isinstance(result.output, bytes):
-            if not (args.check or args.diff):
-                sys.stdout.buffer.write(result.output)
-        elif result.output:
-            sys.stdout.write(result.output)
+        if result.diff:
+            sys.stdout.write(result.diff)
+        elif result.stdout and not (args.check or args.diff):
+            sys.stdout.buffer.write(result.stdout)
         if not args.quiet and result.changed is Changed.YES and result.src != "-":
             verb = "would reformat" if args.check or args.diff else "reformatted"
             print(f"{verb} {result.src}", file=sys.stderr)

@@ -258,6 +258,39 @@ def test_stdin(
 
 
 @pytest.mark.blackd
+def test_stdin_diff(
+    blackd_url: str,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    stdin = io.TextIOWrapper(io.BytesIO(UNFORMATTED.encode()), encoding="utf-8")
+    monkeypatch.setattr(sys, "stdin", stdin)
+
+    code = blackd_format.main([f"--url={blackd_url}", "--diff", "-"])
+
+    assert code == 0
+    out = capsys.readouterr().out
+    assert out.startswith("--- STDIN\t")
+    assert "\n+++ STDOUT\t" in out
+    assert "\n-print('hello')\n+print(\"hello\")\n" in out
+
+
+@pytest.mark.blackd
+def test_stdin_check_writes_nothing(
+    blackd_url: str,
+    monkeypatch: pytest.MonkeyPatch,
+    capsysbinary: pytest.CaptureFixture[bytes],
+) -> None:
+    stdin = io.TextIOWrapper(io.BytesIO(UNFORMATTED.encode()), encoding="utf-8")
+    monkeypatch.setattr(sys, "stdin", stdin)
+
+    code = blackd_format.main([f"--url={blackd_url}", "-q", "--check", "-"])
+
+    assert code == 1
+    assert capsysbinary.readouterr().out == b""
+
+
+@pytest.mark.blackd
 def test_options_reach_blackd(blackd_url: str, tmp_path: Path) -> None:
     src = tmp_path / "a.py"
     src.write_bytes("x = [1, 2, 3]\n".encode())
