@@ -16,9 +16,6 @@
 
 <!-- Changes that affect Black's stable style -->
 
-- Format explicit `.pyi` files as stubs in `blackd-format` unless a mode is given
-  explicitly (#5771)
-
 - Fix `--line-ranges` inserting extra blank lines into top-level `async def`,
   `async with`, and `async for` statements whose headers use `# fmt: skip` (#5703)
 
@@ -250,7 +247,7 @@
   (#5573, #5732)
 - Fix blackd startup on Windows with more than 61 logical CPUs (#5667)
 - Add `blackd-format`, a command-line client for blackd that only uses the standard
-  library and formats several files in parallel (#5690)
+  library and formats several files in parallel (#5690, #5778, #5771)
 - Return an empty diff from `BlackDClient.format_code` with `diff=True` when the code is
   already formatted, instead of the unchanged source code (#5730)
 
