@@ -291,13 +291,12 @@ class Preview(Enum):
     remove_redundant_top_level_parentheses = auto()
     end_fmt_off_at_closing_bracket = auto()
     parenthesize_one_item_sequence_patterns = auto()
+    split_standalone_boolean_expressions = auto()
 
 
 UNSTABLE_FEATURES: set[Preview] = {
     # Many issues, see summary in https://github.com/psf/black/issues/4208
     Preview.string_processing,
-    # See issue #4036 (crash), #4098, #4099 (proposed tweaks)
-    Preview.hug_parens_with_braces_and_square_brackets,
 }
 
 
