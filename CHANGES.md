@@ -133,7 +133,7 @@
 - Split long standalone boolean expressions containing `and` or `or` across multiple
   lines (#5735)
 - Split long async function argument lists before parentheses in type parameter bounds
-  (#3779)
+  (#5779)
 - Split long method chains consistently when a standalone comment separates two calls
   (#5518)
 - Keep long single-name `from` imports on one line unless they contain comments or a
