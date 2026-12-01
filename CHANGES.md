@@ -110,6 +110,9 @@
 - Keep a line holding only a backslash after a backslash continuation as written in
   `# fmt: off` regions, `# fmt: skip` lines, lines outside `--line-ranges` and f-string
   or t-string fields, instead of crashing or dropping it (#5681)
+- Keep a line holding only a backslash inside brackets after a blank or comment line as
+  written in `# fmt: off` regions, `# fmt: skip` lines and f-string or t-string fields,
+  instead of crashing or dropping it (#5760)
 - Fix crash when a `# fmt: off` inside brackets comes right before the trailing comma or
   the rest of the last item (#5651)
 - Fix a Jupyter notebook failing to format when one of its cells can't be tokenized,
@@ -119,11 +122,16 @@
   selected lines are indented with 2 spaces or tabs (#5672)
 - Fix crash on a `# fmt: off` / `# fmt: on` block with only comments in an f-string or
   t-string field (#5701)
+- Fix Jupyter notebook cells crashing or being skipped when combining magics with
+  ordinary `get_ipython()` method calls (#5749)
 
 ### Preview style
 
 <!-- Changes that affect Black's preview style -->
 
+- Enable more compact formatting of nested brackets in `--preview` (#5744)
+- Split long standalone boolean expressions containing `and` or `or` across multiple
+  lines (#5735)
 - Split long method chains consistently when a standalone comment separates two calls
   (#5518)
 - Keep long single-name `from` imports on one line unless they contain comments or a
@@ -179,11 +187,16 @@
   targeting Python 3.9 or older (#5619)
 - Fix crash when a dict value is a walrus wrapped in redundant parentheses, such as
   `{1: ((a := 1))}` (#5727)
+- Fix the unstable `string_processing` feature producing invalid code for t-strings. It
+  no longer splits a long t-string inside an interpolation, or merges t-strings when
+  that would mean escaping a quote in an interpolation (#5764)
 
 ### Configuration
 
 <!-- Changes to how Black can be configured -->
 
+- Reject the `code` key in `pyproject.toml` with a clear error instead of letting it
+  hijack the run, and drop it from the JSON schema (#5748)
 - Stop disregarding leading blank lines, which shifted the lines selected by
   `--line-ranges`, reported the wrong line number in parse errors, and removed form
   feeds on the first line (#5650)
@@ -211,6 +224,8 @@
 
 - Fix parsing of unpacking in a generator expression passed as the only argument to a
   call, such as `sum(*x for x in y)` (PEP 798) (#5568)
+- Fix parsing of starred expressions in subscripts that use `or`, `and`, `not`, `if`,
+  comparisons or `lambda`, such as `a[*b or c]` (#5768)
 - Fix parsing PEP 810 `lazy` imports after colons, semicolons, and backslash line
   continuations (#5750)
 
@@ -248,8 +263,11 @@
   for a `X-Diff` request, instead of prepending it as raw text in front of the diff
   (#5573, #5732)
 - Fix blackd startup on Windows with more than 61 logical CPUs (#5667)
+- Add `blackd-format`, a command-line client for blackd that only uses the standard
+  library and formats several files in parallel (#5690, #5778, #5771)
 - Return an empty diff from `BlackDClient.format_code` with `diff=True` when the code is
   already formatted, instead of the unchanged source code (#5730)
+- Reject zero and negative `X-Line-Length` values in blackd with HTTP 400 (#5777)
 
 ### Integrations
 
