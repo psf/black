@@ -227,18 +227,24 @@ class BlackDTestCase(AioHTTPTestCase):
         await check("34", 204)
 
     async def test_blackd_line_length(self) -> None:
-        response = await self.client.post(
-            "/", data=b'print("hello")\n', headers={blackd.LINE_LENGTH_HEADER: "7"}
-        )
-        self.assertEqual(response.status, 200)
+        for value in ("1", "7"):
+            with self.subTest(line_length=value):
+                response = await self.client.post(
+                    "/",
+                    data=b'print("hello")\n',
+                    headers={blackd.LINE_LENGTH_HEADER: value},
+                )
+                self.assertEqual(response.status, 200)
 
     async def test_blackd_invalid_line_length(self) -> None:
-        response = await self.client.post(
-            "/",
-            data=b'print("hello")\n',
-            headers={blackd.LINE_LENGTH_HEADER: "NaN"},
-        )
-        self.assertEqual(response.status, 400)
+        for value in ("NaN", "0", "-5"):
+            with self.subTest(line_length=value):
+                response = await self.client.post(
+                    "/",
+                    data=b'print("hello")\n',
+                    headers={blackd.LINE_LENGTH_HEADER: value},
+                )
+                self.assertEqual(response.status, 400)
 
     async def test_blackd_skip_first_source_line(self) -> None:
         invalid_first_line = b"Header will be skipped\r\ni = [1,2,3]\nj = [1,2,3]\n"
