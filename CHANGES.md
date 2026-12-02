@@ -201,7 +201,8 @@
   that would mean escaping a quote in an interpolation (#5764)
 - Add `cython_support`: format Cython files (`.pyx`, `.pxd` and `.pxi`), with support
   for `cimport`, `include`, `cdef`, `cpdef` and `ctypedef` declarations, typed function
-  arguments, function pointers, C names, casts and `cdef extern from` blocks (#5569)
+  arguments, function pointers, fused types, `...` arguments of C functions, C names,
+  casts and `cdef extern from` blocks (#5569)
 
 ### Configuration
 

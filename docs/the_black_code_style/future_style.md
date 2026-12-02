@@ -134,7 +134,9 @@ rules. The following is supported:
   `unsigned long`, `np.ndarray[double, ndim=2]` and `double[:, ::1]`
 - function pointers, such as `ctypedef void (*callback)(void *data) noexcept nogil`, in
   declarations and in arguments
-- the `except` and `nogil` clauses after the arguments of a function
+- the `except` and `nogil` clauses after the arguments of a function, and `...` at the
+  end of the arguments of a C function, as in `int printf(const char *fmt, ...)`
+- fused types, `ctypedef fused number_t:`
 - the `<type>value` cast, `&value` and `sizeof(type)`
 
 String prefixes are normalised as in Python, except that `u` is kept, because with
@@ -160,12 +162,14 @@ cdef int add(int a, int b):
     return a + b
 ```
 
-Other Cython syntax, such as fused types, complex declarators like arrays of function
-pointers, C++ templates, `property` blocks, `for ... from` loops, and the `DEF`, `IF`
-and `ELIF` statements, is not supported yet and makes Black fail on the file. Black
-cannot check that its output is equivalent to its input, as it does for Python code,
-because Python's `ast` module cannot parse Cython. It does check that formatting the
-output again changes nothing.
+Other Cython syntax, such as complex declarators like arrays of function pointers, C++
+templates, `property` blocks and `for ... from` loops, is not supported yet and makes
+Black fail on the file. Neither are the `DEF`, `IF` and `ELIF` compile-time statements,
+which Cython has deprecated
+([cython/cython#4310](https://github.com/cython/cython/issues/4310)): replace `DEF` with
+a `cdef enum` or a constant from a `.pxd` file. Black cannot check that its output is
+equivalent to its input, as it does for Python code, because Python's `ast` module
+cannot parse Cython. It does check that formatting the output again changes nothing.
 
 (labels/remove-redundant-top-level-parentheses)=
 

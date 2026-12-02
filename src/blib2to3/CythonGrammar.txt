@@ -9,11 +9,14 @@
 # *p`, `np.ndarray[double, ndim=2] a`. Only the formatter's spacing rules look at it.
 # A function pointer, `int (*name)(int a)`, is a C type followed by two parameter
 # lists: the first one holds the `*name` declarator, the second one the arguments.
+# A fused type, `ctypedef fused T:` and a block of types, needs no rule of its own:
+# `fused T` is a C type and the block a cdef_suite. `fused` stays a plain name.
 #
 # Not supported yet: fused types specialisation, other complex declarators (arrays of
 # function pointers, functions returning function pointers), C++ templates and
-# namespaces, DEF/IF/ELIF compile-time statements, `except?`, `property` blocks,
-# `for ... from` loops, `?` defaults in .pxd files and `not None` arguments.
+# namespaces, DEF/IF/ELIF compile-time statements (deprecated by Cython), `except?`,
+# `property` blocks, `for ... from` loops, `?` defaults in .pxd files and `not None`
+# arguments.
 
 # include "file.pxi"
 import_name: (('import' | 'cimport') dotted_as_names | 'include' STRING)
@@ -28,14 +31,15 @@ decorated: decorators (classdef | funcdef | async_funcdef | cdef_stmt)
 classdef: 'class' NAME [typeparams] ['(' [arglist] ')'] (':' suite | NEWLINE)
 
 # Same as in Grammar.txt, but a default value may also be `*` (`cdef f(int a=*)`, in
-# a .pxd file: the value is in the .pyx file).
+# a .pxd file: the value is in the .pyx file), and the arguments of a C function may
+# end with `...`, or be only `...` (`int printf(const char *fmt, ...)`).
 typedargslist: tfpdef ['=' (test | '*')] (',' tfpdef ['=' (test | '*')])* ',' '/' [
                      ',' [((tfpdef ['=' (test | '*')] ',')* ('*' [tname_star] (',' tname ['=' (test | '*')])*
                             [',' ['**' tname [',']]] | '**' tname [','])
                      | tfpdef ['=' (test | '*')] (',' tfpdef ['=' (test | '*')])* [','])]
                 ] | ((tfpdef ['=' (test | '*')] ',')* ('*' [tname_star] (',' tname ['=' (test | '*')])*
                      [',' ['**' tname [',']]] | '**' tname [','])
-                     | tfpdef ['=' (test | '*')] (',' tfpdef ['=' (test | '*')])* [','])
+                     | tfpdef ['=' (test | '*')] (',' tfpdef ['=' (test | '*')])* [',' ['.' '.' '.']]) | '.' '.' '.'
 
 # `def f(int a, char *b=NULL, np.ndarray[double] c, void (*callback)(int))`
 tname: cdecl_atoms [parameters parameters [cdef_modifiers]] [':' test]
