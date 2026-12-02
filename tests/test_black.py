@@ -2,6 +2,7 @@
 
 import ast
 import asyncio
+import doctest
 import inspect
 import io
 import itertools
@@ -146,6 +147,71 @@ def docstring_value(source: str) -> str:
     assert isinstance(expr, ast.Expr)
     assert isinstance(expr.value, ast.Constant)
     return str(expr.value.value)
+
+
+@pytest.mark.parametrize("preview", [False, True])
+@pytest.mark.parametrize(
+    ("filename", "attempted"),
+    [("docstring_doctest_whitespace", 6), ("docstring_doctest_tabs", 18)],
+)
+def test_docstring_doctests_remain_executable(
+    preview: bool, filename: str, attempted: int
+) -> None:
+    source, _ = read_data("cases", filename)
+    formatted = black.format_str(source, mode=Mode(preview=preview))
+
+    for code in (source, formatted):
+        runner = doctest.DocTestRunner()
+        output = io.StringIO()
+        for node in ast.walk(ast.parse(code)):
+            if isinstance(node, ast.FunctionDef):
+                # clean=False preserves the whitespace being tested.
+                docstring = ast.get_docstring(node, clean=False)
+                assert docstring is not None
+                test = doctest.DocTestParser().get_doctest(
+                    docstring, {}, node.name, "example.py", 0
+                )
+                runner.run(test, out=output.write)
+        assert runner.tries == attempted
+        assert runner.failures == 0, output.getvalue()
+
+
+def test_docstring_with_custom_doctest_option(monkeypatch: pytest.MonkeyPatch) -> None:
+    source, expected = read_data("cases", "docstring_doctest_custom_option")
+    process = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "black",
+            "--config",
+            str(EMPTY_CONFIG),
+            "--code",
+            source,
+        ],
+        capture_output=True,
+        encoding="utf-8",
+        check=True,
+    )
+    formatted = process.stdout
+    assert formatted == expected
+
+    # An external runner can register options that the Black subprocess did not know.
+    monkeypatch.setattr(
+        doctest, "OPTIONFLAGS_BY_NAME", doctest.OPTIONFLAGS_BY_NAME.copy()
+    )
+    doctest.register_optionflag("BLACK_TEST_OPTION")
+    for code in (source, formatted):
+        test = doctest.DocTestParser().get_doctest(
+            docstring_value(code),
+            {},
+            "f",
+            "example.py",
+            0,
+        )
+        output = io.StringIO()
+        result = doctest.DocTestRunner().run(test, out=output.write)
+        assert result.attempted == 1
+        assert result.failed == 0, output.getvalue()
 
 
 def test_fmt_off_reindent_reports_black_not_the_user(tmp_path: Path) -> None:
@@ -1122,6 +1188,8 @@ class BlackTestCase(BlackBaseTestCase):
 
         self.check_features_used("a[*b]", {Feature.VARIADIC_GENERICS})
         self.check_features_used("a[x, *y(), z] = t", {Feature.VARIADIC_GENERICS})
+        self.check_features_used("a[*b or c]", {Feature.VARIADIC_GENERICS})
+        self.check_features_used("a[x, *y if y else z]", {Feature.VARIADIC_GENERICS})
         self.check_features_used("def fn(*args: *T): pass", {Feature.VARIADIC_GENERICS})
         self.check_features_used(
             "def fn(*args: *tuple[*T]): pass", {Feature.VARIADIC_GENERICS}
@@ -2814,6 +2882,25 @@ class BlackTestCase(BlackBaseTestCase):
             == "import os\nx = 1\ny = 2\n"
         )
 
+    def test_line_ranges_remove_selected_trailing_blank_lines(self) -> None:
+        # Selecting up to the last line lets Black drop the extra trailing blank
+        # lines there, the same way a full-file run does. Blank lines past the
+        # requested range are left alone.
+        source = "x  =  1\n\n"
+        assert (
+            black.format_str(source, mode=black.FileMode(), lines=[(1, 2)]) == "x = 1\n"
+        )
+        assert (
+            black.format_str(source, mode=black.FileMode(), lines=[(1, 1)])
+            == "x = 1\n\n"
+        )
+
+        source_multiple = "x  =  1\n\n\n"
+        assert (
+            black.format_str(source_multiple, mode=black.FileMode(), lines=[(1, 3)])
+            == "x = 1\n"
+        )
+
     def test_line_ranges_with_multiple_sources(self) -> None:
         with TemporaryDirectory() as workspace:
             test1_file = Path(workspace) / "test1.py"
@@ -2852,6 +2939,13 @@ class BlackTestCase(BlackBaseTestCase):
         assert (
             b"Cannot use line-ranges in the pyproject.toml file." in result.stderr_bytes
         )
+
+    def test_code_in_pyproject_toml(self) -> None:
+        config = THIS_DIR / "data" / "invalid_code.toml"
+        result = BlackRunner().invoke(black.main, [".", "--config", str(config)])
+        assert result.exit_code == 2
+        assert result.stderr_bytes is not None
+        assert b"Cannot use code in the pyproject.toml file." in result.stderr_bytes
 
     def test_lines_with_leading_tabs_expanded(self) -> None:
         # See CVE-2024-21503. Mostly test that this completes in a reasonable

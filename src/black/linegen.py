@@ -13,6 +13,7 @@ from typing import Final, Union, cast
 from black.brackets import (
     COMMA_PRIORITY,
     COMPARATOR_PRIORITY,
+    COMPREHENSION_PRIORITY,
     DOT_PRIORITY,
     LOGIC_PRIORITY,
     STRING_PRIORITY,
@@ -56,6 +57,7 @@ from black.nodes import (
     is_async_stmt_or_funcdef,
     is_atom_with_invisible_parens,
     is_docstring,
+    is_empty_rpar,
     is_empty_tuple,
     is_generator,
     is_list,
@@ -276,23 +278,36 @@ class LineGenerator(Visitor[Line]):
     def visit_dictsetmaker(self, node: Node) -> Iterator[Line]:
         if Preview.wrap_long_dict_values_in_parens in self.mode:
             for i, child in enumerate(node.children):
-                if i == 0:
+                if not child.prev_sibling or child.prev_sibling.type != token.COLON:
                     continue
-                if node.children[i - 1].type == token.COLON:
-                    if (
-                        child.type == syms.atom
-                        and child.children[0].type in OPENING_BRACKETS
-                        and not is_walrus_assignment(child)
+
+                if not is_walrus_assignment(child):
+                    maybe_make_parens_invisible_in_atom(
+                        child,
+                        parent=node,
+                        mode=self.mode,
+                        features=self.features,
+                        remove_brackets_around_comma=False,
+                    )
+
+                key = node.children[i - 2]
+                if max_delimiter_priority(child.children) > 0 or (
+                    # Allow parens around the value if otherwise the key would split
+                    key and max_delimiter_priority(key.children) > 0
+                ):
+                    while (
+                        child
+                        and len(child.children) == 3
+                        and is_lpar_token(child.children[0])
+                        and is_rpar_token(child.children[-1])
+                        # Only look through invisible parens; visible ones here
+                        # are required (e.g. around a tuple, walrus or `yield`)
+                        and not child.children[0].value
                     ):
-                        maybe_make_parens_invisible_in_atom(
-                            child,
-                            parent=node,
-                            mode=self.mode,
-                            features=self.features,
-                            remove_brackets_around_comma=False,
-                        )
-                    else:
-                        wrap_in_parentheses(node, child, visible=False, index=i)
+                        child = child.children[1]
+
+                    wrap_in_parentheses(node, child, visible=False, index=i)
+
         yield from self.visit_default(node)
 
     def visit_funcdef(self, node: Node) -> Iterator[Line]:
@@ -358,7 +373,10 @@ class LineGenerator(Visitor[Line]):
         prev_type: int | None = None
         for i, child in enumerate(node.children):
             if prev_type is None or prev_type == token.SEMI:
-                if is_arith_like(child):
+                if is_arith_like(child) or (
+                    Preview.split_standalone_boolean_expressions in self.mode
+                    and child.type in {syms.and_test, syms.or_test}
+                ):
                     wrap_in_parentheses(node, child, visible=False, index=i)
                 elif (
                     Preview.remove_redundant_top_level_parentheses in self.mode
@@ -394,17 +412,12 @@ class LineGenerator(Visitor[Line]):
         """Visit `async def`, `async for`, `async with`."""
         yield from self.line()
 
-        children = iter(node.children)
-        for child in children:
+        # Usually `ASYNC` and the statement. Visit every child: `# fmt: skip` on the
+        # header turns `async` into a STANDALONE_COMMENT, and a comment-only
+        # `# fmt: off` / `# fmt: on` block right before the statement adds a
+        # STANDALONE_COMMENT in front of `async`.
+        for child in node.children:
             yield from self.visit(child)
-
-            if child.type == token.ASYNC or child.type == STANDALONE_COMMENT:
-                # STANDALONE_COMMENT happens when `# fmt: skip` is applied on the async
-                # line.
-                break
-
-        internal_stmt = next(children)
-        yield from self.visit(internal_stmt)
 
     def visit_decorators(self, node: Node) -> Iterator[Line]:
         """Visit decorators."""
@@ -935,6 +948,17 @@ def transform_line(
         yield line
         return
 
+    if (
+        Preview.keep_long_single_imports in mode
+        and line.is_import
+        and is_empty_rpar(line.leaves[-1])
+        and not any(line.comments.values())
+        and not line.contains_standalone_comments()
+        and not any(leaf.type == token.COMMA for leaf in line.leaves)
+    ):
+        yield line
+        return
+
     line_str = line_to_string(line)
 
     if Preview.simplify_power_operator_hugging in mode:
@@ -1112,6 +1136,12 @@ def left_hand_split(
     Prefer RHS otherwise.  This is why this function is not symmetrical with
     :func:`right_hand_split` which also handles optional parentheses.
     """
+    type_params_index = 2
+    if (
+        Preview.split_async_function_arguments_before_type_parameters in mode
+        and line.leaves[0].type == token.ASYNC
+    ):
+        type_params_index += 1
     for leaf_type in [token.LPAR, token.LSQB]:
         tail_leaves: list[Leaf] = []
         body_leaves: list[Leaf] = []
@@ -1120,9 +1150,9 @@ def left_hand_split(
         matching_bracket: Leaf | None = None
         depth = 0
         for index, leaf in enumerate(line.leaves):
-            if index == 2 and leaf.type == token.LSQB:
-                # A [ at index 2 means this is a type param, so start
-                # tracking the depth
+            if index == type_params_index and leaf.type == token.LSQB:
+                # Skip parentheses inside the type parameters when looking for
+                # the function's argument list.
                 depth += 1
             elif depth > 0:
                 if leaf.type == token.LSQB:
@@ -1749,6 +1779,26 @@ def _safe_add_trailing_comma(safe: bool, delimiter_priority: int, line: Line) ->
     return line
 
 
+def _has_comment_between_trailers(line: Line) -> bool:
+    """
+    Return whether a standalone comment separates a trailer from the rest of the line.
+    """
+    post_comment: Leaf | None = None
+
+    for leaf in line.leaves[::-1]:
+        if leaf.type == STANDALONE_COMMENT:
+            if (
+                post_comment
+                and post_comment.parent is not None
+                and post_comment.parent.type == syms.trailer
+            ):
+                return True
+        else:
+            post_comment = leaf
+
+    return False
+
+
 MIGRATE_COMMENT_DELIMITERS = {STRING_PRIORITY, COMMA_PRIORITY}
 
 
@@ -1841,27 +1891,40 @@ def delimiter_split(
     except ValueError:
         raise CannotSplit("No delimiters found") from None
 
+    comment_before_trailer = _has_comment_between_trailers(line)
     if (
         delimiter_priority == DOT_PRIORITY
         and bt.delimiter_count_with_priority(delimiter_priority) == 1
+        and not (
+            Preview.split_commented_method_chains in mode and comment_before_trailer
+        )
     ):
         raise CannotSplit("Splitting a single attribute from its owner looks wrong")
 
     rhs: RHSResult | None = None
     if (
         Preview.keep_commented_expressions_together in mode
+        and not comment_before_trailer
         and line.contains_standalone_comments()
         and delimiter_priority != COMMA_PRIORITY
     ):
-        first_comment_idx = next(
+        comment_indices = [
             i for i, leaf in enumerate(line.leaves) if leaf.type == STANDALONE_COMMENT
-        )
-        first_delimiter_idx = next(
+        ]
+        delimiter_indices = [
             i
             for i, leaf in enumerate(line.leaves)
             if bt.delimiters.get(id(leaf)) == delimiter_priority
-        )
-        if first_comment_idx < first_delimiter_idx:
+        ]
+
+        # A standalone comment at either end of the bracketed expression
+        # forces a line break there anyway.
+        if comment_indices[0] < delimiter_indices[0] or (
+            delimiter_priority != COMPREHENSION_PRIORITY
+            and comment_indices[-1] > delimiter_indices[-1]
+            and line.leaves[comment_indices[-1]].bracket_depth
+            == line.leaves[delimiter_indices[-1]].bracket_depth
+        ):
             raise CannotSplit("Standalone comments should be split first")
 
     if (
@@ -2120,9 +2183,7 @@ def type_ignore_comment_split(
     Any other comment in the chain also ends its line: a type ignore that
     follows another comment on the same line is no longer a type ignore.
     """
-    if not line.contains_multiple_type_ignores_at_current_depth() or not any(
-        leaf.type == token.DOT for leaf in line.leaves
-    ):
+    if not line.contains_multiple_type_ignores_at_current_depth():
         raise CannotSplit("Line does not have multiple type ignore comments")
 
     current_line = Line(
@@ -2522,13 +2583,15 @@ def normalize_invisible_parens(
             elif (
                 is_atom_with_invisible_parens(child)
                 and not is_tuple(child)
-                and not any("#" in leaf.prefix for leaf in child.leaves())
+                and not _atom_has_inner_comments(child)
             ):
                 # Drop the now invisible parens so the target splits the same
                 # way as one written without parentheses. Otherwise the next
                 # pass, which no longer sees them, can split it differently.
                 # A tuple target keeps them, since one written without
-                # parentheses gets invisible parens too.
+                # parentheses gets invisible parens too. Comments before the
+                # opening paren do not block the drop: that prefix is moved
+                # onto the middle node below, so they are kept.
                 middle = child.children[1]
                 middle.prefix = child.prefix
                 child.replace(middle)
@@ -2582,7 +2645,12 @@ def normalize_invisible_parens(
                     child, parent=node, mode=mode, features=features
                 ):
                     wrap_in_parentheses(node, child, visible=False, index=index)
-            elif is_one_tuple(child):
+            elif is_one_tuple(child) or (
+                Preview.parenthesize_one_item_sequence_patterns in mode
+                and child.type == syms.patterns
+                and len(child.children) == 2
+                and child.children[1].type == token.COMMA
+            ):
                 wrap_in_parentheses(node, child, visible=True, index=index)
             elif node.type == syms.import_from:
                 _normalize_import_from(node, child, index)
@@ -2925,6 +2993,7 @@ def maybe_make_parens_invisible_in_atom(
             syms.funcdef,
             syms.with_stmt,
             syms.testlist_gexp,
+            syms.dictsetmaker,
             syms.tname,
             # these ones aren't useful to end users, but they do please fuzzers
             syms.for_stmt,
@@ -2932,13 +3001,12 @@ def maybe_make_parens_invisible_in_atom(
             syms.simple_stmt,
         ]:
             return False
+
         if (
-            parent.type == syms.atom
-            and parent.children[0].type == token.LBRACE
-            and Feature.UNPARENTHESIZED_WALRUS_IN_SETS not in features
-        ):
-            # A named expression in a set literal needs its parentheses before
-            # Python 3.10 (3.9.1 accepts it, but 3.9.0 doesn't).
+            is_subscript
+            or (parent.type == syms.atom and parent.children[0].type == token.LBRACE)
+        ) and Feature.BARE_SET_SUBSCRIPT_WALRUSES not in features:
+            # A walrus in a subscript or set literal needs its parentheses before 3.10
             return False
 
     first = node.children[0]

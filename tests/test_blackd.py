@@ -1,6 +1,8 @@
 import asyncio
 import gc
 import re
+import subprocess
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from threading import Event
@@ -21,6 +23,27 @@ except ImportError as e:
     raise RuntimeError("Please install Black with the 'd' extra") from e
 
 import black
+from black.concurrency import cap_process_pool_workers
+
+
+@pytest.mark.parametrize("platform, expected", [("win32", 60), ("linux", 64)])
+def test_cap_process_pool_workers(platform: str, expected: int) -> None:
+    with patch("sys.platform", platform):
+        assert cap_process_pool_workers(64) == expected
+
+
+@pytest.mark.blackd
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows process pool worker limit")
+def test_blackd_startup_on_windows_with_many_cpus() -> None:
+    # A fresh interpreter ensures the CPU count is patched before importing blackd.
+    script = (
+        "from unittest.mock import patch\n"
+        "with patch('os.cpu_count', return_value=64):\n"
+        "    import blackd\n"
+        "    blackd.make_app()\n"
+        "    blackd.executor().shutdown()\n"
+    )
+    subprocess.run([sys.executable, "-c", script], check=True, timeout=120)
 
 
 @pytest.mark.blackd
@@ -204,18 +227,24 @@ class BlackDTestCase(AioHTTPTestCase):
         await check("34", 204)
 
     async def test_blackd_line_length(self) -> None:
-        response = await self.client.post(
-            "/", data=b'print("hello")\n', headers={blackd.LINE_LENGTH_HEADER: "7"}
-        )
-        self.assertEqual(response.status, 200)
+        for value in ("1", "7"):
+            with self.subTest(line_length=value):
+                response = await self.client.post(
+                    "/",
+                    data=b'print("hello")\n',
+                    headers={blackd.LINE_LENGTH_HEADER: value},
+                )
+                self.assertEqual(response.status, 200)
 
     async def test_blackd_invalid_line_length(self) -> None:
-        response = await self.client.post(
-            "/",
-            data=b'print("hello")\n',
-            headers={blackd.LINE_LENGTH_HEADER: "NaN"},
-        )
-        self.assertEqual(response.status, 400)
+        for value in ("NaN", "0", "-5"):
+            with self.subTest(line_length=value):
+                response = await self.client.post(
+                    "/",
+                    data=b'print("hello")\n',
+                    headers={blackd.LINE_LENGTH_HEADER: value},
+                )
+                self.assertEqual(response.status, 400)
 
     async def test_blackd_skip_first_source_line(self) -> None:
         invalid_first_line = b"Header will be skipped\r\ni = [1,2,3]\nj = [1,2,3]\n"
@@ -229,6 +258,17 @@ class BlackDTestCase(AioHTTPTestCase):
         )
         self.assertEqual(response.status, 200)
         self.assertEqual(await response.read(), expected_result)
+
+    async def test_blackd_skip_first_source_line_without_newline(self) -> None:
+        for source in (b"Header will be skipped", b"x=1", b""):
+            with self.subTest(source=source):
+                response = await self.client.post(
+                    "/",
+                    data=source,
+                    headers={blackd.SKIP_SOURCE_FIRST_LINE: "true"},
+                )
+                self.assertEqual(response.status, 204)
+                self.assertEqual(await response.read(), b"")
 
     async def test_blackd_skip_first_source_line_with_diff(self) -> None:
         source = b"#!/usr/bin/env python\ni = [1,2,3]\n"
@@ -545,6 +585,18 @@ class BlackDClientTestCase(AioHTTPTestCase):
         diff = diff_header.sub(DETERMINISTIC_HEADER, diff)
 
         self.assertEqual(diff, expected)
+
+    async def test_diff_formatted_code(self) -> None:
+        for client in (
+            blackd.client.BlackDClient(self.client.make_url("/"), diff=True),
+            blackd.client.BlackDClient(
+                self.client.make_url("/"), headers={"x-diff": "yes"}
+            ),
+        ):
+            with self.subTest(headers=client.headers):
+                # Already formatted, so there is nothing to change: an empty diff.
+                diff = await client.format_code('print("hello world")\n')
+                self.assertEqual(diff, "")
 
     async def test_syntax_error(self) -> None:
         client = blackd.client.BlackDClient(self.client.make_url("/"))

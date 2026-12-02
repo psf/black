@@ -13,6 +13,8 @@ experimental, feedback and issue reports are highly encouraged!
 
 Currently, the following features are included in the preview style:
 
+- `hug_parens_with_braces_and_square_brackets`: More compact formatting of nested
+  brackets. ([see below](labels/hug-parens))
 - `blank_line_after_stub_method`: Add the usual blank lines after a class whose last
   method has an ellipsis body, while keeping consecutive stub methods together.
 - `normalize_tstring_prefix`: Lowercase the `T` prefix of t-strings (for example,
@@ -63,14 +65,19 @@ Currently, the following features are included in the preview style:
 - `remove_redundant_unpacking_parentheses`: Remove redundant parentheses around
   individual variables in unpacking targets.
   ([see below](labels/remove-redundant-unpacking-parentheses))
+- `split_commented_method_chains`: Split long method chains consistently when a
+  standalone comment separates two calls.
 - `fix_magic_trailing_comma_trailer_split`: When a magic trailing comma forces a line to
   split, split only at the brackets holding that comma. Trailers after them, such as
   `[1,][2](3)`, stay on the closing line.
 - `keep_dict_keys_with_operators`: Keep dictionary keys containing operators together on
   one line when the value can be wrapped onto a new line.
   ([see below](labels/keep-dict-keys-with-operators))
+- `keep_long_single_imports`: Keep `from` imports with one imported name on a single
+  line even when they exceed the line length, unless they have comments or a magic
+  trailing comma.
 - `keep_commented_expressions_together`: Do not split expressions on delimiters (such as
-  binary operators, comparisons, or comprehensions) inside brackets when preceded by a
+  binary operators, comparisons, or comprehensions) inside brackets that contain a
   standalone comment if the expression fits within the line length limit.
   ([see below](labels/keep-commented-expressions-together))
 - `avoid_parens_for_unbreakable_rhs_in_assignments`: Avoid adding unnecessary
@@ -97,6 +104,12 @@ Currently, the following features are included in the preview style:
 - `end_fmt_off_at_closing_bracket`: Correctly indent `# fmt: off` comments inside
   brackets, such as function calls, and fix a crash when one comes right before a lone
   name, number or string.
+- `parenthesize_one_item_sequence_patterns`: Add parentheses around one-item sequence
+  patterns in `case` statements, such as `case x,:`.
+- `split_async_function_arguments_before_type_parameters`: Split long async function
+  argument lists before parentheses in type parameter bounds.
+- `split_standalone_boolean_expressions`: Split long standalone `and` and `or`
+  expressions across multiple lines.
 - `cython_support`: Format Cython files (`.pyx`, `.pxd` and `.pxi`).
   ([see below](labels/cython-support))
 
@@ -360,9 +373,9 @@ self.message_user(
 ### Keep commented expressions together
 
 Black previously split expressions containing delimiters (such as binary operators,
-comparisons, or comprehensions) across multiple lines when placed after a standalone
-comment inside brackets (such as lists or function calls), even if the expression was
-well within the line length limit:
+comparisons, or comprehensions) across multiple lines when a standalone comment sat
+inside the brackets around them (such as lists or function calls), even if the
+expression was well within the line length limit:
 
 ```python
 # Before
@@ -835,28 +848,6 @@ def f():
     )
 ```
 
-## Unstable style
-
-(labels/unstable-style)=
-
-In the past, the preview style included some features with known bugs, so that we were
-unable to move these features to the stable style. Therefore, such features are now
-moved to the `--unstable` style. All features in the `--preview` style are expected to
-make it to next year's stable style; features in the `--unstable` style will be
-stabilized only if issues with them are fixed. If bugs are discovered in a `--preview`
-feature, it is demoted to the `--unstable` style. To avoid thrash when a feature is
-demoted from the `--preview` to the `--unstable` style, users can use the
-`--enable-unstable-feature` flag to enable specific unstable features.
-
-(labels/unstable-features)=
-
-The unstable style additionally includes the following features:
-
-- `hug_parens_with_braces_and_square_brackets`: More compact formatting of nested
-  brackets. ([see below](labels/hug-parens))
-- `string_processing`: Split long string literals and related changes.
-  ([see below](labels/string-processing))
-
 (labels/hug-parens)=
 
 ### Improved multiline dictionary and list indentation for sole function parameter
@@ -930,6 +921,26 @@ foo(
     ],
 )
 ```
+
+## Unstable style
+
+(labels/unstable-style)=
+
+In the past, the preview style included some features with known bugs, so that we were
+unable to move these features to the stable style. Therefore, such features are now
+moved to the `--unstable` style. All features in the `--preview` style are expected to
+make it to next year's stable style; features in the `--unstable` style will be
+stabilized only if issues with them are fixed. If bugs are discovered in a `--preview`
+feature, it is demoted to the `--unstable` style. To avoid thrash when a feature is
+demoted from the `--preview` to the `--unstable` style, users can use the
+`--enable-unstable-feature` flag to enable specific unstable features.
+
+(labels/unstable-features)=
+
+The unstable style additionally includes the following features:
+
+- `string_processing`: Split long string literals and related changes.
+  ([see below](labels/string-processing))
 
 (labels/string-processing)=
 

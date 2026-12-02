@@ -184,6 +184,11 @@ def read_pyproject_toml(
             "line-ranges", "Cannot use line-ranges in the pyproject.toml file."
         )
 
+    if config.get("code") is not None:
+        raise click.BadOptionUsage(
+            "code", "Cannot use code in the pyproject.toml file."
+        )
+
     default_map: dict[str, Any] = {}
     if ctx.default_map:
         default_map.update(ctx.default_map)
@@ -284,7 +289,7 @@ def validate_regex(
 @click.option(
     "-l",
     "--line-length",
-    type=int,
+    type=click.IntRange(min=1),
     default=DEFAULT_LINE_LENGTH,
     help="How many characters per line to allow.",
     show_default=True,
@@ -800,8 +805,14 @@ def main(
             ctx.exit(0)
 
         if len(sources) == 1:
+            src_path = sources.pop()
+            # Notebooks can also be picked by their extension (incl. through
+            # --stdin-filename), not only by the --ipynb flag checked above.
+            if lines and src_path.suffix == ".ipynb":
+                err("Cannot use --line-ranges with ipynb files.")
+                ctx.exit(1)
             reformat_one(
-                src=sources.pop(),
+                src=src_path,
                 fast=fast,
                 write_back=write_back,
                 mode=mode,
@@ -1312,8 +1323,13 @@ def format_cell(src: str, *, fast: bool, mode: Mode) -> str:
         masked_src, replacements = mask_cell(src_without_trailing_semicolon)
     except (SyntaxError, tokenize.TokenError):
         raise NothingChanged from None
+    # Format the cell like a file, which ends with a newline. Otherwise the first
+    # pass always changes the cell, so formatted cells are formatted twice.
+    if not masked_src.endswith("\n"):
+        masked_src += "\n"
     masked_dst = format_str(masked_src, mode=mode)
-    if not fast:
+    # An unchanged cell needs no checks, as in format_file_contents().
+    if not fast and masked_dst != masked_src:
         check_stability_and_equivalence(masked_src, masked_dst, mode=mode)
     dst_without_trailing_semicolon = unmask_cell(masked_dst, replacements)
     try:
@@ -1405,10 +1421,16 @@ def format_str(
         hey
 
     """
+    requested_lines: Collection[tuple[int, int]] = ()
     if lines:
         lines = sanitized_lines(lines, src_contents)
         if not lines:
             return src_contents  # Nothing to format
+        # Keep the ranges exactly as the caller asked for them. `lines` is
+        # narrowed below to follow the code through the first pass, but deciding
+        # whether a dropped trailing blank line was selected has to be done
+        # against the original request.
+        requested_lines = lines
     dst_contents = _format_str_once(src_contents, mode=mode, lines=lines)
     # Forced second pass to work around optional trailing commas (becoming
     # forced trailing commas on pass 2) interacting differently with optional
@@ -1420,6 +1442,9 @@ def format_str(
                 # None of the requested lines survived the first pass, so there is
                 # nothing left to format. Passing the empty `lines` to the second
                 # pass would format the whole file instead.
+                dst_contents = _restore_unselected_trailing_blank_lines(
+                    src_contents, dst_contents, requested_lines
+                )
                 return dst_contents
         try:
             dst_contents = _format_str_once(dst_contents, mode=mode, lines=lines)
@@ -1446,9 +1471,9 @@ def format_str(
                 exc.details,
             )
             raise
-    if lines:
+    if requested_lines:
         dst_contents = _restore_unselected_trailing_blank_lines(
-            src_contents, dst_contents, lines
+            src_contents, dst_contents, requested_lines
         )
     return dst_contents
 
@@ -1503,7 +1528,7 @@ def _format_str_once(
             Feature.PARENTHESIZED_CONTEXT_MANAGERS,
             Feature.UNPARENTHESIZED_EXCEPT_TYPES,
             Feature.T_STRINGS,
-            Feature.UNPARENTHESIZED_WALRUS_IN_SETS,
+            Feature.BARE_SET_SUBSCRIPT_WALRUSES,
         }
         if supports_feature(versions, feature)
     }
@@ -1623,22 +1648,7 @@ def get_features_used(
 ) -> set[Feature]:
     """Return a set of (relatively) new Python features used in this file.
 
-    Currently looking for:
-    - f-strings;
-    - self-documenting expressions in f-strings (f"{x=}");
-    - underscores in numeric literals;
-    - trailing commas after * or ** in function signatures and calls;
-    - positional only arguments in function signatures and lambdas;
-    - assignment expression;
-    - relaxed decorator syntax;
-    - usage of __future__ flags (annotations);
-    - print / exec statements;
-    - parenthesized context managers;
-    - match statements;
-    - except* clause;
-    - variadic generics;
-    - lazy imports;
-    - starred or double-starred comprehensions.
+    Should check for as many features in the `Feature` enum as possible.
     """
     features: set[Feature] = set()
     if future_imports:
@@ -1674,6 +1684,8 @@ def get_features_used(
 
         elif n.type == token.COLONEQUAL:
             features.add(Feature.ASSIGNMENT_EXPRESSIONS)
+            if n.parent and n.parent.type in {syms.dictsetmaker, syms.subscript}:
+                features.add(Feature.BARE_SET_SUBSCRIPT_WALRUSES)
 
         elif n.type == token.LAZY:
             features.add(Feature.LAZY_IMPORTS)
@@ -1739,7 +1751,7 @@ def get_features_used(
             features.add(Feature.PATTERN_MATCHING)
 
         elif n.type in {syms.subscriptlist, syms.trailer} and any(
-            child.type == syms.star_expr for child in n.children
+            child.type in {syms.star_expr, syms.subscript_star} for child in n.children
         ):
             features.add(Feature.VARIADIC_GENERICS)
 

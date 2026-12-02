@@ -22,7 +22,7 @@ import click
 
 import black
 from _black_version import version as __version__
-from black.concurrency import maybe_use_uvloop
+from black.concurrency import cap_process_pool_workers, maybe_use_uvloop
 
 # This is used internally by tests to shut down the server prematurely
 _stop_signal = asyncio.Event()
@@ -57,7 +57,7 @@ BLACK_HEADERS = [
 # Response headers
 BLACK_VERSION_HEADER = "X-Black-Version"
 DEFAULT_MAX_BODY_SIZE = 5 * 1024 * 1024
-DEFAULT_WORKERS = os.cpu_count() or 1
+DEFAULT_WORKERS = cap_process_pool_workers(os.cpu_count() or 1)
 
 
 class HeaderError(Exception):
@@ -180,9 +180,8 @@ async def handle(
 
         header = ""
         if mode.skip_source_first_line:
-            first_newline_position: int = req_str.find("\n") + 1
-            header = req_str[:first_newline_position]
-            req_str = req_str[first_newline_position:]
+            first_line, newline, req_str = req_str.partition("\n")
+            header = first_line + newline
 
         only_diff = bool(request.headers.get(DIFF_HEADER, False))
         formatted_str = await format_code(
@@ -254,6 +253,8 @@ def parse_mode(headers: MultiMapping[str]) -> black.Mode:
         line_length = int(headers.get(LINE_LENGTH_HEADER, black.DEFAULT_LINE_LENGTH))
     except ValueError:
         raise HeaderError("Invalid line length header value") from None
+    if line_length < 1:
+        raise HeaderError(f"{LINE_LENGTH_HEADER} must be a positive integer")
 
     if PYTHON_VARIANT_HEADER in headers:
         value = headers[PYTHON_VARIANT_HEADER]

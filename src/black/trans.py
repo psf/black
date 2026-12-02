@@ -806,6 +806,8 @@ class StringMerger(StringTransformer, CustomSplitMapMixin):
                 - Raw strings in the group use different quote types.
                 - The string group would merge f-strings with different quote types
                   and internal quotes.
+                - The string group has a t-string with the quote character in an
+                  interpolation.
                 - The string group is stringified type annotations. We don't want to
                   process stringified type annotations since pyright doesn't support
                   them spanning multiple string values. (NOTE: mypy, pytype, pyre do
@@ -869,6 +871,17 @@ class StringMerger(StringTransformer, CustomSplitMapMixin):
                 return TErr(
                     "StringMerger does NOT merge f-strings with different quote types"
                     " and internal quotes."
+                )
+
+            if "t" in prefix and any(
+                QUOTE in leaf.value[start:end]
+                for start, end in iter_fexpr_spans(leaf.value)
+            ):
+                # The source text of an interpolation is part of the template, so
+                # quotes in it can't be escaped or swapped like in f-strings.
+                return TErr(
+                    "StringMerger does NOT merge t-strings with the quote character"
+                    " in an interpolation."
                 )
 
             if id(leaf) in line.comments:
@@ -1040,17 +1053,24 @@ class StringParenStripper(StringTransformer, CustomSplitMapMixin):
                 }:
                     continue
 
-                # Keep the parens if stripping them would leave an already
-                # too-long line with a merged string group glued to an `=`
-                # prefix (e.g. a def parameter default). Black cannot split
-                # such a line after the fact, while the parens let the layout
-                # split the group at its custom breakpoints. See #3497.
                 if (
                     not is_line_short_enough(line, mode=line.mode)
                     and is_valid_index(string_idx - 2)
-                    and LL[string_idx - 2].type == token.EQUAL
+                    and (
+                        LL[string_idx - 2].type == token.EQUAL
+                        or (
+                            LL[string_idx - 2].type in COMPARATORS
+                            # The trailer ends in a non-empty bracket, e.g. .format(x).
+                            and LL[next_idx - 1].type in CLOSING_BRACKETS
+                            and LL[next_idx - 2].type not in OPENING_BRACKETS
+                            # The string alone would exceed an indented line's width.
+                            and (line.depth + 1) * 4 + str_width(LL[string_idx].value)
+                            > self.line_length
+                        )
+                    )
                     and self.has_custom_splits(LL[string_idx].value)
                 ):
+                    # Keep the merged string splittable. See #3497 and #3409.
                     continue
 
                 string_indices.append(string_idx)
@@ -1187,10 +1207,11 @@ class BaseStringSplitter(StringTransformer, CustomSplitMapMixin):
         """
         Yields:
             All ranges of @string which, if @string were to be split there,
-            would result in the splitting of an f-expression (which is NOT
-            allowed).
+            would result in the splitting of an f-expression or a t-string
+            interpolation (which is NOT allowed).
         """
-        if "f" not in get_string_prefix(string).lower():
+        prefix = get_string_prefix(string).lower()
+        if "f" not in prefix and "t" not in prefix:
             return
         yield from iter_fexpr_spans(string)
 
