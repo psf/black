@@ -191,6 +191,11 @@ def read_pyproject_toml(
             "line-ranges", "Cannot use line-ranges in the pyproject.toml file."
         )
 
+    if config.get("code") is not None:
+        raise click.BadOptionUsage(
+            "code", "Cannot use code in the pyproject.toml file."
+        )
+
     default_map: dict[str, Any] = {}
     if ctx.default_map:
         default_map.update(ctx.default_map)
@@ -1743,7 +1748,7 @@ def get_features_used(
             features.add(Feature.PATTERN_MATCHING)
 
         elif n.type in {syms.subscriptlist, syms.trailer} and any(
-            child.type == syms.star_expr for child in n.children
+            child.type in {syms.star_expr, syms.subscript_star} for child in n.children
         ):
             features.add(Feature.VARIADIC_GENERICS)
 

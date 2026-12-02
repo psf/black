@@ -106,6 +106,7 @@ class _python_symbols(Symbols):
     star_expr: int
     stmt: int
     subscript: int
+    subscript_star: int
     subscriptlist: int
     suite: int
     term: int
