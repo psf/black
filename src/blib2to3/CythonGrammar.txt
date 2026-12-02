@@ -14,7 +14,7 @@
 #
 # Not supported yet: fused types specialisation, other complex declarators (arrays of
 # function pointers, functions returning function pointers), C++ templates and
-# namespaces, DEF/IF/ELIF compile-time statements (deprecated by Cython), `except?`,
+# namespaces, DEF/IF/ELIF compile-time statements (deprecated by Cython),
 # `property` blocks, `for ... from` loops, `?` defaults in .pxd files and `not None`
 # arguments.
 
@@ -78,7 +78,8 @@ cdef_tail: (parameters [parameters] [cdef_modifiers] (':' suite | NEWLINE)
             | 'from' (STRING | '*') (NAME | STRING)* ':' cdef_suite
             | ':' (cdef_suite | cdecl_atoms cdef_tail)
             | ['=' test] (',' cdecl_declarator ['=' test])* [','] NEWLINE)
-cdef_modifiers: ('except' ['*' | test] | 'with' NAME | NAME)+
+# `except? -1`: -1 may be a value or an error; the caller checks for an exception.
+cdef_modifiers: ('except' ['*' | '?' test | test] | 'with' NAME | NAME)+
 
 # The body of a struct, enum, extern block or cdef: block holds declarations without
 # the cdef keyword, and in an extern block a string of verbatim C code.

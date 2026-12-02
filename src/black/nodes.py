@@ -268,6 +268,10 @@ def whitespace(leaf: Leaf, *, complex_subscript: bool, mode: Mode) -> str:
         # `ctypedef int (*name)(int)`
         return SPACE
 
+    if t == token.QUESTION:
+        # `except? -1` (Cython)
+        return NO
+
     prev = leaf.prev_sibling
     if p.type in CYTHON_TYPE_PARENTS:
         cython_whitespace = _cython_type_whitespace(t, p, prev)

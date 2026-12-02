@@ -134,8 +134,9 @@ rules. The following is supported:
   `unsigned long`, `np.ndarray[double, ndim=2]` and `double[:, ::1]`
 - function pointers, such as `ctypedef void (*callback)(void *data) noexcept nogil`, in
   declarations and in arguments
-- the `except` and `nogil` clauses after the arguments of a function, and `...` at the
-  end of the arguments of a C function, as in `int printf(const char *fmt, ...)`
+- the `except` (including `except? -1`) and `nogil` clauses after the arguments of a
+  function, and `...` at the end of the arguments of a C function, as in
+  `int printf(const char *fmt, ...)`
 - fused types, `ctypedef fused number_t:`
 - the `<type>value` cast, `&value` and `sizeof(type)`
 

@@ -7,6 +7,9 @@ cdef void work(int n) nogil:
     pass
 cdef int check(char *s) except -1:
     return 0
+cdef int maybe(int x) except ?-1:
+    return x
+cdef double ratio(double a) except?NAN nogil
 cdef inline int fast(int x) noexcept nogil: return x
 cdef np.ndarray[double, ndim=1] build(int n, double[:] src, char **names=NULL, object callback=None):
     pass
@@ -37,6 +40,13 @@ cdef void work(int n) nogil:
 
 cdef int check(char *s) except -1:
     return 0
+
+
+cdef int maybe(int x) except? -1:
+    return x
+
+
+cdef double ratio(double a) except? NAN nogil
 
 
 cdef inline int fast(int x) noexcept nogil:

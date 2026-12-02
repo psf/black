@@ -324,7 +324,7 @@ class Parser:
         if type == token.NAME:
             if not value:
                 # pytokens yields empty names forever at a character it cannot
-                # tokenize, like the `?` of `except? -1`. That is always an error, and a
+                # tokenize, like `$`. That is always an error, and a
                 # rule that repeats NAME would never stop.
                 raise ParseError("bad input", type, value, context)
             # Keep a listing of all used names

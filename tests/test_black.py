@@ -1531,10 +1531,10 @@ class BlackTestCase(BlackBaseTestCase):
         self.assertFormatEqual(expected, result.output)
 
     def test_cython_unknown_character_is_a_parse_error(self) -> None:
-        # pytokens yields empty names forever at the `?`; this used to hang.
+        # pytokens yields empty names forever at the `$`; this used to hang.
         with self.assertRaises(black.InvalidInput):
             black.format_str(
-                "cdef int f() except? -1:\n    pass\n", mode=black.Mode(is_pyx=True)
+                "cdef int f() except $ -1:\n    pass\n", mode=black.Mode(is_pyx=True)
             )
 
     def test_cython_symbols_extend_python_symbols(self) -> None:
