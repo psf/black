@@ -18,7 +18,62 @@ x = t"""{
     b  # fmt: skip
 }"""
 
-x = t"""{
-    a  # fmt: skip
-    + b
-}"""
+x = t"{
+    a+b  # fmt: skip
+    + c
+}"
+
+x = t"{a+b  # fmt: skip
+}"
+
+x = t"{
+    [
+        1+2,  # fmt: skip
+        3+4,
+    ]
+}"
+
+x = t"{
+    a+b  # fmt: skip
+
+    + c
+}"
+
+x = t"{
+    a+b
+    # fmt: skip
+}"
+
+x = t"{
+    a+b  # fmt: skip
+    !r:>10}"
+
+x = t"{
+    a+b  # fmt: skip
+:10}"
+
+x = t"{
+    a+b  # fmt: skip
+    =}"
+
+x = t"{
+    a+b
+    # fmt: skip
+    =}"
+
+x = t"{val:{
+    w+1  # fmt: skip
+}}"
+
+x = t"{f'{
+    a+b  # fmt: skip
+}'}"
+
+x = t"{
+    a+b  # fmt: skip
+}"  # fmt: skip
+
+x = t"{
+    a+b
+    # fmt: skip
+}"  # fmt: skip
