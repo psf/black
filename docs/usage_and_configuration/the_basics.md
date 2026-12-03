@@ -524,9 +524,13 @@ from the current working directory. If you pass `--stdin-filename`, it starts fr
 file's directory instead.
 
 You can use a "global" configuration, stored in a specific location in your home
-directory. This will be used as a fallback configuration, that is, it will be used if
-and only if _Black_ doesn't find any configuration as mentioned above. Depending on your
-operating system, this configuration file should be stored as:
+directory. _Black_ only checks this fallback if there is no `pyproject.toml` at the
+detected project root. If the search stops at a Git or Mercurial root with a
+`pyproject.toml`, that file takes precedence even if it has no `[tool.black]` section.
+Use `--config` with the path to the global configuration file to select it explicitly
+in that case.
+
+Depending on your operating system, this configuration file should be stored as:
 
 - Windows: `~\.black`
 - Unix-like (Linux, macOS, etc.): `$XDG_CONFIG_HOME/black` (`~/.config/black` if the
