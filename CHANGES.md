@@ -241,6 +241,8 @@
   call, such as `sum(*x for x in y)` (PEP 798) (#5568)
 - Fix parsing of starred expressions in subscripts that use `or`, `and`, `not`, `if`,
   comparisons or `lambda`, such as `a[*b or c]` (#5768)
+- Fix parsing PEP 810 `lazy` imports after colons, semicolons, and backslash line
+  continuations (#5750)
 
 ### Performance
 
