@@ -358,7 +358,10 @@ class LineGenerator(Visitor[Line]):
         prev_type: int | None = None
         for i, child in enumerate(node.children):
             if prev_type is None or prev_type == token.SEMI:
-                if is_arith_like(child):
+                if is_arith_like(child) or (
+                    Preview.split_standalone_boolean_expressions in self.mode
+                    and child.type in {syms.and_test, syms.or_test}
+                ):
                     wrap_in_parentheses(node, child, visible=False, index=i)
                 elif (
                     Preview.remove_redundant_top_level_parentheses in self.mode
@@ -1124,6 +1127,12 @@ def left_hand_split(
     Prefer RHS otherwise.  This is why this function is not symmetrical with
     :func:`right_hand_split` which also handles optional parentheses.
     """
+    type_params_index = 2
+    if (
+        Preview.split_async_function_arguments_before_type_parameters in mode
+        and line.leaves[0].type == token.ASYNC
+    ):
+        type_params_index += 1
     for leaf_type in [token.LPAR, token.LSQB]:
         tail_leaves: list[Leaf] = []
         body_leaves: list[Leaf] = []
@@ -1132,9 +1141,9 @@ def left_hand_split(
         matching_bracket: Leaf | None = None
         depth = 0
         for index, leaf in enumerate(line.leaves):
-            if index == 2 and leaf.type == token.LSQB:
-                # A [ at index 2 means this is a type param, so start
-                # tracking the depth
+            if index == type_params_index and leaf.type == token.LSQB:
+                # Skip parentheses inside the type parameters when looking for
+                # the function's argument list.
                 depth += 1
             elif depth > 0:
                 if leaf.type == token.LSQB:
@@ -2165,9 +2174,7 @@ def type_ignore_comment_split(
     Any other comment in the chain also ends its line: a type ignore that
     follows another comment on the same line is no longer a type ignore.
     """
-    if not line.contains_multiple_type_ignores_at_current_depth() or not any(
-        leaf.type == token.DOT for leaf in line.leaves
-    ):
+    if not line.contains_multiple_type_ignores_at_current_depth():
         raise CannotSplit("Line does not have multiple type ignore comments")
 
     current_line = Line(
