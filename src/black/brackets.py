@@ -274,7 +274,7 @@ def is_split_before_delimiter(leaf: Leaf, previous: Leaf | None = None) -> Prior
     if (
         leaf.type in MATH_OPERATORS
         and leaf.parent
-        and leaf.parent.type not in {syms.factor, syms.star_expr}
+        and leaf.parent.type not in {syms.factor, syms.star_expr, syms.subscript_star}
     ):
         return MATH_PRIORITIES[leaf.type]
 
@@ -282,9 +282,9 @@ def is_split_before_delimiter(leaf: Leaf, previous: Leaf | None = None) -> Prior
         return COMPARATOR_PRIORITY
 
     if (
-        leaf.type == token.STRING
+        leaf.type in {token.STRING, token.FSTRING_START, token.TSTRING_START}
         and previous is not None
-        and previous.type == token.STRING
+        and previous.type in {token.STRING, token.FSTRING_END, token.TSTRING_END}
     ):
         return STRING_PRIORITY
 
