@@ -100,7 +100,10 @@ def _find_project_root_cached(srcs: tuple[str, ...]) -> tuple[Path | None, str |
             return directory, ".hg directory"
 
         if (directory / "pyproject.toml").is_file():
-            pyproject_toml = _load_toml(directory / "pyproject.toml")
+            try:
+                pyproject_toml = _load_toml(directory / "pyproject.toml")
+            except (OSError, tomllib.TOMLDecodeError):
+                return directory, "pyproject.toml"
             if "black" in pyproject_toml.get("tool", {}):
                 return directory, "pyproject.toml"
 
