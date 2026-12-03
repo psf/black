@@ -3,6 +3,7 @@ import re
 from contextlib import AbstractContextManager
 from contextlib import ExitStack as does_not_raise
 from dataclasses import replace
+from unittest.mock import patch
 
 import pytest
 from click.testing import CliRunner
@@ -11,6 +12,7 @@ from pytest import MonkeyPatch
 from black import (
     Mode,
     NothingChanged,
+    _format_str_once,
     format_cell,
     format_file_contents,
     format_file_in_place,
@@ -83,6 +85,23 @@ def test_trailing_semicolon_noop() -> None:
     src = 'foo = "a";'
     with pytest.raises(NothingChanged):
         format_cell(src, fast=True, mode=JUPYTER_MODE)
+
+
+@pytest.mark.incompatible_with_mypyc
+def test_format_cell_formats_formatted_cell_once() -> None:
+    # A formatted cell is formatted once and needs no checks.
+    with (
+        patch("black._format_str_once", wraps=_format_str_once) as format_once,
+        patch("black.check_stability_and_equivalence") as check,
+    ):
+        with pytest.raises(NothingChanged):
+            format_cell('foo = "a";', fast=False, mode=JUPYTER_MODE)
+    assert format_once.call_count == 1
+    check.assert_not_called()
+    # A cell that changes is still checked.
+    with patch("black.check_stability_and_equivalence") as check:
+        assert format_cell('foo ="a";', fast=False, mode=JUPYTER_MODE) == 'foo = "a";'
+    check.assert_called_once()
 
 
 @pytest.mark.parametrize(
@@ -200,6 +219,49 @@ def test_input_already_contains_transformed_magic() -> None:
     src = '%time foo()\nget_ipython().run_cell_magic("time", "", "foo()\\n")'
     with pytest.raises(NothingChanged):
         format_cell(src, fast=True, mode=JUPYTER_MODE)
+
+
+@pytest.mark.parametrize(
+    "src, expected",
+    (
+        pytest.param(
+            "%matplotlib inline\nget_ipython().register_magics(MyMagics)\n'foo'",
+            '%matplotlib inline\nget_ipython().register_magics(MyMagics)\n"foo"',
+            id="Non-magic expression with non-string arg",
+        ),
+        pytest.param(
+            "%matplotlib inline\nget_ipython().clear_output(wait=True)\n'foo'",
+            '%matplotlib inline\nget_ipython().clear_output(wait=True)\n"foo"',
+            id="Non-magic expression with keyword arg",
+        ),
+        pytest.param(
+            "%matplotlib inline\nx = get_ipython().ev('1+1')",
+            '%matplotlib inline\nx = get_ipython().ev("1+1")',
+            id="Non-magic assignment with string arg",
+        ),
+        pytest.param(
+            "%matplotlib inline\nx:int=get_ipython().ev(expr)",
+            "%matplotlib inline\nx: int = get_ipython().ev(expr)",
+            id="Non-magic annotated assignment with non-string arg",
+        ),
+        pytest.param(
+            "%%time\nget_ipython().register_magics(MyMagics)\n"
+            "x = get_ipython().ev('1+1')",
+            "%%time\nget_ipython().register_magics(MyMagics)\n"
+            'x = get_ipython().ev("1+1")',
+            id="Cell magic with non-magic get_ipython calls",
+        ),
+    ),
+)
+def test_non_magic_get_ipython_calls(src: str, expected: str) -> None:
+    assert format_cell(src, fast=False, mode=JUPYTER_MODE) == expected
+
+
+def test_bare_question_mark_usage_noop() -> None:
+    # IPython transforms standalone `?` into `get_ipython().show_usage()`, which
+    # cannot be round-tripped back to `?` and must still be skipped safely.
+    with pytest.raises(NothingChanged):
+        format_cell("?\nx=1", fast=True, mode=JUPYTER_MODE)
 
 
 def test_magic_noop() -> None:
@@ -357,6 +419,22 @@ def test_multiline_no_magic() -> None:
 
 def test_cell_magic_with_invalid_body() -> None:
     src = "%%time\nif True"
+    with pytest.raises(NothingChanged):
+        format_cell(src, fast=True, mode=JUPYTER_MODE)
+
+
+@pytest.mark.parametrize(
+    "src",
+    (
+        pytest.param("x = (1,", id="Unclosed bracket"),
+        pytest.param('x = """abc', id="Unterminated triple-quoted string"),
+        pytest.param("if x:\n    a = 1\n  b = 2", id="Inconsistent dedent"),
+        pytest.param('!find . -name "*.pyc" -exec rm {} \\;', id="Backslash in shell"),
+        pytest.param("%cd C:\\Users\\me", id="Windows path in magic"),
+        pytest.param("!echo don't panic", id="Apostrophe in shell"),
+    ),
+)
+def test_cell_that_cant_be_tokenized_noop(src: str) -> None:
     with pytest.raises(NothingChanged):
         format_cell(src, fast=True, mode=JUPYTER_MODE)
 
@@ -604,6 +682,35 @@ def test_ipynb_flag(tmp_path: pathlib.Path) -> None:
     )
     expected = "@@ -1,3 +1,3 @@\n %%time\n \n-print('foo')\n+print(\"foo\")\n"
     assert expected in result.output
+
+
+def test_line_ranges_with_ipynb_file(tmp_path: pathlib.Path) -> None:
+    # Notebooks detected by their extension can't use --line-ranges either.
+    nb = get_case_path("jupyter", "notebook_trailing_newline.ipynb")
+    tmp_nb = tmp_path / "notebook.ipynb"
+    tmp_nb.write_bytes(nb.read_bytes())
+    result = runner.invoke(
+        main, [str(tmp_nb), "--line-ranges=1-1", f"--config={EMPTY_CONFIG}"]
+    )
+    assert result.exit_code == 1
+    assert "Cannot use --line-ranges with ipynb files." in result.output
+    assert tmp_nb.read_bytes() == nb.read_bytes()
+
+
+def test_line_ranges_with_ipynb_stdin_filename() -> None:
+    nb = get_case_path("jupyter", "notebook_trailing_newline.ipynb")
+    result = runner.invoke(
+        main,
+        [
+            "-",
+            "--stdin-filename=notebook.ipynb",
+            "--line-ranges=1-1",
+            f"--config={EMPTY_CONFIG}",
+        ],
+        input=nb.read_bytes(),
+    )
+    assert result.exit_code == 1
+    assert "Cannot use --line-ranges with ipynb files." in result.output
 
 
 def test_ipynb_and_pyi_flags() -> None:
