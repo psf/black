@@ -1968,6 +1968,59 @@ class BlackTestCase(BlackBaseTestCase):
                         assert "Config key tool.black must be a table" in result.stderr
                         assert source.read_text(encoding="utf-8") == "x=1\n"
 
+    def test_cli_rejects_malformed_pyproject_toml_without_traceback(self) -> None:
+        cases: list[tuple[str, bytes]] = [
+            ("malformed_black", b"[tool.black\nline-length = 88\n"),
+            ("malformed_project", b'[project\nname = "example"\n'),
+            ("invalid_utf8", b"# \xff\n"),
+        ]
+        for label, content in cases:
+            for explicit_config in (False, True):
+                with (
+                    self.subTest(label=label, explicit_config=explicit_config),
+                    TemporaryDirectory() as workspace,
+                ):
+                    root = Path(workspace)
+                    config = root / "pyproject.toml"
+                    config.write_bytes(content)
+                    source = root / "example.py"
+                    source.write_text("x=1\n", encoding="utf-8")
+                    args = ["--check", str(source)]
+                    if explicit_config:
+                        args = ["--config", str(config), *args]
+
+                    result = BlackRunner().invoke(
+                        black.main, args, catch_exceptions=False
+                    )
+
+                    assert result.exit_code == 1
+                    assert "Error reading configuration file:" in result.stderr
+                    assert "Traceback" not in result.stderr
+                    assert source.read_text(encoding="utf-8") == "x=1\n"
+
+    def test_cli_with_explicit_valid_config_ignores_malformed_project_toml(
+        self,
+    ) -> None:
+        with TemporaryDirectory() as workspace:
+            root = Path(workspace)
+            (root / "pyproject.toml").write_text(
+                "[tool.black\nline-length = 88\n", encoding="utf-8"
+            )
+            valid_config = root / "valid.toml"
+            valid_config.write_text(
+                "[tool.black]\nline-length = 88\n", encoding="utf-8"
+            )
+            source = root / "example.py"
+            source.write_text("x = 1\n", encoding="utf-8")
+
+            result = BlackRunner().invoke(
+                black.main,
+                ["--config", str(valid_config), "--check", str(source)],
+                catch_exceptions=False,
+            )
+
+            assert result.exit_code == 0
+
     def test_spellcheck_pyproject_toml(self) -> None:
         test_toml_file = THIS_DIR / "data" / "incorrect_spelling.toml"
         result = BlackRunner().invoke(

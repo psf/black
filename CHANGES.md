@@ -206,6 +206,8 @@
 
 <!-- Changes to how Black can be configured -->
 
+- Report a clean configuration error instead of crashing with a traceback when
+  auto-discovering a malformed `pyproject.toml` (#5785)
 - Reject the `code` key in `pyproject.toml` with a clear error instead of letting it
   hijack the run, and drop it from the JSON schema (#5748)
 - Stop disregarding leading blank lines, which shifted the lines selected by
