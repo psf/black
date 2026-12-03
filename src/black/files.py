@@ -102,7 +102,7 @@ def _find_project_root_cached(srcs: tuple[str, ...]) -> tuple[Path | None, str |
         if (directory / "pyproject.toml").is_file():
             try:
                 pyproject_toml = _load_toml(directory / "pyproject.toml")
-            except (OSError, tomllib.TOMLDecodeError):
+            except (OSError, tomllib.TOMLDecodeError, UnicodeDecodeError):
                 return directory, "pyproject.toml"
             if "black" in pyproject_toml.get("tool", {}):
                 return directory, "pyproject.toml"
