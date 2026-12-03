@@ -527,8 +527,8 @@ You can use a "global" configuration, stored in a specific location in your home
 directory. _Black_ only checks this fallback if there is no `pyproject.toml` at the
 detected project root. If the search stops at a Git or Mercurial root with a
 `pyproject.toml`, that file takes precedence even if it has no `[tool.black]` section.
-Use `--config` with the path to the global configuration file to select it explicitly
-in that case.
+Use `--config` with the path to the global configuration file to select it explicitly in
+that case.
 
 Depending on your operating system, this configuration file should be stored as:
 
