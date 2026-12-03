@@ -296,6 +296,7 @@
 
 - Expand the guide for introducing Black to an existing project with rollout and
   active-branch guidance (#5472)
+- Clarify when Black falls back to its user-level configuration (#5786)
 
 ## Version 26.10.1
 
