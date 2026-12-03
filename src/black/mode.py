@@ -59,7 +59,7 @@ class Feature(Enum):
     T_STRINGS = 22
     LAZY_IMPORTS = 23
     UNPACKING_IN_COMPREHENSIONS = 24
-    UNPARENTHESIZED_WALRUS_IN_SETS = 25
+    BARE_SET_SUBSCRIPT_WALRUSES = 25
     FORCE_OPTIONAL_PARENTHESES = 50
 
     # __future__ flags
@@ -132,7 +132,7 @@ VERSION_TO_FEATURES: dict[TargetVersion, set[Feature]] = {
         Feature.UNPACKING_ON_FLOW,
         Feature.ANN_ASSIGN_EXTENDED_RHS,
         Feature.PARENTHESIZED_CONTEXT_MANAGERS,
-        Feature.UNPARENTHESIZED_WALRUS_IN_SETS,
+        Feature.BARE_SET_SUBSCRIPT_WALRUSES,
         Feature.PATTERN_MATCHING,
     },
     TargetVersion.PY311: {
@@ -149,7 +149,7 @@ VERSION_TO_FEATURES: dict[TargetVersion, set[Feature]] = {
         Feature.UNPACKING_ON_FLOW,
         Feature.ANN_ASSIGN_EXTENDED_RHS,
         Feature.PARENTHESIZED_CONTEXT_MANAGERS,
-        Feature.UNPARENTHESIZED_WALRUS_IN_SETS,
+        Feature.BARE_SET_SUBSCRIPT_WALRUSES,
         Feature.PATTERN_MATCHING,
         Feature.EXCEPT_STAR,
         Feature.VARIADIC_GENERICS,
@@ -168,7 +168,7 @@ VERSION_TO_FEATURES: dict[TargetVersion, set[Feature]] = {
         Feature.UNPACKING_ON_FLOW,
         Feature.ANN_ASSIGN_EXTENDED_RHS,
         Feature.PARENTHESIZED_CONTEXT_MANAGERS,
-        Feature.UNPARENTHESIZED_WALRUS_IN_SETS,
+        Feature.BARE_SET_SUBSCRIPT_WALRUSES,
         Feature.PATTERN_MATCHING,
         Feature.EXCEPT_STAR,
         Feature.VARIADIC_GENERICS,
@@ -188,7 +188,7 @@ VERSION_TO_FEATURES: dict[TargetVersion, set[Feature]] = {
         Feature.UNPACKING_ON_FLOW,
         Feature.ANN_ASSIGN_EXTENDED_RHS,
         Feature.PARENTHESIZED_CONTEXT_MANAGERS,
-        Feature.UNPARENTHESIZED_WALRUS_IN_SETS,
+        Feature.BARE_SET_SUBSCRIPT_WALRUSES,
         Feature.PATTERN_MATCHING,
         Feature.EXCEPT_STAR,
         Feature.VARIADIC_GENERICS,
@@ -209,7 +209,7 @@ VERSION_TO_FEATURES: dict[TargetVersion, set[Feature]] = {
         Feature.UNPACKING_ON_FLOW,
         Feature.ANN_ASSIGN_EXTENDED_RHS,
         Feature.PARENTHESIZED_CONTEXT_MANAGERS,
-        Feature.UNPARENTHESIZED_WALRUS_IN_SETS,
+        Feature.BARE_SET_SUBSCRIPT_WALRUSES,
         Feature.PATTERN_MATCHING,
         Feature.EXCEPT_STAR,
         Feature.VARIADIC_GENERICS,
@@ -232,7 +232,7 @@ VERSION_TO_FEATURES: dict[TargetVersion, set[Feature]] = {
         Feature.UNPACKING_ON_FLOW,
         Feature.ANN_ASSIGN_EXTENDED_RHS,
         Feature.PARENTHESIZED_CONTEXT_MANAGERS,
-        Feature.UNPARENTHESIZED_WALRUS_IN_SETS,
+        Feature.BARE_SET_SUBSCRIPT_WALRUSES,
         Feature.PATTERN_MATCHING,
         Feature.EXCEPT_STAR,
         Feature.VARIADIC_GENERICS,
@@ -279,21 +279,25 @@ class Preview(Enum):
     remove_redundant_subscript_parentheses = auto()
     fix_magic_trailing_comma_trailer_split = auto()
     keep_dict_keys_with_operators = auto()
+    keep_long_single_imports = auto()
     blank_line_after_stub_method = auto()
     keep_commented_expressions_together = auto()
     avoid_parens_for_unbreakable_rhs_in_assignments = auto()
     parenthesize_expressions_with_comments = auto()
     keep_trailers_on_bracket_comment_overflow = auto()
+    split_commented_method_chains = auto()
+    split_implicit_string_concatenations_at_newlines = auto()
     remove_redundant_comparison_parentheses = auto()
     remove_redundant_top_level_parentheses = auto()
     end_fmt_off_at_closing_bracket = auto()
+    parenthesize_one_item_sequence_patterns = auto()
+    split_standalone_boolean_expressions = auto()
+    split_async_function_arguments_before_type_parameters = auto()
 
 
 UNSTABLE_FEATURES: set[Preview] = {
     # Many issues, see summary in https://github.com/psf/black/issues/4208
     Preview.string_processing,
-    # See issue #4036 (crash), #4098, #4099 (proposed tweaks)
-    Preview.hug_parens_with_braces_and_square_brackets,
 }
 
 

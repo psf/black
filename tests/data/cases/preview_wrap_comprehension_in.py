@@ -109,6 +109,48 @@ filtered_trait_instructions: list[str] = [
     trait for trait in traits.instructions if trait
 ]
 
+# comments
+[
+    a
+    for a in
+    # foo0
+    (
+        # foo1
+        (b)
+        # foo2
+    )
+    # foo3
+]
+
+[
+    a
+    for a in
+    # foo4
+    ((b))
+]
+
+[
+    a
+    for a in (
+        # foo5
+        (b)
+    )
+]
+
+[
+    a
+    for a in (
+        (b)
+        # foo6
+    )
+]
+
+[
+    a
+    for a in ((b))
+    # foo7
+]
+
 # output
 [
     a
@@ -169,15 +211,13 @@ triple_lambda = [i for i in (lambda: 0) if i]
 
 # Nested arrays
 # First in will not be split because it would still be too long
-[
-    [
-        x
-        for x in bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
-        for y in (
-            xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-        )
-    ]
-]
+[[
+    x
+    for x in bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+    for y in (
+        xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+    )
+]]
 
 # Multiple comprehensions, only split the second `in`
 graph_path_expressions_in_local_constraint_refinements = [
@@ -236,4 +276,46 @@ filtered_trait_instructions: list[str] = [
 ]
 filtered_trait_instructions: list[str] = [
     trait for trait in traits.instructions if trait
+]
+
+# comments
+[
+    a
+    for a in
+    # foo0
+    (
+        # foo1
+        b
+        # foo2
+    )
+    # foo3
+]
+
+[
+    a
+    for a in
+    # foo4
+    b
+]
+
+[
+    a
+    for a in (
+        # foo5
+        b
+    )
+]
+
+[
+    a
+    for a in (
+        b
+        # foo6
+    )
+]
+
+[
+    a
+    for a in b
+    # foo7
 ]
