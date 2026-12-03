@@ -67,8 +67,17 @@ x = f"{
 }"
 
 x = f"{
+    # fmt: skip
+    a+b
+}"
+
+x = f"{
     a+b  # fmt: skip
     !r:>10}"
+
+x = f"{
+    a+b  # fmt: skip
+:10}"
 
 x = f"{val:{
     w+1  # fmt: skip
@@ -96,8 +105,40 @@ x = f"{
     # fmt: skip
     =}"  # fmt: skip
 
+x = f"""{
+    a  # fmt: skip
+} and {
+    b  # fmt: skip
+}"""
+
+x = f"hello {
+    a+b  # fmt: skip
+} world"
+
+x = f"""{
+    (
+        foo +
+        bar
+    )  # fmt: skip
+}"""
+
+x = [
+    1,
+    2,
+    f"{
+        a+b  # fmt: skip
+    }",
+    3,
+]
+
 # fmt: off
 x = f"{
     a+b  # fmt: skip
 }"
 # fmt: on
+
+
+def foo():
+    return f"{
+        a+b  # fmt: skip
+    }"
