@@ -1,9 +1,12 @@
-# flags: --minimum-version=3.14
-# `# fmt: skip` inside an f-string or t-string replacement field.
-# The newline after `# fmt: skip` must stay intact so following tokens are not commented out.
+# flags: --minimum-version=3.12
+# `# fmt: skip` inside f-string replacement fields must keep the newline after
+# the comment instead of joining the following token onto the comment line.
 
 x = f"{
     a+b  # fmt: skip
+}"
+
+x = f"{a+b  # fmt: skip
 }"
 
 x = f"{
@@ -12,13 +15,65 @@ x = f"{
 }"
 
 x = f"{
+    a +
+    b+c  # fmt: skip
+}"
+
+x = f"{
+    [
+        1+2,  # fmt: skip
+        3+4,
+    ]
+}"
+
+x = f"{
+    a+b  # fmt: skip
+
+    + c
+}"
+
+x = f"{
+    a+b  # fmt: skip
+
+}"
+
+x = f"{
+    a+b  # fmt: skip
+    # comment 1
+    # comment 2
+}"
+
+x = f"{
+    a+b  # fmt: skip
+    =}"
+
+x = f"{
+    a+b =  # fmt: skip
+}"
+
+x = f"{
+    a+b
+    # fmt: skip
+}"
+
+x = f"{
     a+b
     # fmt: skip
     =}"
 
 x = f"{
+    a+b =
+    # fmt: skip
+}"
+
+x = f"{
+    # fmt: skip
+    a+b
+}"
+
+x = f"{
     a+b  # fmt: skip
-!r}"
+    !r:>10}"
 
 x = f"{
     a+b  # fmt: skip
@@ -28,16 +83,62 @@ x = f"{val:{
     w+1  # fmt: skip
 }}"
 
-x = t"{
+x = f"{f'{
     a+b  # fmt: skip
-}"
+}'}"
 
-x = t"{
-    a+b
-    # fmt: skip
+x = f"{
+    a+b  # fmt: skip
+    + c+d  # fmt: skip
 }"
 
 x = f"{
-    a   +   1  # fmt: skip
-    + b   +   2  # fmt: skip
+    a+b#fmt:skip
 }"
+
+x = f"{
+    a+b  # fmt: skip
+}"  # fmt: skip
+
+x = f"{
+    a+b
+    # fmt: skip
+    =}"  # fmt: skip
+
+x = f"""{
+    a  # fmt: skip
+} and {
+    b  # fmt: skip
+}"""
+
+x = f"hello {
+    a+b  # fmt: skip
+} world"
+
+x = f"""{
+    (
+        foo +
+        bar
+    )  # fmt: skip
+}"""
+
+x = [
+    1,
+    2,
+    f"{
+        a+b  # fmt: skip
+    }",
+    3,
+]
+
+# fmt: off
+x = f"{
+    a+b  # fmt: skip
+}"
+# fmt: on
+
+
+def foo():
+    return f"{
+        a+b  # fmt: skip
+    }"
