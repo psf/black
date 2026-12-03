@@ -136,6 +136,8 @@
 
 <!-- Changes that affect Black's preview style -->
 
+- Keep parentheses around long concatenated strings before comparison operators when
+  using the unstable `string_processing` feature (#5787)
 - Enable more compact formatting of nested brackets in `--preview` (#5744)
 - Split long standalone boolean expressions containing `and` or `or` across multiple
   lines (#5735)
