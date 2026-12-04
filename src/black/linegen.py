@@ -2822,6 +2822,26 @@ def _is_parenthesized_walrus(node: LN) -> bool:
     return node.type == syms.namedexpr_test
 
 
+def _is_parenthesized_tuple(node: LN) -> bool:
+    """Is `node` a tuple, possibly wrapped in more parentheses?
+
+    A tuple with a starred item or a walrus is not counted: such a tuple can't be
+    read as several context managers, so the existing handling already keeps it.
+    """
+    while (
+        node.type == syms.atom
+        and len(node.children) == 3
+        and is_lpar_token(node.children[0])
+        and is_rpar_token(node.children[-1])
+    ):
+        if is_tuple(node):
+            return not (
+                is_tuple_containing_star(node) or is_tuple_containing_walrus(node)
+            )
+        node = node.children[1]
+    return False
+
+
 def remove_with_parens(
     node: Node, parent: Node, mode: Mode, features: Collection[Feature]
 ) -> None:
@@ -2843,6 +2863,10 @@ def remove_with_parens(
     #     ...                                         # testlist_gexp which then
     #                                                 # contains multiple asexpr_test(s)
     if node.type == syms.atom:
+        if _is_parenthesized_tuple(node.children[1]):
+            # A tuple used as one context manager, like `with ((a, b)):`. Without
+            # the outer parentheses it would read as two context managers.
+            return
         if maybe_make_parens_invisible_in_atom(
             node,
             parent=parent,
@@ -2857,7 +2881,8 @@ def remove_with_parens(
             remove_with_parens(inner, node, mode=mode, features=features)
     elif node.type == syms.testlist_gexp:
         for child in node.children:
-            if isinstance(child, Node):
+            # A tuple item keeps its parentheses, like `(a, b)` in `with (c, (a, b)):`
+            if isinstance(child, Node) and not _is_parenthesized_tuple(child):
                 remove_with_parens(child, node, mode=mode, features=features)
     elif node.type == syms.asexpr_test and not any(
         leaf.type == token.COLONEQUAL for leaf in node.leaves()
