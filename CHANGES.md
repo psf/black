@@ -1,5 +1,7 @@
 # Change Log
 
+## Version 27.1.0
+
 ## Version 26.12.0
 
 ### Highlights
