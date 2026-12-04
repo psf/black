@@ -212,6 +212,10 @@
 - Fix the unstable `string_processing` feature producing invalid code for t-strings. It
   no longer splits a long t-string inside an interpolation, or merges t-strings when
   that would mean escaping a quote in an interpolation (#5764)
+- Add `cython_support`: format Cython files (`.pyx`, `.pxd` and `.pxi`), with support
+  for `cimport`, `include`, `cdef`, `cpdef` and `ctypedef` declarations, typed function
+  arguments, function pointers, fused types, `...` arguments of C functions, C names,
+  casts and `cdef extern from` blocks (#5569)
 
 ### Configuration
 

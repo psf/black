@@ -111,7 +111,8 @@
           "end_fmt_off_at_closing_bracket",
           "parenthesize_one_item_sequence_patterns",
           "split_standalone_boolean_expressions",
-          "split_async_function_arguments_before_type_parameters"
+          "split_async_function_arguments_before_type_parameters",
+          "cython_support"
         ]
       },
       "description": "Enable specific features included in the `--unstable` style. Requires `--preview`. No compatibility guarantees are provided on the behavior or existence of any unstable features."
