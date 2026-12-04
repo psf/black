@@ -16,6 +16,9 @@
 
 <!-- Changes that affect Black's stable style -->
 
+- Fix `--line-ranges` miscalculating line numbers when files contain non-newline
+  separators (such as form feeds or Unicode line/paragraph separators) or CR-only line
+  endings (#5773)
 - Fix `# fmt: skip` on a later one-line clause with a semicolon-separated body (such as
   `else: a; b  # fmt: skip`) swallowing earlier clauses of the same compound statement,
   which skipped formatting them, dedented `# fmt: off` blocks, or crashed (#5774)
