@@ -1,20 +1,13 @@
 # Change Log
 
-## Unreleased
-
-<!-- PR authors:
-     Please include the PR number in the changelog entry, not the issue number -->
+## Version 26.12.0
 
 ### Highlights
-
-<!-- Include any especially major or disruptive changes here -->
 
 - Drop runtime support for Python 3.10 (#5616)
 - Build Python 3.15 wheels (#5616)
 
 ### Stable style
-
-<!-- Changes that affect Black's stable style -->
 
 - Fix `# fmt: skip` on a later one-line clause with a semicolon-separated body (such as
   `else: a; b  # fmt: skip`) swallowing earlier clauses of the same compound statement,
@@ -142,8 +135,6 @@
 
 ### Preview style
 
-<!-- Changes that affect Black's preview style -->
-
 - Keep parentheses around long concatenated strings before comparison operators when
   using the unstable `string_processing` feature (#5787)
 - Enable more compact formatting of nested brackets in `--preview` (#5744)
@@ -215,8 +206,6 @@
 
 ### Configuration
 
-<!-- Changes to how Black can be configured -->
-
 - Report a clean configuration error instead of crashing with a traceback when
   auto-discovering a malformed `pyproject.toml` (#5785)
 - Reject the `code` key in `pyproject.toml` with a clear error instead of letting it
@@ -240,13 +229,7 @@
 - Reject non-positive `--line-length` values on the command line and in `pyproject.toml`
   instead of silently formatting with them (#5664)
 
-### Packaging
-
-<!-- Changes to how Black is packaged, such as dependency requirements -->
-
 ### Parser
-
-<!-- Changes to the parser or to version autodetection -->
 
 - Fix parsing of unpacking in a generator expression passed as the only argument to a
   call, such as `sum(*x for x in y)` (PEP 798) (#5568)
@@ -256,8 +239,6 @@
   continuations (#5750)
 
 ### Performance
-
-<!-- Changes that improve Black's performance. -->
 
 - Format each Jupyter notebook cell once instead of twice, and skip the safety checks
   for cells that are already formatted, making `--check` on formatted notebooks about 3x
@@ -269,8 +250,6 @@
 
 ### Output
 
-<!-- Changes to Black's terminal output and error messages -->
-
 - Emit a warning when an explicitly supplied source directory is the filesystem root
   (#5637)
 
@@ -280,8 +259,6 @@
   SIGTERM. The run is now reported as aborted and exits with code 1 (#5542)
 
 ### _Blackd_
-
-<!-- Changes to Blackd -->
 
 - Preserve non-ASCII source in the Python client when a custom `Content-Type` declares a
   non-UTF-8 charset (#5645)
@@ -299,15 +276,10 @@
 
 ### Integrations
 
-<!-- For example, Docker, GitHub Actions, pre-commit, editors -->
-
 - Fix the GitHub Action picking up `venv.py` from the local repository (#5611)
 - Stop including pip & build dependencies in Docker images (#5707)
 
 ### Documentation
-
-<!-- Major changes to documentation and policies.
-     Small docs changes don't need a changelog entry. -->
 
 - Expand the guide for introducing Black to an existing project with rollout and
   active-branch guidance (#5472)
