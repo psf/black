@@ -290,6 +290,7 @@ class Preview(Enum):
     remove_redundant_comparison_parentheses = auto()
     remove_redundant_top_level_parentheses = auto()
     end_fmt_off_at_closing_bracket = auto()
+    ruff_ignore_pragma = auto()
     parenthesize_one_item_sequence_patterns = auto()
     split_standalone_boolean_expressions = auto()
     split_async_function_arguments_before_type_parameters = auto()

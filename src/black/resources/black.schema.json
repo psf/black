@@ -109,6 +109,7 @@
           "remove_redundant_comparison_parentheses",
           "remove_redundant_top_level_parentheses",
           "end_fmt_off_at_closing_bracket",
+          "ruff_ignore_pragma",
           "parenthesize_one_item_sequence_patterns",
           "split_standalone_boolean_expressions",
           "split_async_function_arguments_before_type_parameters"
