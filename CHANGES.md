@@ -16,6 +16,7 @@
 
 <!-- Changes that affect Black's stable style -->
 
+- Fix `--line-ranges` joining `else` onto an unclosed `# fmt: off` block (#5739)
 - Fix `# fmt: skip` on a later one-line clause with a semicolon-separated body (such as
   `else: a; b  # fmt: skip`) swallowing earlier clauses of the same compound statement,
   which skipped formatting them, dedented `# fmt: off` blocks, or crashed (#5774)
