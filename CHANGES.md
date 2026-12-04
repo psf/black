@@ -24,6 +24,8 @@
   `items  # type: ignore` (#5761)
 - Fix `--line-ranges` inserting extra blank lines into top-level `async def`,
   `async with`, and `async for` statements whose headers use `# fmt: skip` (#5703)
+- Fix `# fmt: skip` inside f-string and t-string replacement fields dropping the
+  following newline and producing invalid code (#5728)
 - Fix `# fmt: skip` on a semicolon-separated body on its own line, such as `if x:` ...
   `a; b  # fmt: skip`, joining the body to the header line or crashing (#5674)
 - Fix crash for a `...` body under a `def`, `async def` or `class` header that is left
@@ -40,6 +42,8 @@
 - Preserve trailing blank lines at EOF in unclosed `# fmt: off` blocks (#5634)
 - Fix crash when removing parentheses would combine two `# type: ignore` comments onto
   one line (#5686)
+- Fix crash on a walrus wrapped in redundant parentheses as a `with` item, such as
+  `with ((a := 1)):` (#5725)
 - Fix crash when `# fmt: skip` follows the closing bracket of a multi-line call or
   subscript that isn't the last element of a collection or argument list (#5522)
 - Normalize hex codes in unicode escape sequences in f-strings (#5526)
@@ -127,6 +131,8 @@
   selected lines are indented with 2 spaces or tabs (#5672)
 - Fix crash on a `# fmt: off` / `# fmt: on` block with only comments in an f-string or
   t-string field (#5701)
+- Fix crash on a `# fmt: off` with trailing whitespace in a nested f-string, in an
+  f-string field with `=` or a t-string field (#5733)
 - Fix crash when normalizing Unicode escape sequences inside t-string interpolation
   expressions, such as `t"{'\xFF'}"` (#5756)
 - Fix Jupyter notebook cells crashing or being skipped when combining magics with
@@ -136,6 +142,8 @@
 
 <!-- Changes that affect Black's preview style -->
 
+- Keep parentheses around long concatenated strings before comparison operators when
+  using the unstable `string_processing` feature (#5787)
 - Enable more compact formatting of nested brackets in `--preview` (#5744)
 - Split long standalone boolean expressions containing `and` or `or` across multiple
   lines (#5735)
@@ -196,6 +204,9 @@
   targeting Python 3.9 or older (#5619)
 - Fix crash when a dict value is a walrus wrapped in redundant parentheses, such as
   `{1: ((a := 1))}` (#5727)
+- Fix crash when the `in` clause of a comprehension is a parenthesized walrus or a bare
+  `yield`, such as `[a for a in (b := c)]`, or a parenthesized walrus, `lambda` or
+  conditional expression containing a comment (#5726)
 - Fix the unstable `string_processing` feature producing invalid code for t-strings. It
   no longer splits a long t-string inside an interpolation, or merges t-strings when
   that would mean escaping a quote in an interpolation (#5764)
@@ -204,6 +215,8 @@
 
 <!-- Changes to how Black can be configured -->
 
+- Report a clean configuration error instead of crashing with a traceback when
+  auto-discovering a malformed `pyproject.toml` (#5785)
 - Reject the `code` key in `pyproject.toml` with a clear error instead of letting it
   hijack the run, and drop it from the JSON schema (#5748)
 - Report invalid non-table `tool` values in a selected `pyproject.toml`, and skip them
@@ -237,6 +250,8 @@
   call, such as `sum(*x for x in y)` (PEP 798) (#5568)
 - Fix parsing of starred expressions in subscripts that use `or`, `and`, `not`, `if`,
   comparisons or `lambda`, such as `a[*b or c]` (#5768)
+- Fix parsing PEP 810 `lazy` imports after colons, semicolons, and backslash line
+  continuations (#5750)
 
 ### Performance
 
@@ -247,6 +262,8 @@
   faster (#5683)
 - Skip the regular expressions in string quote normalization when a string has no
   backslash and no quote character to escape (#5680)
+- Check whether each path is a directory once during file discovery, instead of once for
+  every directory level above it (#5724)
 
 ### Output
 
@@ -292,6 +309,7 @@
 
 - Expand the guide for introducing Black to an existing project with rollout and
   active-branch guidance (#5472)
+- Clarify when Black falls back to its user-level configuration (#5786)
 
 ## Version 26.10.1
 
