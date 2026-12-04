@@ -2825,8 +2825,8 @@ def _is_parenthesized_walrus(node: LN) -> bool:
 def _is_parenthesized_tuple(node: LN) -> bool:
     """Is `node` a tuple, possibly wrapped in more parentheses?
 
-    A tuple with a starred item or a walrus is not counted: such a tuple can't be
-    read as several context managers, so the existing handling already keeps it.
+    A generator, or a tuple with a starred item or a walrus, is not counted: it
+    can't be read as several context managers, so the existing handling is fine.
     """
     while (
         node.type == syms.atom
@@ -2836,7 +2836,9 @@ def _is_parenthesized_tuple(node: LN) -> bool:
     ):
         if is_tuple(node):
             return not (
-                is_tuple_containing_star(node) or is_tuple_containing_walrus(node)
+                is_generator(node)
+                or is_tuple_containing_star(node)
+                or is_tuple_containing_walrus(node)
             )
         node = node.children[1]
     return False

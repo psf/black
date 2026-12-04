@@ -19,6 +19,8 @@ with (c, ((a, b))):
     pass
 with ((a, *b)):
     pass
+with ((x for x in y)):
+    pass
 async def f():
     async with ((a, b)):
         pass
@@ -42,6 +44,8 @@ with (a, b), (c, d):
 with c, ((a, b)):
     pass
 with (a, *b):
+    pass
+with (x for x in y):
     pass
 
 
