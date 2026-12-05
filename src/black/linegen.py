@@ -1106,7 +1106,8 @@ def should_split_funcdef_with_rhs(line: Line, mode: Mode) -> bool:
         (leaf for leaf in return_type_leaves if leaf.value), None
     )
     return result.magic_trailing_comma is not None or (
-        first_visible_return_leaf is not None
+        Preview.string_processing in mode
+        and first_visible_return_leaf is not None
         and first_visible_return_leaf.type == token.STRING
         and not is_line_short_enough(result, mode=mode)
     )

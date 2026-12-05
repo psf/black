@@ -16,6 +16,8 @@
 
 <!-- Changes that affect Black's stable style -->
 
+- Fix long string return annotations no longer being wrapped in parentheses, while
+  keeping the unstable string splitting behavior behind `--unstable` (#5802)
 - Fix `# fmt: skip` on a later one-line clause with a semicolon-separated body (such as
   `else: a; b  # fmt: skip`) swallowing earlier clauses of the same compound statement,
   which skipped formatting them, dedented `# fmt: off` blocks, or crashed (#5774)
