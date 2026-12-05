@@ -45,7 +45,10 @@ from black.mode import Mode, Preview
 from black.output import color_diff, diff
 from black.parsing import ASTSafetyError, SourceASTParseError
 from black.report import Report
-from black.strings import lines_with_leading_tabs_expanded
+from black.strings import (
+    lines_with_leading_tabs_expanded,
+    normalize_string_quotes,
+)
 
 # Import other test classes
 from tests.util import (
@@ -2984,6 +2987,15 @@ class BlackTestCase(BlackBaseTestCase):
         assert lines_with_leading_tabs_expanded("\tx") == [f"{tab}x"]
         assert lines_with_leading_tabs_expanded("\t\tx") == [f"{tab}{tab}x"]
         assert lines_with_leading_tabs_expanded("\tx\n  y") == [f"{tab}x", "  y"]
+
+    def test_normalize_string_quotes_interpolated_edge_cases(self) -> None:
+        # Escaped quotes inside replacement fields must not be stripped.
+        assert normalize_string_quotes(r"""f'{"\""}'""") == r"""f'{"\""}'"""
+        # Escaped braces with no replacement fields still normalize.
+        assert normalize_string_quotes(r"f'{{a}} \'b\''") == '''f"{{a}} 'b'"'''
+        # Malformed interpolated input returns unchanged rather than crashing.
+        assert normalize_string_quotes(r"f'\'{x:{{}}'") == r"f'\'{x:{{}}'"
+        assert normalize_string_quotes(r"f'a\'b' + {1}") == r"f'a\'b' + {1}"
 
     def test_carriage_return_edge_cases(self) -> None:
         # These tests are here instead of in the normal cases because
