@@ -21,7 +21,7 @@ def foo():
             Long comment here
             """
             a = 123
-    
+
     if z:
 
         for _ in range(100):
@@ -72,7 +72,7 @@ async def async_fn():
 
     """Docstring."""
 
-    
+
 def top_level(
     a: int,
     b: str,

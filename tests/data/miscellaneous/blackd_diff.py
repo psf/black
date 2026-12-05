@@ -2,5 +2,5 @@ def abc ():
     return ["hello", "world",
             "!"]
 
-print(   "Incorrect formatting"    
+print(   "Incorrect formatting"
 )

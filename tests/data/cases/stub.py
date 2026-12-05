@@ -4,7 +4,7 @@ X: int
 def f(): ...
 
 
-class D: 
+class D:
     ...
 
 
