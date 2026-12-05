@@ -275,6 +275,33 @@ class LineGenerator(Visitor[Line]):
 
             yield from self.visit(child)
 
+    def visit_argument(self, node: Node) -> Iterator[Line]:
+        if (
+            Preview.wrap_long_keyword_arguments_in_parens in self.mode
+            and len(node.children) == 3
+            and node.children[1].type == token.EQUAL
+            and isinstance(node.children[0], Leaf)
+        ):
+            child = node.children[2]
+            arg_depth = (
+                self.current_line.depth + self.current_line.bracket_tracker.depth
+            )
+            head_length = 4 * arg_depth + len(node.children[0].value) + 2
+            if (
+                head_length <= self.mode.line_length
+                and not (
+                    child.type == syms.atom
+                    and len(child.children) >= 2
+                    and is_lpar_token(child.children[0])
+                    and is_rpar_token(child.children[-1])
+                )
+                and not is_multiline_string(child)
+                and child.type != STANDALONE_COMMENT
+                and max_delimiter_priority([child]) == 0
+            ):
+                wrap_in_parentheses(node, child, visible=False, index=2)
+        yield from self.visit_default(node)
+
     def visit_dictsetmaker(self, node: Node) -> Iterator[Line]:
         if Preview.wrap_long_dict_values_in_parens in self.mode:
             for i, child in enumerate(node.children):
