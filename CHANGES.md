@@ -26,6 +26,9 @@ The following changes were not in any previous stable release:
 
 <!-- Changes to how Black can be configured -->
 
+- Strictly follow PEP 440 for target version inference from `requires-python`, affecting
+  specifiers such as `>3.7`, `~=3.3.0`, and `!=3.3` (#5269)
+
 ### Packaging
 
 <!-- Changes to how Black is packaged, such as dependency requirements -->
