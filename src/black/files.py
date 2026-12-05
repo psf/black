@@ -100,8 +100,12 @@ def _find_project_root_cached(srcs: tuple[str, ...]) -> tuple[Path | None, str |
             return directory, ".hg directory"
 
         if (directory / "pyproject.toml").is_file():
-            pyproject_toml = _load_toml(directory / "pyproject.toml")
-            if "black" in pyproject_toml.get("tool", {}):
+            try:
+                pyproject_toml = _load_toml(directory / "pyproject.toml")
+            except (OSError, tomllib.TOMLDecodeError, UnicodeDecodeError):
+                return directory, "pyproject.toml"
+            tool = pyproject_toml.get("tool", {})
+            if isinstance(tool, dict) and "black" in tool:
                 return directory, "pyproject.toml"
 
     return directory, "file system root"
@@ -137,7 +141,10 @@ def parse_pyproject_toml(path_config: str) -> dict[str, Any]:
     If parsing fails or the Black configuration is not a table, raises ValueError.
     """
     pyproject_toml = _load_toml(path_config)
-    config: dict[str, Any] = pyproject_toml.get("tool", {}).get("black", {})
+    tool = pyproject_toml.get("tool", {})
+    if not isinstance(tool, dict):
+        raise ValueError("Config key tool must be a table")
+    config: dict[str, Any] = tool.get("black", {})
     if not isinstance(config, dict):
         raise ValueError("Config key tool.black must be a table")
     config = {k.replace("--", "").replace("-", "_"): v for k, v in config.items()}
@@ -325,6 +332,7 @@ def _path_is_ignored(
     root_relative_path: str,
     root: Path,
     gitignore_dict: dict[Path, GitIgnoreSpec],
+    is_dir: bool,
 ) -> bool:
     path = root / root_relative_path
     # Note that this logic is sensitive to the ordering of gitignore_dict. Callers must
@@ -332,7 +340,7 @@ def _path_is_ignored(
     for gitignore_path, pattern in gitignore_dict.items():
         try:
             relative_path = path.relative_to(gitignore_path).as_posix()
-            if path.is_dir():
+            if is_dir:
                 relative_path = relative_path + "/"
         except ValueError:
             break
@@ -375,17 +383,18 @@ def gen_python_files(
     for child in paths:
         assert child.is_absolute()
         root_relative_path = child.relative_to(root).as_posix()
+        is_dir = child.is_dir()
 
         # First ignore files matching .gitignore, if passed
         if gitignore_dict and _path_is_ignored(
-            root_relative_path, root, gitignore_dict
+            root_relative_path, root, gitignore_dict, is_dir
         ):
             report.path_ignored(child, "matches a .gitignore file content")
             continue
 
         # Then ignore with `--exclude` `--extend-exclude` and `--force-exclude` options.
         root_relative_path = "/" + root_relative_path
-        if child.is_dir():
+        if is_dir:
             root_relative_path += "/"
 
         if path_is_excluded(root_relative_path, exclude):
@@ -405,7 +414,7 @@ def gen_python_files(
         if resolves_outside_root_or_cannot_stat(child, root, report):
             continue
 
-        if child.is_dir():
+        if is_dir:
             # If gitignore is None, gitignore usage is disabled, while a Falsey
             # gitignore is when the directory doesn't have a .gitignore file.
             if gitignore_dict is not None:

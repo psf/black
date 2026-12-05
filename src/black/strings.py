@@ -74,7 +74,15 @@ def lines_with_leading_tabs_expanded(s: str) -> list[str]:
 def fix_multiline_docstring(docstring: str, prefix: str) -> str:
     # https://peps.python.org/pep-0257/#handling-docstring-indentation
     assert docstring, "INTERNAL ERROR: Multiline docstrings cannot be empty"
+    # Whitespace can be significant in both expected output and example source
+    # (for instance, inside a triple-quoted string literal).
+    has_doctest = ">>>" in docstring
+    if has_doctest and "\t" in docstring:
+        # Reindentation changes doctest's eight-column tab stops, even when
+        # the tab characters themselves are left untouched.
+        return docstring
     lines = lines_with_leading_tabs_expanded(docstring)
+
     # Determine minimum indentation (first line doesn't count):
     indent = sys.maxsize
     for line in lines[1:]:
@@ -82,11 +90,13 @@ def fix_multiline_docstring(docstring: str, prefix: str) -> str:
         if stripped:
             indent = min(indent, len(line) - len(stripped))
     # Remove indentation (first line is special):
-    trimmed = [lines[0].strip()]
+    trimmed = [lines[0].lstrip() if has_doctest else lines[0].strip()]
     if indent < sys.maxsize:
         last_line_idx = len(lines) - 2
         for i, line in enumerate(lines[1:]):
-            stripped_line = line[indent:].rstrip()
+            stripped_line = line[indent:]
+            if not has_doctest:
+                stripped_line = stripped_line.rstrip()
             if stripped_line or i == last_line_idx:
                 trimmed.append(prefix + stripped_line)
             else:
@@ -213,10 +223,17 @@ def normalize_string_quotes(s: str) -> str:
     assert first_quote_pos != -1, f"INTERNAL ERROR: Malformed string {s!r}"
 
     prefix = s[:first_quote_pos]
+    body = s[first_quote_pos + len(orig_quote) : -len(orig_quote)]
+    if "\\" not in body and new_quote[0] not in body:
+        # Nothing to escape or unescape, so the only change is the quotes.
+        if orig_quote == '"':
+            return s  # Prefer double quotes
+
+        return f"{prefix}{new_quote}{body}{new_quote}"
+
     unescaped_new_quote = _cached_compile(rf"(([^\\]|^)(\\\\)*){new_quote}")
     escaped_new_quote = _cached_compile(rf"([^\\]|^)\\((?:\\\\)*){new_quote}")
     escaped_orig_quote = _cached_compile(rf"([^\\]|^)\\((?:\\\\)*){orig_quote}")
-    body = s[first_quote_pos + len(orig_quote) : -len(orig_quote)]
     if "r" in prefix.casefold():
         if unescaped_new_quote.search(body):
             # There's at least one unescaped new_quote in this raw string
@@ -409,12 +426,11 @@ def normalize_fstring_unicode_escape_sequences(node: Node) -> None:
             if not is_raw_fstring:
                 assert isinstance(child, Leaf)
                 child.value = _normalize_unicode_escape_sequences_in_text(child.value)
-        elif child.type in (
-            syms.fstring_replacement_field,
-            syms.tstring_replacement_field,
-        ):
+        elif child.type == syms.fstring_replacement_field:
             # If this is a debug f-string (e.g. f"{foo=}"), do not touch the
             # expression before '=', as Python preserves the exact source expression.
+            # t-string replacement fields are skipped altogether because Python
+            # preserves every interpolation's exact source expression (PEP 750).
             if any(
                 isinstance(c, Leaf) and c.type == token.EQUAL and c.value == "="
                 for c in child.children

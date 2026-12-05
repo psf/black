@@ -101,22 +101,38 @@ TOKEN_TYPE_MAP = {
 }
 
 
+OPENING_BRACKETS = {TokenType.lparen, TokenType.lbracket, TokenType.lbrace}
+CLOSING_BRACKETS = {TokenType.rparen, TokenType.rbracket, TokenType.rbrace}
+
+
 class TokenError(Exception): ...
 
 
 def transform_whitespace(
-    token: pytokens.Token, source: str, prev_token: pytokens.Token | None
+    token: pytokens.Token,
+    source: str,
+    prev_token: pytokens.Token | None,
+    in_brackets: bool = False,
 ) -> pytokens.Token:
     r"""
     Black treats `\\\n` at the end of a line as a 'NL' token, while it
     is ignored as whitespace in the regular Python parser.
-    But, only the first one. If there's a `\\\n` following it
-    (as in, a \ just by itself on a line), that is not made into NL.
+    But, only the first one, unless it continues a backslash continuation. A
+    `\\\n` by itself on a line right after a NEWLINE or a regular NL is not made
+    into NL. One continuing another `\\\n` is, so it stays in the prefix of code
+    that is written back as is, like a `# fmt: off` region. So is one after a
+    regular NL inside brackets, like a blank or comment line in an f-string field.
     """
     if (
         token.type == TokenType.whitespace
         and prev_token is not None
-        and prev_token.type not in (TokenType.nl, TokenType.newline)
+        and (
+            prev_token.type not in (TokenType.nl, TokenType.newline)
+            or (
+                prev_token.type == TokenType.nl
+                and (in_brackets or source[prev_token.start_index] == "\\")
+            )
+        )
     ):
         token_str = source[token.start_index : token.end_index]
         if token_str.startswith("\\\r\n"):
@@ -150,7 +166,9 @@ def tokenize(source: str, grammar: Grammar | None = None) -> Iterator[TokenInfo]
 
     prev_token: pytokens.Token | None = None
     lazy_stashed: LazyStash | None = None
+    lazy_stashed_nls: list[TokenInfo] = []
     stmt_start = True
+    bracket_depth = 0
 
     def emit_stashed_lazy(*, as_keyword: bool) -> Iterator[TokenInfo]:
         nonlocal lazy_stashed
@@ -165,11 +183,17 @@ def tokenize(source: str, grammar: Grammar | None = None) -> Iterator[TokenInfo]
             (stashed_token.end_line, stashed_token.end_col),
             stashed_line,
         )
+        yield from lazy_stashed_nls
         lazy_stashed = None
+        lazy_stashed_nls.clear()
 
     try:
         for token in pytokens.tokenize(source):
-            token = transform_whitespace(token, source, prev_token)
+            token = transform_whitespace(token, source, prev_token, bracket_depth > 0)
+            if token.type in OPENING_BRACKETS:
+                bracket_depth += 1
+            elif token.type in CLOSING_BRACKETS:
+                bracket_depth -= 1
 
             line, column = token.start_line, token.start_col
             if token.type == TokenType.whitespace:
@@ -185,10 +209,22 @@ def tokenize(source: str, grammar: Grammar | None = None) -> Iterator[TokenInfo]
 
             source_line = lines[token.start_line - 1]
 
-            if lazy_stashed is not None and not (
-                token.type == TokenType.identifier and token_str in ("import", "from")
-            ):
-                yield from emit_stashed_lazy(as_keyword=False)
+            if lazy_stashed is not None:
+                if token.type == TokenType.nl and token_str.startswith("\\"):
+                    lazy_stashed_nls.append((
+                        NL,
+                        token_str,
+                        (token.start_line, token.start_col),
+                        (token.end_line, token.end_col),
+                        source_line,
+                    ))
+                    prev_token = token
+                    continue
+                as_keyword = token.type == TokenType.identifier and token_str in (
+                    "import",
+                    "from",
+                )
+                yield from emit_stashed_lazy(as_keyword=as_keyword)
 
             if (
                 token.type == TokenType.identifier
@@ -199,9 +235,6 @@ def tokenize(source: str, grammar: Grammar | None = None) -> Iterator[TokenInfo]
                 prev_token = token
                 stmt_start = False
                 continue
-
-            if lazy_stashed is not None:
-                yield from emit_stashed_lazy(as_keyword=True)
 
             if token.type == TokenType.identifier and token_str in ("async", "await"):
                 # Black uses `async` and `await` token types just for those two keywords
@@ -246,7 +279,7 @@ def tokenize(source: str, grammar: Grammar | None = None) -> Iterator[TokenInfo]
                 TokenType.newline,
                 TokenType.semicolon,
                 TokenType.colon,
-            }:
+            } or (token.type == TokenType.op and token_str in (";", ":")):
                 stmt_start = True
             elif token.type not in {TokenType.comment, TokenType.nl}:
                 stmt_start = False

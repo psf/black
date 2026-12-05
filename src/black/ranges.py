@@ -375,14 +375,15 @@ class _TopLevelStatementsVisitor(Visitor[None]):
             return
         # Find the semantic parent of this suite. For `async_stmt` and
         # `async_funcdef`, the ASYNC token is defined on a separate level by the
-        # grammar.
+        # grammar (and `# fmt: skip` on the header folds `async` into a preceding
+        # STANDALONE_COMMENT under that parent).
         semantic_parent = node.parent
-        if semantic_parent is not None:
-            if (
-                semantic_parent.prev_sibling is not None
-                and semantic_parent.prev_sibling.type == ASYNC
-            ):
-                semantic_parent = semantic_parent.parent
+        if (
+            semantic_parent is not None
+            and semantic_parent.parent is not None
+            and semantic_parent.parent.type in {syms.async_stmt, syms.async_funcdef}
+        ):
+            semantic_parent = semantic_parent.parent
         if semantic_parent is not None and not _get_line_range(
             semantic_parent
         ).intersection(self._lines_set):
@@ -457,16 +458,15 @@ def _convert_unchanged_line_by_line(node: Node, lines_set: frozenset[int]) -> No
                 )
         else:
             ancestor = furthest_ancestor_with_last_leaf(leaf)
-            # Consider multiple decorators as a whole block, as their
-            # newlines have different behaviors than the rest of the grammar.
-            if (
-                ancestor.type == syms.decorator
-                and ancestor.parent
-                and ancestor.parent.type == syms.decorators
-            ):
-                ancestor = ancestor.parent
-            if not _get_line_range(ancestor).intersection(lines_set):
-                _convert_node_to_standalone_comment(ancestor, replacements, lines_set)
+            # Convert stacked decorators one by one: as a single block, only the
+            # first decorator would be reindented.
+            if ancestor.type == syms.decorators:
+                targets = list(ancestor.children)
+            else:
+                targets = [ancestor]
+            for target in targets:
+                if not _get_line_range(target).intersection(lines_set):
+                    _convert_node_to_standalone_comment(target, replacements, lines_set)
     replacements.apply()
 
 
