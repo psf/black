@@ -21,7 +21,7 @@ for ((a), b) in points:
 for (a, (b)) in points:
     pass
 
-for (((a)), ((b))) in points:
+for (((a)), (b)) in points:
     pass
 
 for a, (b, c) in points:
@@ -36,7 +36,7 @@ for a, [b, c] in points:
 for a, ((b, c)) in points:
     pass
 
-for a, ((b)) in points:
+for a, (b) in points:
     pass
 
 # Assignment unpacking
@@ -46,7 +46,7 @@ a, (b) = 1, 2
 ((a), (b)) = 1, 2
 ((a), b) = 1, 2
 (a, (b)) = 1, 2
-(((a)), ((b))) = 1, 2
+(((a)), (b)) = 1, 2
 a, (b, (c)) = 1, (2, 3)
 (a), (b) = (c), (d) = 1, 2
 ((a), (b)) = ((c), (d)) = 1, 2
@@ -76,14 +76,14 @@ del (a), (b)
 del ((a), (b))
 del ((a), b)
 del (a, (b))
-del (((a)), ((b)))
+del (((a)), (b))
 
 # Star expression unpacking
 *(a), (b) = 1, 2
-*((a)), (b) = 1, 2
-*(((a))), ((b)) = 1, 2
-(*((a)), (b)) = 1, 2
-(*((a)), ((b))) = 1, 2
+*(a), (b) = 1, 2
+*(a), (b) = 1, 2
+(*(a), (b)) = 1, 2
+(*(a), (b)) = 1, 2
 
 # output
 

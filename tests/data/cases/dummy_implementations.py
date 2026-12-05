@@ -1,4 +1,5 @@
-from typing import NoReturn, Protocol, Union, overload
+from typing import NoReturn, Protocol, overload
+
 
 class Empty:
     ...
@@ -13,7 +14,7 @@ def a(arg: int) -> int: ...
 def a(arg: str) -> str: ...
 @overload
 def a(arg: object) -> NoReturn: ...
-def a(arg: Union[int, str, object]) -> Union[int, str]:
+def a(arg: int | str | object) -> int | str:
     if not isinstance(arg, (int, str)):
         raise TypeError
     return arg
@@ -44,7 +45,7 @@ def b(arg: str) -> str: ...
 @overload
 def b(arg: object) -> NoReturn: ...
 
-def b(arg: Union[int, str, object]) -> Union[int, str]:
+def b(arg: int | str | object) -> int | str:
     if not isinstance(arg, (int, str)):
         raise TypeError
     return arg
@@ -131,7 +132,7 @@ class ClassH:
 
 # output
 
-from typing import NoReturn, Protocol, Union, overload
+from typing import NoReturn, Protocol, overload
 
 
 class Empty: ...
@@ -147,7 +148,7 @@ def a(arg: int) -> int: ...
 def a(arg: str) -> str: ...
 @overload
 def a(arg: object) -> NoReturn: ...
-def a(arg: Union[int, str, object]) -> Union[int, str]:
+def a(arg: int | str | object) -> int | str:
     if not isinstance(arg, (int, str)):
         raise TypeError
     return arg
@@ -178,7 +179,7 @@ def b(arg: str) -> str: ...
 def b(arg: object) -> NoReturn: ...
 
 
-def b(arg: Union[int, str, object]) -> Union[int, str]:
+def b(arg: int | str | object) -> int | str:
     if not isinstance(arg, (int, str)):
         raise TypeError
     return arg

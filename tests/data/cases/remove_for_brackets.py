@@ -15,7 +15,7 @@ for (k, v) in dfkasdjfldsjflkdsjflkdsjfdslkfjldsjfgkjdshgkljjdsfldgkhsdofudsfuds
     print(k, v)
 
 # Test deeply nested brackets
-for (((((k, v))))) in d.items():
+for ((k, v)) in d.items():
     print(k, v)
 
 # output

@@ -30,34 +30,34 @@ except* (ValueError):
 # parenthesis are removed
 try:
     pass
-except (ValueError) as e:
+except (ValueError):
     pass
 
 try:
     pass
-except* (ValueError) as e:
-    pass
-
-# remains unchanged
-try:
-    pass
-except (ValueError,):
-    pass
-
-try:
-    pass
-except* (ValueError,):
+except* (ValueError):
     pass
 
 # remains unchanged
 try:
     pass
-except (ValueError,) as e:
+except ValueError:
     pass
 
 try:
     pass
-except* (ValueError,) as e:
+except* ValueError:
+    pass
+
+# remains unchanged
+try:
+    pass
+except ValueError:
+    pass
+
+try:
+    pass
+except* ValueError:
     pass
 
 # parenthesis are not removed
@@ -74,12 +74,12 @@ except* (ValueError, TypeError, KeyboardInterrupt):
 # parenthesis are not removed
 try:
     pass
-except (ValueError, TypeError, KeyboardInterrupt) as e:
+except (ValueError, TypeError, KeyboardInterrupt):
     pass
 
 try:
     pass
-except* (ValueError, TypeError, KeyboardInterrupt) as e:
+except* (ValueError, TypeError, KeyboardInterrupt):
     pass
 
 # parenthesis are removed
@@ -99,7 +99,7 @@ try:
         pass
     except (TypeError, KeyboardInterrupt):
         pass
-except (ValueError,):
+except ValueError:
     pass
 
 try:
@@ -107,7 +107,7 @@ try:
         pass
     except* (TypeError, KeyboardInterrupt):
         pass
-except* (ValueError,):
+except* ValueError:
     pass
 
 # output
@@ -143,34 +143,34 @@ except* ValueError:
 # parenthesis are removed
 try:
     pass
-except ValueError as e:
+except ValueError:
     pass
 
 try:
     pass
-except* ValueError as e:
-    pass
-
-# remains unchanged
-try:
-    pass
-except (ValueError,):
-    pass
-
-try:
-    pass
-except* (ValueError,):
+except* ValueError:
     pass
 
 # remains unchanged
 try:
     pass
-except (ValueError,) as e:
+except ValueError:
     pass
 
 try:
     pass
-except* (ValueError,) as e:
+except* ValueError:
+    pass
+
+# remains unchanged
+try:
+    pass
+except ValueError:
+    pass
+
+try:
+    pass
+except* ValueError:
     pass
 
 # parenthesis are not removed
@@ -187,12 +187,12 @@ except* (ValueError, TypeError, KeyboardInterrupt):
 # parenthesis are not removed
 try:
     pass
-except (ValueError, TypeError, KeyboardInterrupt) as e:
+except (ValueError, TypeError, KeyboardInterrupt):
     pass
 
 try:
     pass
-except* (ValueError, TypeError, KeyboardInterrupt) as e:
+except* (ValueError, TypeError, KeyboardInterrupt):
     pass
 
 # parenthesis are removed
@@ -212,7 +212,7 @@ try:
         pass
     except (TypeError, KeyboardInterrupt):
         pass
-except (ValueError,):
+except ValueError:
     pass
 
 try:
@@ -220,5 +220,5 @@ try:
         pass
     except* (TypeError, KeyboardInterrupt):
         pass
-except* (ValueError,):
+except* ValueError:
     pass

@@ -6,8 +6,8 @@
 
 # One pair is what makes the target non-simple, so the nesting above it is
 # redundant and gets removed.
-((z)): int = 5
-(((q))): int = 5
+(z): int = 5
+(q): int = 5
 
 
 class C:

@@ -7,10 +7,9 @@ from __future__ import annotations
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
-import black.concurrency as concurrency
-from black import Mode, WriteBack
+from black import Mode, WriteBack, concurrency
 from black.report import Report
 
 
@@ -57,7 +56,7 @@ def test_reports_failed_files_without_aborting_the_run(
         fast: bool,
         mode: Mode,
         write_back: WriteBack,
-        lock: Optional[object],
+        lock: object | None,
     ) -> bool:
         if src == failing:
             raise OSError("no space left on device")

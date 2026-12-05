@@ -1,6 +1,7 @@
 # flags: --pyi
 import sys
 
+
 class Outer:
     class InnerStub: ...
     outer_attr_after_inner_stub: int
@@ -33,6 +34,7 @@ class TopLevel:
 # output
 
 import sys
+
 
 class Outer:
     class InnerStub: ...

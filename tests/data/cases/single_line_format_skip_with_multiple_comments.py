@@ -1,4 +1,4 @@
-foo =  123  # fmt: skip # noqa: E501 # pylint
+foo =  123  # fmt: skip # pylint
 bar =    (
     123   ,
     (        1      +           5      )  # pylint # fmt:skip
@@ -9,7 +9,7 @@ skip_will_not_work2 =  "a" +  "b"  # some text; fmt:skip happens to be part of i
 
 # output
 
-foo =  123  # fmt: skip # noqa: E501 # pylint
+foo =  123  # fmt: skip # pylint
 bar = (
     123   ,
     (        1      +           5      )  # pylint # fmt:skip

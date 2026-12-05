@@ -4,7 +4,7 @@ import re
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from threading import Event
 from unittest.mock import patch
 
@@ -80,7 +80,7 @@ class BlackDTestCase(AioHTTPTestCase):
         content = await response.text()
         self.assertTrue(
             content.startswith("cannot parse"),
-            msg=f"Expected error to start with 'cannot parse', got {repr(content)}",
+            msg=f"Expected error to start with 'cannot parse', got {content!r}",
         )
 
     async def test_blackd_request_invalid_encoding(self) -> None:
@@ -351,7 +351,7 @@ class BlackDTestCase(AioHTTPTestCase):
                         req_str="print(1)\n",
                         fast=False,
                         mode=black.Mode(),
-                        then=datetime.now(timezone.utc),
+                        then=datetime.now(UTC),
                         only_diff=False,
                         executor=executor,
                         executor_semaphore=executor_semaphore,
@@ -369,7 +369,7 @@ class BlackDTestCase(AioHTTPTestCase):
                         req_str="print(2)\n",
                         fast=False,
                         mode=black.Mode(),
-                        then=datetime.now(timezone.utc),
+                        then=datetime.now(UTC),
                         only_diff=False,
                         executor=executor,
                         executor_semaphore=executor_semaphore,

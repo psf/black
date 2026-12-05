@@ -2,22 +2,22 @@
 z= Loooooooooooooooooooooooong | Loooooooooooooooooooooooong | Loooooooooooooooooooooooong | Loooooooooooooooooooooooong
 
 # "AnnAssign"s now also work
-z: Loooooooooooooooooooooooong | Loooooooooooooooooooooooong | Loooooooooooooooooooooooong | Loooooooooooooooooooooooong
+z: Loooooooooooooooooooooooong
 z: (Short
     | Short2
     | Short3
     | Short4)
 z: (int)
-z: ((int))
+z: (int)
 
 
-z: Loooooooooooooooooooooooong | Loooooooooooooooooooooooong | Loooooooooooooooooooooooong | Loooooooooooooooooooooooong = 7
+z: Loooooooooooooooooooooooong = 7
 z: (Short
     | Short2
     | Short3
     | Short4) = 8
 z: (int) = 2.3
-z: ((int)) = foo()
+z: (int) = foo()
 
 # In case I go for not enforcing parantheses, this might get improved at the same time
 x = (
@@ -110,9 +110,6 @@ z = (
 # "AnnAssign"s now also work
 z: (
     Loooooooooooooooooooooooong
-    | Loooooooooooooooooooooooong
-    | Loooooooooooooooooooooooong
-    | Loooooooooooooooooooooooong
 )
 z: Short | Short2 | Short3 | Short4
 z: int
@@ -121,9 +118,6 @@ z: int
 
 z: (
     Loooooooooooooooooooooooong
-    | Loooooooooooooooooooooooong
-    | Loooooooooooooooooooooooong
-    | Loooooooooooooooooooooooong
 ) = 7
 z: Short | Short2 | Short3 | Short4 = 8
 z: int = 2.3

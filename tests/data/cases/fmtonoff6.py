@@ -31,7 +31,7 @@ dependencies = {
 # Same as above but unindented inside brackets.
 (
 # fmt: off
-f"""
+"""
 """
 # fmt: on
 )
@@ -77,7 +77,7 @@ dependencies = {
 # Same as above but unindented inside brackets.
 (
     # fmt: off
-f"""
+"""
 """
     # fmt: on
 )

@@ -35,8 +35,8 @@ assert (-1) == (-2)
 assert (+x) == (~y)
 
 # Nested parentheses
-assert ((a)) == ((b))
-assert (((x))) == (((y)))
+assert (a) == (b)
+assert (x) == (y)
 
 # Chained comparisons
 assert (1) < (2) < (3) < (4)
@@ -69,7 +69,7 @@ assert (a % b) == (c // d)
 assert (a | b) == (c & d)
 assert (a ^ b) == (c << d)
 assert (a >> b) == (c ** d)
-assert ((a + b)) == (c)
+assert (a + b) == (c)
 
 # Lower precedence
 assert (a and b) == (c or d)

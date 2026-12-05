@@ -12,7 +12,7 @@ how this parsing engine works.
 
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from typing import TYPE_CHECKING, Union, cast
+from typing import TYPE_CHECKING, cast
 
 from blib2to3.pgen2.grammar import Grammar
 from blib2to3.pytree import NL, Context, Leaf, Node, RawNode, convert
@@ -24,7 +24,7 @@ if TYPE_CHECKING:
     from blib2to3.pgen2.driver import TokenProxy
 
 
-Convert = Callable[[Grammar, RawNode], Union[Node, Leaf]]
+Convert = Callable[[Grammar, RawNode], Node | Leaf]
 DFA = list[list[tuple[int, int]]]
 DFAS = tuple[DFA, dict[int, int]]
 

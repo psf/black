@@ -217,10 +217,7 @@ def whitespace(leaf: Leaf, *, complex_subscript: bool, mode: Mode) -> str:
             return NO
 
         if t == token.COLON:
-            if prevp.type == token.COLON:
-                return NO
-
-            elif prevp.type != token.COMMA and not complex_subscript:
+            if prevp.type == token.COLON or prevp.type != token.COMMA and not complex_subscript:
                 return NO
 
             return SPACE
@@ -268,10 +265,7 @@ def whitespace(leaf: Leaf, *, complex_subscript: bool, mode: Mode) -> str:
             # no space in decorators
             return NO
 
-    elif prev.type in OPENING_BRACKETS:
-        return NO
-
-    elif prev.type == token.BANG:
+    elif prev.type in OPENING_BRACKETS or prev.type == token.BANG:
         return NO
 
     if p.type in {syms.parameters, syms.arglist}:
@@ -389,10 +383,7 @@ def whitespace(leaf: Leaf, *, complex_subscript: bool, mode: Mode) -> str:
             if prevp.type == token.COLON and prevp_parent.type in {
                 syms.subscript,
                 syms.sliceop,
-            }:
-                return NO
-
-            elif prevp.type == token.EQUAL and prevp_parent.type == syms.argument:
+            } or prevp.type == token.EQUAL and prevp_parent.type == syms.argument:
                 return NO
 
         elif t in {token.NAME, token.NUMBER, token.STRING}:

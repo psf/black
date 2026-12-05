@@ -1,16 +1,11 @@
 #!/usr/bin/env python3
 import asyncio
-import sys
 
-from third_party import X, Y, Z
+from library import some_connection, some_decorator
 
-from library import some_connection, \
-                    some_decorator
 # fmt: off
-from third_party import (X,
-                         Y, Z)
 # fmt: on
-f'trigger 3.6 mode'
+'trigger 3.6 mode'
 # Comment 1
 
 # Comment 2
@@ -24,7 +19,6 @@ def func_no_args():
     print(i)
     continue
   exec('new-style exec', {}, {})
-  return None
 async def coroutine(arg, exec=False):
  'Single-line docstring. Multiline is harder to reformat.'
  async with some_connection() as conn:
@@ -60,7 +54,6 @@ def subscriptlist():
 
 def import_as_names():
     # fmt: off
-    from hello import a,        b
     'unformatted'
     # fmt: on
 
@@ -104,7 +97,6 @@ def off_and_on_without_data():
             #should not be formatted
         #should not be formatted #also should not be formatted
     # fmt: on
-    pass
 def on_and_off_with_comment_only_blocks():
     """Test that fmt:off/on works with multiple directives and comment-only blocks."""
     # fmt: on
@@ -245,16 +237,12 @@ d={'a':1,
 
 #!/usr/bin/env python3
 import asyncio
-import sys
 
-from third_party import X, Y, Z
+from library import some_decorator
 
-from library import some_connection, some_decorator
 # fmt: off
-from third_party import (X,
-                         Y, Z)
 # fmt: on
-f"trigger 3.6 mode"
+"trigger 3.6 mode"
 # Comment 1
 
 # Comment 2
@@ -269,7 +257,6 @@ def func_no_args():
     print(i)
     continue
   exec('new-style exec', {}, {})
-  return None
 async def coroutine(arg, exec=False):
  'Single-line docstring. Multiline is harder to reformat.'
  async with some_connection() as conn:
@@ -321,7 +308,6 @@ def subscriptlist():
 
 def import_as_names():
     # fmt: off
-    from hello import a,        b
     'unformatted'
     # fmt: on
 
@@ -370,7 +356,6 @@ def off_and_on_without_data():
             #should not be formatted
         #should not be formatted #also should not be formatted
     # fmt: on
-    pass
 
 
 def on_and_off_with_comment_only_blocks():

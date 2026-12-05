@@ -3,9 +3,9 @@
 # flag above as it's formatting specifically these lines.
 
 # Clauses with their body on the same line are kept as they are outside the ranges.
-if sys.platform == "win32": import msvcrt
+if sys.platform == "win32": pass
 else:
-    import termios
+    pass
 
 def read_config(path):
     try: f = open(path)
@@ -20,12 +20,12 @@ def read_config(path):
 class Reader:
     def read(self):
         while self.more(): self.step()
-        else: self.done = True
+        self.done = True
         return  self.done
 
 async def drain(queue):
     async for item in queue: handle(  item )
-    else: finish(  queue )
+    finish(  queue )
     return  queue
 
 # output
@@ -34,9 +34,9 @@ async def drain(queue):
 # flag above as it's formatting specifically these lines.
 
 # Clauses with their body on the same line are kept as they are outside the ranges.
-if sys.platform == "win32": import msvcrt
+if sys.platform == "win32": pass
 else:
-    import termios
+    pass
 
 def read_config(path):
     try: f = open(path)
@@ -52,10 +52,10 @@ def read_config(path):
 class Reader:
     def read(self):
         while self.more(): self.step()
-        else: self.done = True
+        self.done = True
         return self.done
 
 async def drain(queue):
     async for item in queue: handle(  item )
-    else: finish(  queue )
+    finish(  queue )
     return queue

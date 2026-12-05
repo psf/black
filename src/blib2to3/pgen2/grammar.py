@@ -16,13 +16,13 @@ fallback token code OP, but the parser needs the actual token code.
 import os
 import pickle
 import tempfile
-from typing import Any, Optional, TypeVar, Union
+from typing import Any, Self, TypeVar, Union
 
 # Local imports
 from . import token
 
 _P = TypeVar("_P", bound="Grammar")
-Label = tuple[int, Optional[str]]
+Label = tuple[int, str | None]
 DFA = list[list[tuple[int, int]]]
 DFAS = tuple[DFA, dict[int, int]]
 Path = Union[str, "os.PathLike[str]"]
@@ -128,7 +128,7 @@ class Grammar:
         """Load the grammar tables from a pickle bytes object."""
         self._update(pickle.loads(pkl))
 
-    def copy(self: _P) -> _P:
+    def copy(self) -> Self:
         """
         Copy the grammar.
         """

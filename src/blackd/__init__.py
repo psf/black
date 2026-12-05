@@ -2,7 +2,7 @@ import asyncio
 import logging
 import os
 from concurrent.futures import Executor, ProcessPoolExecutor
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timezone
 from functools import cache, partial
 from multiprocessing import freeze_support
 
@@ -176,7 +176,7 @@ async def handle(
             req_str = req_bytes.decode(charset)
         except (UnicodeError, LookupError) as e:
             return web.Response(status=400, headers=headers, text=str(e))
-        then = datetime.now(timezone.utc)
+        then = datetime.now(UTC)
 
         header = ""
         if mode.skip_source_first_line:
@@ -239,7 +239,7 @@ async def format_code(
         if not only_diff:
             return formatted_str
 
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         src_name = f"In\t{then}"
         dst_name = f"Out\t{now}"
         return await loop.run_in_executor(
@@ -309,8 +309,7 @@ def parse_python_variant_header(value: str) -> tuple[bool, set[black.TargetVersi
         versions = set()
         for version in value.split(","):
             version = version.strip()
-            if version.startswith("py"):
-                version = version[len("py") :]
+            version = version.removeprefix("py")
             if not version:
                 raise InvalidVariantHeader("expected e.g. '3.7', 'py3.5'")
             if "." in version:

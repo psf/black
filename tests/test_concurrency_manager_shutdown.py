@@ -5,12 +5,11 @@ import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 import pytest
 
-import black.concurrency as concurrency
-from black import Mode, WriteBack
+from black import Mode, WriteBack, concurrency
 from black.report import Report
 
 
@@ -41,7 +40,7 @@ def test_manager_shutdown_called_for_diff(monkeypatch: Any, tmp_path: Path) -> N
         fast: bool,
         mode: Mode,
         write_back: WriteBack,
-        lock: Optional[object],
+        lock: object | None,
     ) -> bool:
         assert lock is not None
         return False

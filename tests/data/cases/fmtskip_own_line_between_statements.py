@@ -1,6 +1,5 @@
 # A `# fmt: skip` on a line of its own between statements skips nothing: the
 # statement above is formatted and the blank line before the comment stays.
-import os
 
 x   =   1
 
@@ -20,7 +19,6 @@ class A:
 
 # A `# fmt: skip` on a line of its own between statements skips nothing: the
 # statement above is formatted and the blank line before the comment stays.
-import os
 
 x = 1
 

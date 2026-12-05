@@ -1,6 +1,7 @@
 # flags: --pyi
 import sys
 
+
 class C:
     def before_comment(self) -> None:
         """docs"""

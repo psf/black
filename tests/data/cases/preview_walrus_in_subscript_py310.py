@@ -2,7 +2,7 @@
 # Since Python 3.10, the parentheses around a named expression in a subscript
 # can be removed.
 x[(y := 1)]
-x[((y := 1))]
+x[(y := 1)]
 x[(y := 1)] = z
 x[(1)]
 

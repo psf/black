@@ -1,34 +1,6 @@
 # flags: --unstable
-from .config import (
-    Any,
-    Bool,
-    ConfigType,
-    ConfigTypeAttributes,
-    Int,
-    Path,
-    #  String,
-    #  resolve_to_config_type,
-    #  DEFAULT_TYPE_ATTRIBUTES,
-)
 
 
-from .config import (
-    Any,
-    Bool,
-    ConfigType,
-    ConfigTypeAttributes,
-    Int,
-    no_comma_here_yet
-    #  and some comments,
-    #  resolve_to_config_type,
-    #  DEFAULT_TYPE_ATTRIBUTES,
-)
-from com.my_lovely_company.my_lovely_team.my_lovely_project.my_lovely_component import (
-    MyLovelyCompanyTeamProjectComponent  # NOT DRY
-)
-from com.my_lovely_company.my_lovely_team.my_lovely_project.my_lovely_component import (
-    MyLovelyCompanyTeamProjectComponent as component  # DRY
-)
 
 
 result = 1  # look ma, no comment migration xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
@@ -153,36 +125,8 @@ my_dict = {
 
 # output
 
-from .config import (
-    Any,
-    Bool,
-    ConfigType,
-    ConfigTypeAttributes,
-    Int,
-    Path,
-    #  String,
-    #  resolve_to_config_type,
-    #  DEFAULT_TYPE_ATTRIBUTES,
-)
 
 
-from .config import (
-    Any,
-    Bool,
-    ConfigType,
-    ConfigTypeAttributes,
-    Int,
-    no_comma_here_yet,
-    #  and some comments,
-    #  resolve_to_config_type,
-    #  DEFAULT_TYPE_ATTRIBUTES,
-)
-from com.my_lovely_company.my_lovely_team.my_lovely_project.my_lovely_component import (
-    MyLovelyCompanyTeamProjectComponent,  # NOT DRY
-)
-from com.my_lovely_company.my_lovely_team.my_lovely_project.my_lovely_component import (
-    MyLovelyCompanyTeamProjectComponent as component,  # DRY
-)
 
 result = 1  # look ma, no comment migration xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 

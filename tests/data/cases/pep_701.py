@@ -1,9 +1,9 @@
 # flags: --minimum-version=3.12
-x = f"foo"
-x = f'foo'
-x = f"""foo"""
-x = f'''foo'''
-x = f"foo {{ bar {{ baz"
+x = "foo"
+x = 'foo'
+x = """foo"""
+x = '''foo'''
+x = "foo { bar { baz"
 x = f"foo {{ {2 + 2}bar {{ baz"
 x = f'foo {{ {2 + 2}bar {{ baz'
 x = f"""foo {{ {2 + 2}bar {{ baz"""
@@ -58,8 +58,8 @@ abc"""
 f"""foo {2+2} bar
 """
 
-f' \' {f"'"} \' '
-f" \" {f'"'} \" "
+f' \' {"'"} \' '
+f" \" {'"'} \" "
 
 x = f"a{2+2:=^72}b"
 x = f"a{2+2:x}b"
@@ -110,7 +110,7 @@ f"""
     {1}_cte AS ()'''}
 """
 
-value: str = f'''foo
+value: str = '''foo
 '''
 
 log(
@@ -123,35 +123,35 @@ f"{1:{f'{2}'}}"
 f'{1:{f'{2}'}}'
 f'{1:{2}d}'
 
-f'{{\\"kind\\":\\"ConfigMap\\",\\"metadata\\":{{\\"annotations\\":{{}},\\"name\\":\\"cluster-info\\",\\"namespace\\":\\"amazon-cloudwatch\\"}}}}'
+'{\\"kind\\":\\"ConfigMap\\",\\"metadata\\":{\\"annotations\\":{},\\"name\\":\\"cluster-info\\",\\"namespace\\":\\"amazon-cloudwatch\\"}}'
 
 f"""{'''
 '''}"""
 
 f"{'\''}"
-f"{f'\''}"
+f"{'\''}"
 f"{'\xFF'}"
 f"{r'\xFF'}"
 f"{'\xFF'=}"
 f"outside \xAA {'\xBB'}"
 rf"outside \xAA {'\xBB'}"
-f"{f'hello \xEE'}"
+f"{'hello \xEE'}"
 f"{'\N{ox}'}"
 f"{'\uFaCe'}"
 f"{'\U0001F60E'}"
 
-f'{1}\{{'
-f'{2} foo \{{[\}}'
-f'\{3}'
+rf'{1}\{{'
+rf'{2} foo \{{[\}}'
+rf'\{3}'
 rf"\{"a"}"
 
 # output
 
-x = f"foo"
-x = f"foo"
-x = f"""foo"""
-x = f"""foo"""
-x = f"foo {{ bar {{ baz"
+x = "foo"
+x = "foo"
+x = """foo"""
+x = """foo"""
+x = "foo { bar { baz"
 x = f"foo {{ {2 + 2}bar {{ baz"
 x = f"foo {{ {2 + 2}bar {{ baz"
 x = f"""foo {{ {2 + 2}bar {{ baz"""
@@ -206,8 +206,8 @@ abc"""
 f"""foo {2+2} bar
 """
 
-f' \' {f"'"} \' '
-f" \" {f'"'} \" "
+f' \' {"'"} \' '
+f" \" {'"'} \" "
 
 x = f"a{2+2:=^72}b"
 x = f"a{2+2:x}b"
@@ -258,7 +258,7 @@ f"""
     {1}_cte AS ()'''}
 """
 
-value: str = f"""foo
+value: str = """foo
 """
 
 log(
@@ -271,24 +271,24 @@ f"{1:{f'{2}'}}"
 f"{1:{f'{2}'}}"
 f"{1:{2}d}"
 
-f'{{\\"kind\\":\\"ConfigMap\\",\\"metadata\\":{{\\"annotations\\":{{}},\\"name\\":\\"cluster-info\\",\\"namespace\\":\\"amazon-cloudwatch\\"}}}}'
+'{\\"kind\\":\\"ConfigMap\\",\\"metadata\\":{\\"annotations\\":{},\\"name\\":\\"cluster-info\\",\\"namespace\\":\\"amazon-cloudwatch\\"}}'
 
 f"""{'''
 '''}"""
 
 f"{'\''}"
-f"{f'\''}"
+f"{'\''}"
 f"{'\xff'}"
 f"{r'\xFF'}"
 f"{'\xFF'=}"
 f"outside \xaa {'\xbb'}"
 rf"outside \xAA {'\xbb'}"
-f"{f'hello \xee'}"
+f"{'hello \xee'}"
 f"{'\N{OX}'}"
 f"{'\uface'}"
 f"{'\U0001f60e'}"
 
-f"{1}\{{"
-f"{2} foo \{{[\}}"
-f"\{3}"
+rf"{1}\{{"
+rf"{2} foo \{{[\}}"
+rf"\{3}"
 rf"\{"a"}"

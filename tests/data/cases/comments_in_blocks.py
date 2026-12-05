@@ -46,10 +46,6 @@ return [
     in self._parse_and_normalize_offers(offers)
 ]
 
-from foo import (
-    bar,
-    # qux
-)
 
 
 def convert(collection):

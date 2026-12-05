@@ -37,7 +37,7 @@ path.write_text(textwrap.dedent("""\
     actually leveraging the textwrap.dedent functionality
     that ends in a trailing newline,
     representing e.g. {config_filename} file contents.
-""".format("config_filename", config_filename)))
+""".format()))
 # Another use case
 data = yaml.load("""\
 a: 1
@@ -299,7 +299,7 @@ path.write_text(textwrap.dedent("""\
     actually leveraging the textwrap.dedent functionality
     that ends in a trailing newline,
     representing e.g. {config_filename} file contents.
-""".format("config_filename", config_filename)))
+""".format()))
 # Another use case
 data = yaml.load("""\
 a: 1

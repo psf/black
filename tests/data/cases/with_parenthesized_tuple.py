@@ -3,7 +3,7 @@
 # reads as two context managers.
 with ((a, b)):
     pass
-with (((a, b))):
+with ((a, b)):
     pass
 with ((a,)):
     pass
@@ -19,7 +19,7 @@ with (c, ((a, b))):
     pass
 with ((a, *b)):
     pass
-with ((x for x in y)):
+with (x for x in y):
     pass
 async def f():
     async with ((a, b)):
@@ -29,7 +29,7 @@ async def f():
 # reads as two context managers.
 with ((a, b)):
     pass
-with (((a, b))):
+with ((a, b)):
     pass
 with ((a,)):
     pass

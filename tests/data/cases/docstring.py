@@ -13,7 +13,6 @@ class MyClass:
     """Multiline
     method docstring
     """
-    pass
 
 
 def foo():
@@ -48,7 +47,6 @@ def zort():
         multiline
         docstring
         """
-        pass
 
 def poit():
   """
@@ -61,7 +59,6 @@ def poit():
      - quis nostrud exercitation ullamco laboris nisi
    - aliquip ex ea commodo consequat
   """
-  pass
 
 
 def under_indent():
@@ -69,7 +66,6 @@ def under_indent():
   These lines are indented in a way that does not
 make sense.
   """
-  pass
 
 
 def over_indent():
@@ -78,14 +74,12 @@ def over_indent():
     - But some lines are deeper
     - And the closing quote is too deep
     """
-  pass
 
 
 def single_line():
     """But with a newline after it!
 
     """
-    pass
 
 
 def this():
@@ -162,26 +156,25 @@ def docstring_with_inline_tabs_and_tab_indentation():
 				 	  		
 	line ends with some tabs		
 	"""
-	pass
 
 
 def backslash_space():
-    """\ """
+    r"""\ """
 
 
 def multiline_backslash_1():
   '''
   hey\there\
-  \ '''
+  \\ '''
 
 
 def multiline_backslash_2():
-  '''
+  r'''
   hey there \ '''
 
 # Regression test for #3425
 def multiline_backslash_really_long_dont_crash():
-    """
+    r"""
     hey there hello guten tag hi hoow are you ola zdravstvuyte ciao como estas ca va \ """
 
 
@@ -228,7 +221,7 @@ def stable_quote_normalization_with_immediate_inner_single_quote(self):
 
 
 def foo():
-    """
+    r"""
     Docstring with a backslash followed by a space\ 
     and then another line
     """
@@ -250,7 +243,6 @@ class MyClass:
         """Multiline
         method docstring
         """
-        pass
 
 
 def foo():
@@ -285,7 +277,6 @@ def zort():
     multiline
     docstring
     """
-    pass
 
 
 def poit():
@@ -299,7 +290,6 @@ def poit():
        - quis nostrud exercitation ullamco laboris nisi
      - aliquip ex ea commodo consequat
     """
-    pass
 
 
 def under_indent():
@@ -307,7 +297,6 @@ def under_indent():
       These lines are indented in a way that does not
     make sense.
     """
-    pass
 
 
 def over_indent():
@@ -316,12 +305,10 @@ def over_indent():
       - But some lines are deeper
       - And the closing quote is too deep
     """
-    pass
 
 
 def single_line():
     """But with a newline after it!"""
-    pass
 
 
 def this():
@@ -396,27 +383,26 @@ def docstring_with_inline_tabs_and_tab_indentation():
 
     line ends with some tabs
     """
-    pass
 
 
 def backslash_space():
-    """\ """
+    r"""\ """
 
 
 def multiline_backslash_1():
     """
   hey\there\
-  \ """
+  \\ """
 
 
 def multiline_backslash_2():
-    """
+    r"""
     hey there \ """
 
 
 # Regression test for #3425
 def multiline_backslash_really_long_dont_crash():
-    """
+    r"""
     hey there hello guten tag hi hoow are you ola zdravstvuyte ciao como estas ca va \ """
 
 
@@ -463,7 +449,7 @@ def stable_quote_normalization_with_immediate_inner_single_quote(self):
 
 
 def foo():
-    """
+    r"""
     Docstring with a backslash followed by a space\ 
     and then another line
     """

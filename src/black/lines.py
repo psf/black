@@ -1096,9 +1096,7 @@ class EmptyLineTracker:
                         and current_line.leaves[0].value in ("else", "elif")
                     )
                 ):
-                    if self._is_in_current_group(current_line):
-                        before = 0
-                    elif current_line.opens_block and (
+                    if self._is_in_current_group(current_line) or current_line.opens_block and (
                         self._get_block_first_decorated_funcname(current_line)
                         == self._pyi_previous_decorated_func.name
                     ):

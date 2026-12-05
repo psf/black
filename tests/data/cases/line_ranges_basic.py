@@ -12,11 +12,7 @@ if True:
       # Incorrectly indented prefix comments.
   pass
 
-import   typing
-from  typing   import   (
-      Any  ,
-   )
-class   MyClass(  object):     # Trailing comment with extra leading space.
+class   MyClass:     # Trailing comment with extra leading space.
         #NOTE: The following indentation is incorrect:
       @decor( 1  *  3 )
       def  my_func(  arg):
@@ -29,7 +25,7 @@ try:                                       # Trailing comment with extra leading
                 then_something(  )
             elif    something_else:
                 then_something_else(  )
-except  ValueError  as  e:
+except  ValueError:
     unformatted(  )
 finally:
     unformatted(  )
@@ -78,11 +74,7 @@ if True:
       # Incorrectly indented prefix comments.
   pass
 
-import   typing
-from  typing   import   (
-      Any  ,
-   )
-class   MyClass(  object):     # Trailing comment with extra leading space.
+class   MyClass:     # Trailing comment with extra leading space.
         #NOTE: The following indentation is incorrect:
       @decor( 1  *  3 )
       def  my_func(  arg):
@@ -95,7 +87,7 @@ try:                                       # Trailing comment with extra leading
                 then_something(  )
             elif    something_else:
                 then_something_else(  )
-except  ValueError  as  e:
+except  ValueError:
     unformatted(  )
 finally:
     unformatted(  )

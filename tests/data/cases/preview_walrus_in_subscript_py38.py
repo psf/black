@@ -2,7 +2,7 @@
 # Python 3.9 and older need the parentheses around a named expression in a
 # subscript.
 x[(y := 1)]
-x[((y := 1))]
+x[(y := 1)]
 x[(  # comment
     y := 1
 )]

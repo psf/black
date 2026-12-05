@@ -1,6 +1,3 @@
-from .config import (  ConfigTypeAttributes,    Int,    Path,    # String,
-    # DEFAULT_TYPE_ATTRIBUTES,
-)
 
 result = 1  # A simple comment
 result = (    1, ) # Another one
@@ -16,15 +13,8 @@ def function(a:int=42):
     """
     #    There's a NBSP + 3 spaces before
     #    And 4 spaces on the next line
-    pass
 
 # output
-from .config import (
-    ConfigTypeAttributes,
-    Int,
-    Path,  # String,
-    # DEFAULT_TYPE_ATTRIBUTES,
-)
 
 result = 1  # A simple comment
 result = (1,)  # Another one
@@ -41,4 +31,3 @@ def function(a: int = 42):
     """
     #    There's a NBSP + 3 spaces before
     #    And 4 spaces on the next line
-    pass

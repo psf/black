@@ -20,10 +20,6 @@ assert (
     a
 ), "message"
 
-from a import (
-    # fmt: off
-    b
-)
 
 x = [
     # fmt: off
@@ -63,10 +59,6 @@ assert (
     a
 ), "message"
 
-from a import (
-    # fmt: off
-    b
-)
 
 x = [
     # fmt: off

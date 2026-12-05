@@ -77,33 +77,32 @@ class BlackDClient:
         )
 
     async def format_code(self, unformatted_code: str) -> str:
-        async with aiohttp.ClientSession() as session:
-            async with session.post(
-                self.url,
-                headers=self.headers,
-                data=aiohttp.payload.StringPayload(
-                    unformatted_code, content_type=self.headers["Content-Type"]
-                ),
-            ) as response:
-                if response.status == 204:
-                    # Input is already well-formatted
-                    if self._wants_diff():
-                        # Nothing changed, so the diff is empty
-                        return ""
-                    return unformatted_code
-                elif response.status == 200:
-                    # Formatting was needed
-                    return await response.text()
-                elif response.status == 400:
-                    # Input contains a syntax error
-                    error_message = await response.text()
-                    raise black.InvalidInput(error_message)
-                elif response.status == 500:
-                    # Other kind of error while formatting
-                    error_message = await response.text()
-                    raise RuntimeError(f"Error while formatting: {error_message}")
-                else:
-                    # Unexpected response status code
-                    raise RuntimeError(
-                        f"Unexpected response status code: {response.status}"
-                    )
+        async with aiohttp.ClientSession() as session, session.post(
+            self.url,
+            headers=self.headers,
+            data=aiohttp.payload.StringPayload(
+                unformatted_code, content_type=self.headers["Content-Type"]
+            ),
+        ) as response:
+            if response.status == 204:
+                # Input is already well-formatted
+                if self._wants_diff():
+                    # Nothing changed, so the diff is empty
+                    return ""
+                return unformatted_code
+            elif response.status == 200:
+                # Formatting was needed
+                return await response.text()
+            elif response.status == 400:
+                # Input contains a syntax error
+                error_message = await response.text()
+                raise black.InvalidInput(error_message)
+            elif response.status == 500:
+                # Other kind of error while formatting
+                error_message = await response.text()
+                raise RuntimeError(f"Error while formatting: {error_message}")
+            else:
+                # Unexpected response status code
+                raise RuntimeError(
+                    f"Unexpected response status code: {response.status}"
+                )

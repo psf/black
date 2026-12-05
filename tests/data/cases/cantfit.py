@@ -20,13 +20,9 @@ normal_name = but_the_function_name_is_now_ridiculously_long_and_it_is_still_sup
     [1, 2, 3], arg1, [1, 2, 3], arg2, [1, 2, 3], arg3
 )
 string_variable_name = (
-    "a string that is waaaaaaaayyyyyyyy too long, even in parens, there's nothing you can do"  # noqa
+    "a string that is waaaaaaaayyyyyyyy too long, even in parens, there's nothing you can do"
 )
-for key in """
-    hostname
-    port
-    username
-""".split():
+for key in ["hostname", "port", "username"]:
     if key in self.connect_kwargs:
         raise ValueError(err.format(key))
 concatenated_strings = "some strings that are " "concatenated implicitly, so if you put them on separate " "lines it will fit"
@@ -72,12 +68,8 @@ normal_name = (
         [1, 2, 3], arg1, [1, 2, 3], arg2, [1, 2, 3], arg3
     )
 )
-string_variable_name = "a string that is waaaaaaaayyyyyyyy too long, even in parens, there's nothing you can do"  # noqa
-for key in """
-    hostname
-    port
-    username
-""".split():
+string_variable_name = "a string that is waaaaaaaayyyyyyyy too long, even in parens, there's nothing you can do"
+for key in ["hostname", "port", "username"]:
     if key in self.connect_kwargs:
         raise ValueError(err.format(key))
 concatenated_strings = (

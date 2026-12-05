@@ -318,9 +318,9 @@ def test_stdin_check_writes_nothing(
 @pytest.mark.blackd
 def test_options_reach_blackd(blackd_url: str, tmp_path: Path) -> None:
     src = tmp_path / "a.py"
-    src.write_bytes("x = [1, 2, 3]\n".encode())
+    src.write_bytes(b"x = [1, 2, 3]\n")
     quotes = tmp_path / "b.py"
-    quotes.write_bytes("y = 'a'\n".encode())
+    quotes.write_bytes(b"y = 'a'\n")
 
     code = blackd_format.main(
         [f"--url={blackd_url}", "-l", "10", "-S", str(src), str(quotes)]
@@ -336,7 +336,7 @@ def test_syntax_error_does_not_stop_other_files(
     blackd_url: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     bad = tmp_path / "bad.py"
-    bad.write_bytes("def f(:\n".encode())
+    bad.write_bytes(b"def f(:\n")
     good = tmp_path / "good.py"
     good.write_bytes(UNFORMATTED.encode())
 

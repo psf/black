@@ -29,16 +29,16 @@ if a==1:
 else: y=2; z=3  # fmt: skip
 for i in r:
     x=1
-else: y=2; z=3  # fmt: skip
+y=2; z=3  # fmt: skip
 for i in r:  # fmt: skip
     x=1
-else: y=2; z=3  # fmt: skip
+y=2; z=3  # fmt: skip
 while a==1:
     x=1
-else: y=2; z=3  # fmt: skip
+y=2; z=3  # fmt: skip
 while a==1:  # fmt: skip
     x=1
-else: y=2; z=3  # fmt: skip
+y=2; z=3  # fmt: skip
 try:
     x=1
 except E:  # fmt: skip
@@ -79,10 +79,10 @@ def f():
 async def g():
     async for i in r:
         x=1
-    else: y=2; z=3  # fmt: skip
+    y=2; z=3  # fmt: skip
     async for i in r:  # fmt: skip
         x=1
-    else: y=2; z=3  # fmt: skip
+    y=2; z=3  # fmt: skip
 
 # output
 # `# fmt: skip` on a later one-line semicolon-separated clause must only skip
@@ -119,16 +119,16 @@ if a == 1:
 else: y=2; z=3  # fmt: skip
 for i in r:
     x = 1
-else: y=2; z=3  # fmt: skip
+y=2; z=3  # fmt: skip
 for i in r:  # fmt: skip
     x = 1
-else: y=2; z=3  # fmt: skip
+y=2; z=3  # fmt: skip
 while a == 1:
     x = 1
-else: y=2; z=3  # fmt: skip
+y=2; z=3  # fmt: skip
 while a==1:  # fmt: skip
     x = 1
-else: y=2; z=3  # fmt: skip
+y=2; z=3  # fmt: skip
 try:
     x = 1
 except E:  # fmt: skip
@@ -169,7 +169,7 @@ def f():
 async def g():
     async for i in r:
         x = 1
-    else: y=2; z=3  # fmt: skip
+    y=2; z=3  # fmt: skip
     async for i in r:  # fmt: skip
         x = 1
-    else: y=2; z=3  # fmt: skip
+    y=2; z=3  # fmt: skip

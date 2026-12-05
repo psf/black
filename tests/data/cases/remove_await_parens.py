@@ -1,5 +1,6 @@
 import asyncio
 
+
 # Control example
 async def main():
     await asyncio.sleep(1)
@@ -44,17 +45,17 @@ async def main():
 # Cr@zY Br@ck3Tz
 async def main():
     await (
-        (((((((((((((
-        (((        (((
-        (((         (((
-        (((         (((
-        (((        (((
-        ((black(1)))
-        )))        )))
-        )))         )))
-        )))         )))
-        )))        )))
-        )))))))))))))
+        
+                
+                 
+                 
+                
+        black(1)
+                
+                 
+                 
+                
+        
     )
 
 # Keep brackets around non power operations and nested awaits
@@ -90,7 +91,6 @@ async def main():
     await (a[b ** c])
 
 # output
-import asyncio
 
 
 # Control example

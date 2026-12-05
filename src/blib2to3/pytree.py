@@ -13,7 +13,7 @@ There's also a pattern matching implementation here.
 # mypy: allow-untyped-defs, allow-incomplete-defs
 
 from collections.abc import Iterator
-from typing import Any, Optional, TypeVar, Union
+from typing import Any, Optional, Self, TypeVar, Union
 
 from blib2to3.pgen2.grammar import Grammar
 
@@ -44,7 +44,7 @@ _P = TypeVar("_P", bound="Base")
 
 NL = Union["Node", "Leaf"]
 Context = tuple[str, tuple[int, int]]
-RawNode = tuple[int, Optional[str], Optional[Context], Optional[list[NL]]]
+RawNode = tuple[int, str | None, Context | None, list[NL] | None]
 
 
 class Base:
@@ -69,7 +69,7 @@ class Base:
         assert cls is not Base, "Cannot instantiate Base"
         return object.__new__(cls)
 
-    def __eq__(self, other: Any) -> bool:
+    def __eq__(self, other: object) -> bool:
         """
         Compare two nodes for equality.
 
@@ -83,7 +83,7 @@ class Base:
     def prefix(self) -> str:
         raise NotImplementedError
 
-    def _eq(self: _P, other: _P) -> bool:
+    def _eq(self, other: Self) -> bool:
         """
         Compare two nodes for equality.
 
@@ -94,10 +94,10 @@ class Base:
         """
         raise NotImplementedError
 
-    def __deepcopy__(self: _P, memo: Any) -> _P:
+    def __deepcopy__(self, memo: Any) -> Self:
         return self.clone()
 
-    def clone(self: _P) -> _P:
+    def clone(self) -> Self:
         """
         Return a cloned (deep) copy of self.
 
@@ -456,7 +456,7 @@ class Leaf(Base):
     # The converted block's first physical line
     line_ranges_first_lineno: int
     # The requested physical source lines; can be before `first_lineno`
-    line_ranges_selected: Optional[frozenset[int]]
+    line_ranges_selected: frozenset[int] | None
 
     def __init__(
         self,
@@ -468,7 +468,7 @@ class Leaf(Base):
         fmt_pass_converted_first_leaf: Optional["Leaf"] = None,
         bracket_depth: int = 0,
         line_ranges_first_lineno: int = 0,
-        line_ranges_selected: Optional[frozenset[int]] = None,
+        line_ranges_selected: frozenset[int] | None = None,
     ) -> None:
         """
         Initializer.

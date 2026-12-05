@@ -17,7 +17,7 @@ D2 = {1.0: "This is a really long string that can't possibly be expected to fit 
 
 D3 = {x: "This is a really long string that can't possibly be expected to fit all together on one line. Also it is inside a dictionary, so formatting is more difficult.", y: "This is another really really (not really) long string that also can't be expected to fit on one line and is, like the other string, inside a dictionary."}
 
-D4 = {"A long and ridiculous {}".format(string_key): "This is a really really really long string that has to go i,side of a dictionary. It is soooo bad.", some_func("calling", "some", "stuff"): "This is a really really really long string that has to go inside of a dictionary. It is {soooo} bad (#{x}).".format(sooo="soooo", x=2), "A %s %s" % ("formatted", "string"): "This is a really really really long string that has to go inside of a dictionary. It is %s bad (#%d)." % ("soooo", 2)}
+D4 = {f"A long and ridiculous {string_key}": "This is a really really really long string that has to go i,side of a dictionary. It is soooo bad.", some_func("calling", "some", "stuff"): "This is a really really really long string that has to go inside of a dictionary. It is {soooo} bad (#{x}).".format(x=2), "A %s %s" % ("formatted", "string"): "This is a really really really long string that has to go inside of a dictionary. It is %s bad (#%d)." % ("soooo", 2)}
 
 D5 = {  # Test for https://github.com/psf/black/issues/3261
     ("This is a really long string that can't be expected to fit in one line and is used as a nested dict's key"): {"inner": "value"},
@@ -129,16 +129,16 @@ old_fmt_string3 = "Whereas only the strings after the percent sign were long in 
 
 fstring = f"f-strings definitely make things more {difficult} than they need to be for {{black}}. But boy they sure are handy. The problem is that some lines will need to have the 'f' whereas others do not. This {line}, for example, needs one."
 
-fstring_with_no_fexprs = f"Some regular string that needs to get split certainly but is NOT an fstring by any means whatsoever."
+fstring_with_no_fexprs = "Some regular string that needs to get split certainly but is NOT an fstring by any means whatsoever."
 
 comment_string = "Long lines with inline comments should have their comments appended to the reformatted string's enclosing right parentheses."  # This comment gets thrown to the top.
 
 arg_comment_string = print("Long lines with inline comments which are apart of (and not the only member of) an argument list should have their comments appended to the reformatted string's enclosing left parentheses.",  # This comment gets thrown to the top.
     "Arg #2", "Arg #3", "Arg #4", "Arg #5")
 
-pragma_comment_string1 = "Lines which end with an inline pragma comment of the form `# <pragma>: <...>` should be left alone."  # noqa: E501
+pragma_comment_string1 = "Lines which end with an inline pragma comment of the form `# <pragma>: <...>` should be left alone."
 
-pragma_comment_string2 = "Lines which end with an inline pragma comment of the form `# <pragma>: <...>` should be left alone."  # noqa
+pragma_comment_string2 = "Lines which end with an inline pragma comment of the form `# <pragma>: <...>` should be left alone."
 
 """This is a really really really long triple quote string and it should not be touched."""
 
@@ -241,7 +241,7 @@ long_unmergable_string_with_pragma = (
 )
 
 long_unmergable_string_with_pragma = (
-    "This is a really long string that can't be merged because it has a likely pragma at the end"  # noqa
+    "This is a really long string that can't be merged because it has a likely pragma at the end"
     " of it."
 )
 
@@ -416,13 +416,13 @@ D3 = {
 }
 
 D4 = {
-    "A long and ridiculous {}".format(string_key): (
+    f"A long and ridiculous {string_key}": (
         "This is a really really really long string that has to go i,side of a"
         " dictionary. It is soooo bad."
     ),
     some_func("calling", "some", "stuff"): (
         "This is a really really really long string that has to go inside of a"
-        " dictionary. It is {soooo} bad (#{x}).".format(sooo="soooo", x=2)
+        " dictionary. It is {soooo} bad (#{x}).".format(x=2)
     ),
     "A %s %s" % ("formatted", "string"): (
         "This is a really really really long string that has to go inside of a"
@@ -645,8 +645,8 @@ fstring = (
 )
 
 fstring_with_no_fexprs = (
-    f"Some regular string that needs to get split certainly but is NOT an fstring by"
-    f" any means whatsoever."
+    "Some regular string that needs to get split certainly but is NOT an fstring by"
+    " any means whatsoever."
 )
 
 comment_string = (  # This comment gets thrown to the top.
@@ -664,9 +664,9 @@ arg_comment_string = print(
     "Arg #5",
 )
 
-pragma_comment_string1 = "Lines which end with an inline pragma comment of the form `# <pragma>: <...>` should be left alone."  # noqa: E501
+pragma_comment_string1 = "Lines which end with an inline pragma comment of the form `# <pragma>: <...>` should be left alone."
 
-pragma_comment_string2 = "Lines which end with an inline pragma comment of the form `# <pragma>: <...>` should be left alone."  # noqa
+pragma_comment_string2 = "Lines which end with an inline pragma comment of the form `# <pragma>: <...>` should be left alone."
 
 """This is a really really really long triple quote string and it should not be touched."""
 
@@ -816,7 +816,7 @@ long_unmergable_string_with_pragma = (
 )
 
 long_unmergable_string_with_pragma = (
-    "This is a really long string that can't be merged because it has a likely pragma at the end"  # noqa
+    "This is a really long string that can't be merged because it has a likely pragma at the end"
     " of it."
 )
 

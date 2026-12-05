@@ -11,9 +11,7 @@ a = (  # type: ignore
 )
 
 b = (
-    int(
-        6
-    )
+    6
 )
 
 print(   "111") # type: ignore
@@ -29,12 +27,12 @@ print(   "111"       ) # type: ignore
 a = (  # type: ignore
     int(  # type: ignore
         int(  # type: ignore
-            int(6)  # type: ignore
+            6  # type: ignore
         )
     )
 )
 
-b = int(6)
+b = 6
 
 print("111")  # type: ignore
 print("111")  # type: ignore

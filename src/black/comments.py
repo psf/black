@@ -325,8 +325,7 @@ def _handle_comment_only_fmt_block(
         comment_value = comment.original_line.lstrip()
     hidden_value = comment_value + "\n" + content_between_and_fmt_on
 
-    if hidden_value.endswith("\n"):
-        hidden_value = hidden_value[:-1]
+    hidden_value = hidden_value.removesuffix("\n")
 
     # Build the standalone comment prefix - preserve all content before fmt:off
     # including any comments that precede it

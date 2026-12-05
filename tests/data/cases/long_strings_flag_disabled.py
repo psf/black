@@ -31,13 +31,11 @@ D3 = {
 }
 
 D4 = {
-    "A long and ridiculous {}".format(
-        string_key
-    ): "This is a really really really long string that has to go i,side of a dictionary. It is soooo bad.",
+    f"A long and ridiculous {string_key}": "This is a really really really long string that has to go i,side of a dictionary. It is soooo bad.",
     some_func(
         "calling", "some", "stuff"
     ): "This is a really really really long string that has to go inside of a dictionary. It is {soooo} bad (#{x}).".format(
-        sooo="soooo", x=2
+        x=2
     ),
     "A %s %s"
     % (
@@ -147,7 +145,7 @@ old_fmt_string3 = (
 
 fstring = f"f-strings definitely make things more {difficult} than they need to be for {{black}}. But boy they sure are handy. The problem is that some lines will need to have the 'f' whereas others do not. This {line}, for example, needs one."
 
-fstring_with_no_fexprs = f"Some regular string that needs to get split certainly but is NOT an fstring by any means whatsoever."
+fstring_with_no_fexprs = "Some regular string that needs to get split certainly but is NOT an fstring by any means whatsoever."
 
 comment_string = "Long lines with inline comments should have their comments appended to the reformatted string's enclosing right parentheses."  # This comment gets thrown to the top.
 
@@ -159,9 +157,9 @@ arg_comment_string = print(
     "Arg #5",
 )
 
-pragma_comment_string1 = "Lines which end with an inline pragma comment of the form `# <pragma>: <...>` should be left alone."  # noqa: E501
+pragma_comment_string1 = "Lines which end with an inline pragma comment of the form `# <pragma>: <...>` should be left alone."
 
-pragma_comment_string2 = "Lines which end with an inline pragma comment of the form `# <pragma>: <...>` should be left alone."  # noqa
+pragma_comment_string2 = "Lines which end with an inline pragma comment of the form `# <pragma>: <...>` should be left alone."
 
 """This is a really really really long triple quote string and it should not be touched."""
 
@@ -286,7 +284,7 @@ long_unmergable_string_with_pragma = (
 )
 
 long_unmergable_string_with_pragma = (
-    "This is a really long string that can't be merged because it has a likely pragma at the end"  # noqa
+    "This is a really long string that can't be merged because it has a likely pragma at the end"
     " of it."
 )
 

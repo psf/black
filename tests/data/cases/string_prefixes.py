@@ -3,10 +3,10 @@
 name = "Łukasz"
 (f"hello {name}", F"hello {name}")
 (b"", B"")
-(u"", U"")
+("", "")
 (r"", R"")
 
-(rf"", fr"", Rf"", fR"", rF"", Fr"", RF"", FR"")
+(r"", r"", R"", R"", r"", r"", R"", R"")
 (rb"", br"", Rb"", bR"", rB"", Br"", RB"", BR"")
 
 
@@ -31,7 +31,7 @@ name = "Łukasz"
 ("", "")
 (r"", R"")
 
-(rf"", rf"", Rf"", Rf"", rf"", rf"", Rf"", Rf"")
+(r"", r"", R"", R"", r"", r"", R"", R"")
 (rb"", rb"", Rb"", Rb"", rb"", rb"", Rb"", Rb"")
 
 

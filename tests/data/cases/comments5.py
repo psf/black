@@ -27,7 +27,6 @@ try:
 except OSError:
     print("problems")
 
-import sys
 
 
 # leading function comment

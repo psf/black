@@ -18,16 +18,14 @@ stupid_format_method_bug = "Some really long string that just so happens to be t
 
 class A:
     def foo():
-        os.system("This is a regression test. xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxxx.".format("xxxxxxxxxx", "xxxxxx", "xxxxxxxxxx"))
+        os.system("This is a regression test. xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxxx.")
 
 
 class A:
     def foo():
         XXXXXXXXXXXX.append(
             (
-                "xxx_xxxxxxxxxx(xxxxx={}, xxxx={}, xxxxx, xxxx_xxxx_xxxxxxxxxx={})".format(
-                    xxxxx, xxxx, xxxx_xxxx_xxxxxxxxxx
-                ),
+                f"xxx_xxxxxxxxxx(xxxxx={xxxxx}, xxxx={xxxx}, xxxxx, xxxx_xxxx_xxxxxxxxxx={xxxx_xxxx_xxxxxxxxxx})",
                 my_var,
                 my_other_var,
             )
@@ -52,9 +50,7 @@ def foo(xxxx):
         for xxx in xxx_xxxx:
             assert ("x" in xxx) or (
                 xxx in xxx_xxx_xxxxx
-            ), "{0} xxxxxxx xx {1}, xxx {1} xx xxx xx xxxx xx xxx xxxx: xxx xxxx {2}".format(
-                xxx_xxxx, xxx, xxxxxx.xxxxxxx(xxx_xxx_xxxxx)
-            )
+            ), f"{xxx_xxxx} xxxxxxx xx {xxx}, xxx {xxx} xx xxx xx xxxx xx xxx xxxx: xxx xxxx {xxxxxx.xxxxxxx(xxx_xxx_xxxxx)}"
 
 class A:
     def disappearing_comment():
@@ -82,7 +78,7 @@ class A:
                 "@xxxxxx '{xxxx_xxx}\t' > {xxxxxx_xxxx}.xxxxxxx;"
                 "{xxxx_xxx} >> {xxxxxx_xxxx}.xxxxxxx 2>&1; xx=$$?;"
                 "xxxx $$xx"
-                .format(xxxx_xxx=xxxx_xxxxxxx, xxxxxx_xxxx=xxxxxxx + "/" + xxxx_xxx_xxxx, x=xxx_xxxxx_xxxxx_xxx),
+                .format(xxxx_xxx=xxxx_xxxxxxx, xxxxxx_xxxx=xxxxxxx + "/" + xxxx_xxx_xxxx, ),
                 x,
                 y,
                 z,
@@ -303,13 +299,7 @@ x = (
 
 class Step(StepBase):
     def who(self):
-        self.cmd = 'SR AAAA-CORRECT NAME IS {last_name} {first_name}{middle_name} {title}/P{passenger_association}'.format(
-            last_name=last_name,
-            first_name=first_name,
-            middle_name=middle_name,
-            title=title,
-            passenger_association=passenger_association,
-        )
+        self.cmd = f'SR AAAA-CORRECT NAME IS {last_name} {first_name}{middle_name} {title}/P{passenger_association}'
 
 xxxxxxx_xxxxxx_xxxxxxx = xxx(
     [
@@ -403,7 +393,7 @@ def _legacy_listen_examples():
         "    \"listen for the '%(event_name)s' event\"\n"
         "\n    # ... (event logic logic logic) ...\n"
         % {
-            "since": since,
+            
         }
     )
 
@@ -457,7 +447,7 @@ assert str(suffix_arr) > (
 assert str(suffix_arr) in "['$', 'angaroo$', 'angrykangaroo$', 'aroo$', 'garoo$', 'grykangaroo$', 'kangaroo$', 'ngaroo$', 'ngrykangaroo$', 'o$', 'oo$', 'roo$', 'rykangaroo$', 'ykangaroo$']"
 assert str(suffix_arr) not in "['$', 'angaroo$', 'angrykangaroo$', 'aroo$', 'garoo$', 'grykangaroo$', 'kangaroo$', 'ngaroo$', 'ngrykangaroo$', 'o$', 'oo$', 'roo$', 'rykangaroo$', 'ykangaroo$']"
 message = (
-    f"1. Go to Google Developers Console and log in with your Google account."
+    "1. Go to Google Developers Console and log in with your Google account."
     "(https://console.developers.google.com/)"
     "2. You should be prompted to create a new project (name does not matter)."
     "3. Click on Enable APIs and Services at the top."
@@ -470,13 +460,13 @@ message = (
     "9. You now have a key to add to `{prefix}set api youtube api_key`"
 )
 message = (
-    f"1. Go to Google Developers Console and log in with your Google account."
+    "1. Go to Google Developers Console and log in with your Google account."
     "(https://console.developers.google.com/)"
     "2. You should be prompted to create a new project (name does not matter)."
-    f"3. Click on Enable APIs and Services at the top."
+    "3. Click on Enable APIs and Services at the top."
     "4. In the list of APIs choose or search for YouTube Data API v3 and "
     "click on it. Choose Enable."
-    f"5. Click on Credentials on the left navigation bar."
+    "5. Click on Credentials on the left navigation bar."
     "6. Click on Create Credential at the top."
     '7. At the top click the link for "API key".'
     "8. No application restrictions are needed. Click Create at the bottom."
@@ -538,7 +528,7 @@ xxxx(
     f'xxxxxxx {xxxxxxxxxx} xxx xxxxxxxxxx xxxxx xxx xxx xx '
     'xxxxx xxxxxxxxx xxxxxxx, xxx xxxxxxxxxxx xxx xxxxx. '
     f'xxxxxxxxxxxxx xxxx xx xxxxxxxxxx. xxxxx: {x.xxx}',
-    empty_u_str_as_first_split=u''
+    empty_u_str_as_first_split=''
     f'xxxxxxx {xxxxxxxxxx} xxx xxxxxxxxxx xxxxx xxx xxx xx '
     'xxxxx xxxxxxxxx xxxxxxx, xxx xxxxxxxxxxx xxx xxxxx. '
     f'xxxxxxxxxxxxx xxxx xx xxxxxxxxxx. xxxxx: {x.xxx}',
@@ -607,20 +597,20 @@ def open_file_from_long_file_path(
 # operand so it stays splittable, but strip them when the result fits.
 def assert_on_error_message():
     assert remove_color_code(output) == (
-        "error: not checking stubs due to mypy build errors:\n{}.pyi:2: "
-        'error: Name "f" already defined'.format(TEST_MODULE_NAME)
+        f"error: not checking stubs due to mypy build errors:\n{TEST_MODULE_NAME}.pyi:2: "
+        'error: Name "f" already defined'
     )
     assert remove_color_code(output) != (
         "error: not checking stubs due to mypy build errors in this module: "
-        'error: Name "f" already defined and more: {}'.format(TEST_MODULE_NAME)
+        f'error: Name "f" already defined and more: {TEST_MODULE_NAME}'
     )
     assert remove_color_code(output) == (
         "short "
-        "string".format(TEST_MODULE_NAME)
+        "string"
     )
     assert get_the_current_value() == (
         "error: not checking stubs due to mypy build errors in this module: "
-        'error: Name "f" already defined and more: {}'.format(TEST_MODULE_NAME)
+        f'error: Name "f" already defined and more: {TEST_MODULE_NAME}'
     )
     assert get_the_current_value() == (
         "error: not checking stubs due to mypy build errors in this module: "
@@ -632,7 +622,7 @@ def assert_on_error_message():
     )
     assert get_the_current_value() == (
         "hello "
-        "world {}".format(compute_text(first_argument, second_argument))
+        f"world {compute_text(first_argument, second_argument)}"
     )
 
 
@@ -679,16 +669,14 @@ class A:
         os.system(
             "This is a regression test. xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx"
             " xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx"
-            " xxxx.".format("xxxxxxxxxx", "xxxxxx", "xxxxxxxxxx")
+            " xxxx."
         )
 
 
 class A:
     def foo():
         XXXXXXXXXXXX.append((
-            "xxx_xxxxxxxxxx(xxxxx={}, xxxx={}, xxxxx, xxxx_xxxx_xxxxxxxxxx={})".format(
-                xxxxx, xxxx, xxxx_xxxx_xxxxxxxxxx
-            ),
+            f"xxx_xxxxxxxxxx(xxxxx={xxxxx}, xxxx={xxxx}, xxxxx, xxxx_xxxx_xxxxxxxxxx={xxxx_xxxx_xxxxxxxxxx})",
             my_var,
             my_other_var,
         ))
@@ -712,8 +700,8 @@ def foo(xxxx):
     for xxx_xxxx, _xxx_xxx, _xxx_xxxxx, xxx_xxxx in xxxx:
         for xxx in xxx_xxxx:
             assert ("x" in xxx) or (xxx in xxx_xxx_xxxxx), (
-                "{0} xxxxxxx xx {1}, xxx {1} xx xxx xx xxxx xx xxx xxxx: xxx xxxx {2}"
-                .format(xxx_xxxx, xxx, xxxxxx.xxxxxxx(xxx_xxx_xxxxx))
+                f"{xxx_xxxx} xxxxxxx xx {xxx}, xxx {xxx} xx xxx xx xxxx xx xxx xxxx: xxx xxxx {xxxxxx.xxxxxxx(xxx_xxx_xxxxx)}"
+                
             )
 
 
@@ -745,8 +733,7 @@ class A:
                 "xxxx $$xx".format(
                     xxxx_xxx=xxxx_xxxxxxx,
                     xxxxxx_xxxx=xxxxxxx + "/" + xxxx_xxx_xxxx,
-                    x=xxx_xxxxx_xxxxx_xxx,
-                ),
+                    ),
                 x,
                 y,
                 z,
@@ -1024,14 +1011,8 @@ x = (
 class Step(StepBase):
     def who(self):
         self.cmd = (
-            "SR AAAA-CORRECT NAME IS {last_name} {first_name}{middle_name}"
-            " {title}/P{passenger_association}".format(
-                last_name=last_name,
-                first_name=first_name,
-                middle_name=middle_name,
-                title=title,
-                passenger_association=passenger_association,
-            )
+            f"SR AAAA-CORRECT NAME IS {last_name} {first_name}{middle_name}"
+            f" {title}/P{passenger_association}"
         )
 
 
@@ -1138,7 +1119,7 @@ def _legacy_listen_examples():
         "    \"listen for the '%(event_name)s' event\"\n"
         "\n    # ... (event logic logic logic) ...\n"
         % {
-            "since": since,
+            
         }
     )
 
@@ -1208,30 +1189,30 @@ assert (
     " 'rykangaroo$', 'ykangaroo$']"
 )
 message = (
-    f"1. Go to Google Developers Console and log in with your Google account."
-    f"(https://console.developers.google.com/)"
-    f"2. You should be prompted to create a new project (name does not matter)."
-    f"3. Click on Enable APIs and Services at the top."
-    f"4. In the list of APIs choose or search for YouTube Data API v3 and "
-    f"click on it. Choose Enable."
-    f"5. Click on Credentials on the left navigation bar."
-    f"6. Click on Create Credential at the top."
-    f'7. At the top click the link for "API key".'
-    f"8. No application restrictions are needed. Click Create at the bottom."
-    f"9. You now have a key to add to `{{prefix}}set api youtube api_key`"
+    "1. Go to Google Developers Console and log in with your Google account."
+    "(https://console.developers.google.com/)"
+    "2. You should be prompted to create a new project (name does not matter)."
+    "3. Click on Enable APIs and Services at the top."
+    "4. In the list of APIs choose or search for YouTube Data API v3 and "
+    "click on it. Choose Enable."
+    "5. Click on Credentials on the left navigation bar."
+    "6. Click on Create Credential at the top."
+    '7. At the top click the link for "API key".'
+    "8. No application restrictions are needed. Click Create at the bottom."
+    "9. You now have a key to add to `{prefix}set api youtube api_key`"
 )
 message = (
-    f"1. Go to Google Developers Console and log in with your Google account."
-    f"(https://console.developers.google.com/)"
-    f"2. You should be prompted to create a new project (name does not matter)."
-    f"3. Click on Enable APIs and Services at the top."
-    f"4. In the list of APIs choose or search for YouTube Data API v3 and "
-    f"click on it. Choose Enable."
-    f"5. Click on Credentials on the left navigation bar."
-    f"6. Click on Create Credential at the top."
-    f'7. At the top click the link for "API key".'
-    f"8. No application restrictions are needed. Click Create at the bottom."
-    f"9. You now have a key to add to `{{prefix}}set api youtube api_key`"
+    "1. Go to Google Developers Console and log in with your Google account."
+    "(https://console.developers.google.com/)"
+    "2. You should be prompted to create a new project (name does not matter)."
+    "3. Click on Enable APIs and Services at the top."
+    "4. In the list of APIs choose or search for YouTube Data API v3 and "
+    "click on it. Choose Enable."
+    "5. Click on Credentials on the left navigation bar."
+    "6. Click on Create Credential at the top."
+    '7. At the top click the link for "API key".'
+    "8. No application restrictions are needed. Click Create at the bottom."
+    "9. You now have a key to add to `{prefix}set api youtube api_key`"
 )
 message = (
     "1. Go to Google Developers Console and log in with your Google account."
@@ -1395,17 +1376,17 @@ def open_file_from_long_file_path(
 # operand so it stays splittable, but strip them when the result fits.
 def assert_on_error_message():
     assert remove_color_code(output) == (
-        "error: not checking stubs due to mypy build errors:\n{}.pyi:2: "
-        'error: Name "f" already defined'.format(TEST_MODULE_NAME)
+        f"error: not checking stubs due to mypy build errors:\n{TEST_MODULE_NAME}.pyi:2: "
+        'error: Name "f" already defined'
     )
     assert remove_color_code(output) != (
         "error: not checking stubs due to mypy build errors in this module: "
-        'error: Name "f" already defined and more: {}'.format(TEST_MODULE_NAME)
+        f'error: Name "f" already defined and more: {TEST_MODULE_NAME}'
     )
-    assert remove_color_code(output) == "short string".format(TEST_MODULE_NAME)
+    assert remove_color_code(output) == "short string"
     assert get_the_current_value() == (
         "error: not checking stubs due to mypy build errors in this module: "
-        'error: Name "f" already defined and more: {}'.format(TEST_MODULE_NAME)
+        f'error: Name "f" already defined and more: {TEST_MODULE_NAME}'
     )
     assert get_the_current_value() == (
         "error: not checking stubs due to mypy build errors in this module: "
@@ -1416,6 +1397,4 @@ def assert_on_error_message():
         == "error: not checking stubs due to mypy build errors in this module: "
         'error: Name "f" already defined and more'.upper()
     )
-    assert get_the_current_value() == "hello world {}".format(
-        compute_text(first_argument, second_argument)
-    )
+    assert get_the_current_value() == f"hello world {compute_text(first_argument, second_argument)}"

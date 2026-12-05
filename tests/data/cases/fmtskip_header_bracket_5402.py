@@ -6,9 +6,7 @@
 
 if (  # fmt: skip
     cond
-):
-    pass
-elif (  # fmt: skip
+) or (  # fmt: skip
     other_cond
 ):
     pass

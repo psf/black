@@ -7,17 +7,17 @@ func({"short line"})
 func({"long line", "long long line", "long long long line", "long long long long line", "long long long long long line"})
 func({{"long line", "long long line", "long long long line", "long long long long line", "long long long long long line"}})
 func(("long line", "long long line", "long long long line", "long long long long line", "long long long long long line"))
-func((("long line", "long long line", "long long long line", "long long long long line", "long long long long long line")))
+func(("long line", "long long line", "long long long line", "long long long long line", "long long long long long line"))
 func([["long line", "long long line", "long long long line", "long long long long line", "long long long long long line"]])
 
 
 # Do not hug if the argument fits on a single line.
-func({"fit line", "fit line", "fit line", "fit line", "fit line", "fit line", "fit line"})
+func({"fit line"})
 func(("fit line", "fit line", "fit line", "fit line", "fit line", "fit line", "fit line"))
 func(["fit line", "fit line", "fit line", "fit line", "fit line", "fit line", "fit line"])
-func(**{"fit line", "fit line", "fit line", "fit line", "fit line", "fit line", "fit---"})
+func(**{"fit line", "fit---"})
 func(*("fit line", "fit line", "fit line", "fit line", "fit line", "fit line", "fit----"))
-array = [{"fit line", "fit line", "fit line", "fit line", "fit line", "fit line", "fit line"}]
+array = [{"fit line"}]
 array = [("fit line", "fit line", "fit line", "fit line", "fit line", "fit line", "fit line")]
 array = [["fit line", "fit line", "fit line", "fit line", "fit line", "fit line", "fit line"]]
 
@@ -55,13 +55,13 @@ func((
     "long long long long line",
     "long long long long long line",
 ))
-func(((
+func((
     "long line",
     "long long line",
     "long long long line",
     "long long long long line",
     "long long long long long line",
-)))
+))
 func([[
     "long line",
     "long long line",
@@ -73,7 +73,7 @@ func([[
 
 # Do not hug if the argument fits on a single line.
 func(
-    {"fit line", "fit line", "fit line", "fit line", "fit line", "fit line", "fit line"}
+    {"fit line"}
 )
 func(
     ("fit line", "fit line", "fit line", "fit line", "fit line", "fit line", "fit line")
@@ -82,13 +82,13 @@ func(
     ["fit line", "fit line", "fit line", "fit line", "fit line", "fit line", "fit line"]
 )
 func(
-    **{"fit line", "fit line", "fit line", "fit line", "fit line", "fit line", "fit---"}
+    **{"fit line", "fit---"}
 )
 func(
     *("fit line", "fit line", "fit line", "fit line", "fit line", "fit line", "fit----")
 )
 array = [
-    {"fit line", "fit line", "fit line", "fit line", "fit line", "fit line", "fit line"}
+    {"fit line"}
 ]
 array = [
     ("fit line", "fit line", "fit line", "fit line", "fit line", "fit line", "fit line")

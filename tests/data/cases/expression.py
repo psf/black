@@ -47,7 +47,7 @@ str or None if (1 if True else 2) else str or bytes or None
 (str or None) if (1 if True else 2) else (str or bytes or None)
 ((super_long_variable_name or None) if (1 if super_long_test_name else 2) else (str or bytes or None))
 {'2.7': dead, '3.7': (long_live or die_hard)}
-{'2.7': dead, '3.7': (long_live or die_hard), **{'3.6': verygood}}
+{'2.7': dead, '3.7': (long_live or die_hard), '3.6': verygood}
 {**a, **b, **c}
 {'2.7', '3.6', '3.7', '3.8', '3.9', ('4.0' if gilectomy else '3.10')}
 ({'a': 'b'}, (True or False), (+value), 'string', b'bytes') or None
@@ -175,16 +175,16 @@ def gen():
     yield from outside_of_generator
     a = (yield)
     b = ((yield))
-    c = (((yield)))
+    c = ((yield))
 
 async def f():
-    await some.complicated[0].call(with_args=(True or (1 is not 1)))
+    await some.complicated[0].call(with_args=(True or (1 != 1)))
 print(* [] or [1])
 print(**{1: 3} if False else {x: x for x in range(3)})
 print(* lambda x: x)
 assert(not Test),("Short message")
 assert this is ComplexTest and not requirements.fit_in_a_single_line(force=False), "Short message"
-assert(((parens is TooMany)))
+assert(parens is TooMany)
 for x, in (1,), (2,), (3,): ...
 for y in (): ...
 for z in (i for i in (1, 2, 3)): ...
@@ -313,7 +313,7 @@ str or None if (1 if True else 2) else str or bytes or None
     else (str or bytes or None)
 )
 {"2.7": dead, "3.7": (long_live or die_hard)}
-{"2.7": dead, "3.7": (long_live or die_hard), **{"3.6": verygood}}
+{"2.7": dead, "3.7": (long_live or die_hard), "3.6": verygood}
 {**a, **b, **c}
 {"2.7", "3.6", "3.7", "3.8", "3.9", ("4.0" if gilectomy else "3.10")}
 ({"a": "b"}, (True or False), (+value), "string", b"bytes") or None
@@ -503,7 +503,7 @@ def gen():
 
 
 async def f():
-    await some.complicated[0].call(with_args=(True or (1 is not 1)))
+    await some.complicated[0].call(with_args=(True or (1 != 1)))
 
 
 print(*[] or [1])

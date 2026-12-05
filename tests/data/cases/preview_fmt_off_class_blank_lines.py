@@ -1,6 +1,8 @@
 # flags: --preview
 
 import sys
+
+
 # fmt: off
 class C:
     def foo(self):
@@ -8,7 +10,6 @@ class C:
 
 # output
 
-import sys
 
 
 # fmt: off

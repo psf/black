@@ -3,7 +3,6 @@
 # flag above as it's formatting specifically these lines.
 
 # fmt: off
-import   os
 def   myfunc(  ):  # Intentionally unformatted.
     pass
 # fmt: on
@@ -29,7 +28,6 @@ def   myfunc(  ):  # This will be reformatted.
 # flag above as it's formatting specifically these lines.
 
 # fmt: off
-import   os
 def   myfunc(  ):  # Intentionally unformatted.
     pass
 # fmt: on

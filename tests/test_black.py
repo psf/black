@@ -1708,7 +1708,7 @@ class BlackTestCase(BlackBaseTestCase):
                     pass  # StringIO does not support detach
                 assert (
                     output.getvalue() == expected
-                ), f"incorrect formatting of {repr(content)}"
+                ), f"incorrect formatting of {content!r}"
 
     def test_format_stdin_to_stdout_without_buffer(self) -> None:
         # Text streams aren't required to expose `.buffer` (e.g. ipykernel's
@@ -2047,7 +2047,7 @@ class BlackTestCase(BlackBaseTestCase):
             [
                 "--code=print('hello world')",
                 "--verbose",
-                f"--config={str(test_toml_file)}",
+                f"--config={test_toml_file!s}",
             ],
         )
 
@@ -3542,7 +3542,7 @@ class TestCaching:
     @event_loop()
     def test_output_locking_when_writeback_diff(self, color: bool) -> None:
         with cache_dir() as workspace:
-            for tag in range(0, 4):
+            for tag in range(4):
                 src = (workspace / f"test{tag}.py").resolve()
                 src.write_text("print('hello')", encoding="utf-8")
             with patch(

@@ -2,6 +2,7 @@
 import sys
 from typing import overload
 
+
 def top_level_comment() -> None:
     """docs"""
 # leading comment for the next statement
@@ -80,6 +81,7 @@ class EndsWithDecoratedDocstringAndComment:
 # output
 import sys
 from typing import overload
+
 
 def top_level_comment() -> None:
     """docs"""

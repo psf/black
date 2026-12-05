@@ -21,7 +21,7 @@ x = {
     "url": f"{SF_PROJECTS}/libpng/files/libpng{V['libpng-xy']}/{V['libpng']}/"
     f"FILENAME/download",
     "url": "{SF_PROJECTS}/libpng/files/libpng{V['libpng-xy']}/{V['libpng']}/"
-    f"FILENAME/download",
+    "FILENAME/download",
     "url": f"{SF_PROJECTS}/libpng/files/libpng{V['libpng-xy']}/{V['libpng']}/"
     "FILENAME/download",
     "url": "{SF_PROJECTS}/libpng/files/libpng{V['libpng-xy']}/{V['libpng']}/"
@@ -224,7 +224,7 @@ x = {
     ),
     "url": (
         "{SF_PROJECTS}/libpng/files/libpng{V['libpng-xy']}/{V['libpng']}/"
-        f"FILENAME/download"
+        "FILENAME/download"
     ),
     "url": (
         f"{SF_PROJECTS}/libpng/files/libpng{V['libpng-xy']}/{V['libpng']}/"

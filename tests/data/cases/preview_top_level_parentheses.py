@@ -17,9 +17,9 @@
 (x())
 
 # Nested redundant parentheses
-((x))
-(((x)))
-((1 + 2))
+(x)
+(x)
+(1 + 2)
 
 # Semicolon-separated statements
 (x); (y)
@@ -47,7 +47,7 @@ f((yield 42))
 
 # Walrus assignment expressions must retain statement-level parentheses
 (x := 1)
-((x := 1))
+(x := 1)
 
 # Tuples must retain parentheses
 ()
@@ -59,12 +59,12 @@ f((yield 42))
 
 # Generator expressions must retain parentheses at statement level
 (x for x in y)
-((x for x in y))
+(x for x in y)
 
 # Implicit string concatenation
 ("a" "b")
 (f"{a}" "b")
-(("a" "b"))
+("a" "b")
 
 # Standalone comment inside parentheses preserves parentheses
 (

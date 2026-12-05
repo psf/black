@@ -18,6 +18,7 @@
 import sys
 from typing import overload, type_check_only
 
+
 def decorator(func): ...
 
 @overload
@@ -483,6 +484,7 @@ class Outer:
 # - Decorated class with undecorated methods (no spurious blank lines)
 import sys
 from typing import overload, type_check_only
+
 
 def decorator(func): ...
 

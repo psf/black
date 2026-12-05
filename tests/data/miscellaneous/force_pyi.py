@@ -1,5 +1,5 @@
 # flags: --pyi
-from typing import Union
+
 
 @bird
 def zoo(): ...
@@ -28,11 +28,11 @@ def spam(arg: str) -> str: ...
 
 var  : int = 1
 
-def eggs() -> Union[str, int]: ...
+def eggs() -> str | int: ...
 
 # output
 
-from typing import Union
+
 
 @bird
 def zoo(): ...
@@ -63,4 +63,4 @@ def spam(arg: str) -> str: ...
 
 var: int = 1
 
-def eggs() -> Union[str, int]: ...
+def eggs() -> str | int: ...

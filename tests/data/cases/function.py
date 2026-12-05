@@ -1,12 +1,9 @@
 #!/usr/bin/env python3
 import asyncio
-import sys
 
-from third_party import X, Y, Z
+from library import some_connection, some_decorator
 
-from library import some_connection, \
-                    some_decorator
-f'trigger 3.6 mode'
+'trigger 3.6 mode'
 def func_no_args():
   a; b; c
   if True: raise RuntimeError
@@ -15,7 +12,6 @@ def func_no_args():
     print(i)
     continue
   exec("new-style exec", {}, {})
-  return None
 async def coroutine(arg, exec=False):
  "Single-line docstring. Multiline is harder to reformat."
  async with some_connection() as conn:
@@ -99,13 +95,10 @@ def __await__(): return (yield)
 
 #!/usr/bin/env python3
 import asyncio
-import sys
 
-from third_party import X, Y, Z
+from library import some_decorator
 
-from library import some_connection, some_decorator
-
-f"trigger 3.6 mode"
+"trigger 3.6 mode"
 
 
 def func_no_args():
@@ -120,7 +113,6 @@ def func_no_args():
         print(i)
         continue
     exec("new-style exec", {}, {})
-    return None
 
 
 async def coroutine(arg, exec=False):

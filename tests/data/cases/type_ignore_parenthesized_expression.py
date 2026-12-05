@@ -31,9 +31,9 @@ x = (
 )  # type: ignore[assignment]
 
 x = (
-    (
+    
         f(a)  # type: ignore[arg-type]
-    )  # type: ignore[assignment]
+      # type: ignore[assignment]
 )  # type: ignore[misc]
 
 x = (

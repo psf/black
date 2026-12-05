@@ -3,7 +3,7 @@
 
 try:
     some_call()
-except* Error as e:
+except* Error:
     pass
 
 
@@ -24,7 +24,7 @@ with \
 
 try:
     some_call()
-except* Error as e:
+except* Error:
     pass
 
 

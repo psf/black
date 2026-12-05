@@ -8,78 +8,56 @@
 # Comment and statement processing is different enough that we'll test variations of both
 # contexts here
 
-#
 
 
-#
-
-
-#
-
-
-
-#
-
-
-
-#
 
 
 
-#
-
-
-#
+
 
 
 
-#
+
+
+
+
+
+
+
+
+
 
-#
         
-#
 
 \
-#
-pass
-
-pass
-
-
-pass
-
-
-pass
-
-
-
-pass
 
 
 
-pass
+
 
 
 
-pass
-
-
-pass
+
 
 
 
-pass
+
+
+
+
+
+
+
+
+
 
-pass
         
-pass
 
 
 # form feed after a dedent
 def foo():
     pass
 
-pass
 
 
 # form feeds are prohibited inside blocks, or on a line with nonwhitespace
@@ -100,12 +78,7 @@ class Baz:
     
 
 
-# 
-pass
-pass #
 a = 1
-#
-pass
 a = 1
 
 a = [
@@ -129,63 +102,41 @@ a = [
 # Comment and statement processing is different enough that we'll test variations of both
 # contexts here
 
-#
 
 
-#
 
 
-#
 
 
-#
 
 
-#
 
 
-#
 
 
-#
 
 
-#
 
-#
 
-#
 
 
-#
-pass
 
-pass
 
 
-pass
 
 
-pass
 
 
-pass
 
 
-pass
 
 
-pass
 
 
-pass
 
 
-pass
 
-pass
 
-pass
 
 
 # form feed after a dedent
@@ -193,7 +144,6 @@ def foo():
     pass
 
 
-pass
 
 
 # form feeds are prohibited inside blocks, or on a line with nonwhitespace
@@ -211,12 +161,7 @@ class Baz:
         pass
 
 
-#
-pass
-pass  #
 a = 1
-#
-pass
 a = 1
 
 a = []

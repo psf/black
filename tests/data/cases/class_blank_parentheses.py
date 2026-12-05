@@ -1,11 +1,11 @@
-class SimpleClassWithBlankParentheses():
+class SimpleClassWithBlankParentheses:
     pass
-class ClassWithSpaceParentheses ( ):
+class ClassWithSpaceParentheses :
     first_test_data = 90
     second_test_data = 100
     def test_func(self):
         return None
-class ClassWithEmptyFunc(object):
+class ClassWithEmptyFunc:
 
     def func_with_blank_parentheses():
         return 5
@@ -14,10 +14,9 @@ class ClassWithEmptyFunc(object):
 def public_func_with_blank_parentheses():
     return None
 def class_under_the_func_with_blank_parentheses():
-    class InsideFunc():
+    class InsideFunc:
         pass
-class NormalClass (
-):
+class NormalClass :
     def func_for_testing(self, first, second):
         sum = first + second
         return sum
@@ -38,7 +37,7 @@ class ClassWithSpaceParentheses:
         return None
 
 
-class ClassWithEmptyFunc(object):
+class ClassWithEmptyFunc:
 
     def func_with_blank_parentheses():
         return 5

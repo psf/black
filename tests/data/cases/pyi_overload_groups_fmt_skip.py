@@ -1,6 +1,7 @@
 # flags: --preview --pyi
 from typing import overload
 
+
 @overload
 def f(x: int) -> int: ...
 @overload
@@ -24,6 +25,7 @@ class C:
 
 # output
 from typing import overload
+
 
 @overload
 def f(x: int) -> int: ...

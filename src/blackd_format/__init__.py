@@ -17,7 +17,7 @@ import urllib.error
 import urllib.request
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timezone
 from enum import Enum
 from typing import NamedTuple
 
@@ -146,7 +146,7 @@ def format_one(src: str, args: argparse.Namespace, headers: dict[str, str]) -> R
         encoding = tokenize.detect_encoding(io.BytesIO(body).readline)[0]
         if not args.pyi and not args.target_versions and src.endswith(".pyi"):
             headers = {**headers, "X-Python-Variant": "pyi"}
-        then = datetime.now(timezone.utc)
+        then = datetime.now(UTC)
         formatted = request_format(args.url, data, encoding, headers, args.timeout)
     except (OSError, SyntaxError, BlackdError) as e:
         return Result(src, Changed.ERROR, message=str(e))
@@ -155,7 +155,7 @@ def format_one(src: str, args: argparse.Namespace, headers: dict[str, str]) -> R
         return Result(src, Changed.NO, stdout=data if src == "-" else b"")
 
     if args.diff:
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         # Label stdin the way black does.
         a_name, b_name = ("STDIN", "STDOUT") if src == "-" else (src, src)
         return Result(

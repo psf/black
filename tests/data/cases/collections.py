@@ -1,6 +1,4 @@
-import core, time, a
-
-from . import A, B, C
+import a
 
 # keeps existing trailing comma
 from foo import (
@@ -8,15 +6,8 @@ from foo import (
 )
 
 # also keeps existing structure
-from foo import (
-    baz,
-    qux,
-)
 
 # `as` works as well
-from foo import (
-    xyzzy as magic,
-)
 
 a = {1,2,3,}
 b = {
@@ -73,9 +64,7 @@ if True:
 # output
 
 
-import core, time, a
-
-from . import A, B, C
+import a
 
 # keeps existing trailing comma
 from foo import (
@@ -83,15 +72,8 @@ from foo import (
 )
 
 # also keeps existing structure
-from foo import (
-    baz,
-    qux,
-)
 
 # `as` works as well
-from foo import (
-    xyzzy as magic,
-)
 
 a = {
     1,

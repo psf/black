@@ -47,7 +47,7 @@ async def test_async_for():
 
 try  :  # fmt: skip
     some_call()
-except  UnformattedError  as  ex:  # fmt: skip
+except  UnformattedError:  # fmt: skip
     handle_exception()
 finally  :  # fmt: skip
     finally_call()

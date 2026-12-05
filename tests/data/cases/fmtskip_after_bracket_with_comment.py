@@ -3,11 +3,7 @@
 # `is_line_short_enough` with `AttributeError: 'Leaf' object has no attribute
 # 'bracket_depth'`. The whole statement should now be left untouched.
 
-from m import (
-# fmt: skip
-    # comment
-    a
-)
+from m import a  # fmt: skip  # comment
 
 f(
 # fmt: skip
@@ -21,7 +17,4 @@ x[
     a
 ]
 
-from m import (  # fmt: skip
-    # comment
-    a
-)
+from m import a  # fmt: skip  # comment

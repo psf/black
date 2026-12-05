@@ -9,7 +9,6 @@
 Possibly also many, many lines.
 """
 
-import os.path
 import sys
 
 import a

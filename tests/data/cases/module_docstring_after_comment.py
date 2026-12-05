@@ -6,8 +6,6 @@ docstring
 """
 from __future__ import annotations
 
-import os
-
 # output
 #!/python
 
@@ -18,4 +16,3 @@ docstring
 
 from __future__ import annotations
 
-import os

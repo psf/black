@@ -1,9 +1,5 @@
 """Module doc."""
 
-from typing import (
-    Callable,
-    Literal,
-)
 
 # fmt: off
 class  Unformatted:

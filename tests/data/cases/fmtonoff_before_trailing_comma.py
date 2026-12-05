@@ -21,10 +21,10 @@ foo(
 )
 
 from a import (
-    b
+    b,
     # fmt: off
-    ,
 )
+
 
 def f(
     a
@@ -79,9 +79,8 @@ foo(
 )
 
 from a import (
-    b
+    b,
     # fmt: off
-    ,
 )
 
 

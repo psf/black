@@ -2,7 +2,7 @@
 x = t"foo"
 x = t'foo {{ {2 + 2}bar {{ baz'
 
-x = t"foo {f'abc'} bar"
+x = t"foo {'abc'} bar"
 
 x = t"""foo {{ a
     foo {2 + 2}bar {{ baz
@@ -45,7 +45,7 @@ t"{r'\xFF'}"
 t"{'\xFF'=}"
 t"outside \xAA {'\xBB'}"
 rt"outside \xAA {'\xBB'}"
-t"{f'hello \xEE'}"
+t"{'hello \xEE'}"
 t"{'\N{ox}'}"
 t"{'\uFaCe'}"
 t"{'\U0001F60E'}"
@@ -56,7 +56,7 @@ f"""{t"{'\xEE'}"}"""
 x = t"foo"
 x = t"foo {{ {2 + 2}bar {{ baz"
 
-x = t"foo {f'abc'} bar"
+x = t"foo {'abc'} bar"
 
 x = t"""foo {{ a
     foo {2 + 2}bar {{ baz
@@ -99,7 +99,7 @@ t"{r'\xFF'}"
 t"{'\xFF'=}"
 t"outside \xaa {'\xBB'}"
 rt"outside \xAA {'\xBB'}"
-t"{f'hello \xEE'}"
+t"{'hello \xEE'}"
 t"{'\N{ox}'}"
 t"{'\uFaCe'}"
 t"{'\U0001F60E'}"

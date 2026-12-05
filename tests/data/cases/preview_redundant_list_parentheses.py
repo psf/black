@@ -7,25 +7,25 @@
 ([1, 2, 3])
 
 # Nested parentheses
-(([]))
-((([1, 2])))
+([])
+([1, 2])
 
 # List comprehensions
 ([x for x in items])
-(([x for x in items]))
+([x for x in items])
 
 # Function call arguments
-foo(([1, 2]))
-foo(([]))
+foo([1, 2])
+foo([])
 foo(*([1, 2]))
 
 # Keyword arguments
 foo(items=([1, 2]))
-foo(items=(([])))
+foo(items=([]))
 
 # Assignments
 items = ([1, 2])
-items = (([]))
+items = ([])
 
 # Operators
 ([1, 2]) + ([3, 4])

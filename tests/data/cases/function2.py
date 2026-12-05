@@ -25,7 +25,6 @@ def h():
 
 
 if os.name == "posix":
-    import termios
     def i_should_be_followed_by_only_one_newline():
         pass
 elif os.name == "nt":
@@ -88,7 +87,6 @@ def h():
 
 
 if os.name == "posix":
-    import termios
 
     def i_should_be_followed_by_only_one_newline():
         pass

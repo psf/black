@@ -1,6 +1,6 @@
 try:
     raise OSError("blah")
-except               * ExceptionGroup as e:
+except               * ExceptionGroup:
     pass
 
 
@@ -33,7 +33,6 @@ try:
         raise
     except  *  ValueError as e:
         ves = e
-        pass
 except Exception as e:
     exc = e
 
@@ -58,7 +57,7 @@ except ExceptionGroup as e:
 
 try:
     raise OSError("blah")
-except* ExceptionGroup as e:
+except* ExceptionGroup:
     pass
 
 
@@ -90,7 +89,6 @@ try:
         raise
     except* ValueError as e:
         ves = e
-        pass
 except Exception as e:
     exc = e
 

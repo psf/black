@@ -14,7 +14,7 @@ from collections.abc import (
 )
 from contextlib import nullcontext
 from dataclasses import replace
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timezone
 from enum import Enum
 from json.decoder import JSONDecodeError
 from pathlib import Path
@@ -61,12 +61,18 @@ from black.handle_ipynb_magics import (
 )
 from black.linegen import LN, LineGenerator, transform_line
 from black.lines import EmptyLineTracker, LinesBlock
-from black.mode import FUTURE_FLAG_TO_FEATURE, VERSION_TO_FEATURES, Feature
+from black.mode import (
+    FUTURE_FLAG_TO_FEATURE,
+    VERSION_TO_FEATURES,
+    Feature,
+    Preview,
+    TargetVersion,
+    supports_feature,
+)
 from black.mode import Mode as Mode  # re-exported
-from black.mode import Preview, TargetVersion, supports_feature
 from black.nodes import STARS, is_number_token, is_simple_decorator_expression, syms
 from black.output import color_diff, diff, dump_to_file, err, ipynb_diff, out
-from black.parsing import (  # noqa F401
+from black.parsing import (
     ASTSafetyError,
     InvalidInput,
     SourceASTParseError,
@@ -1083,7 +1089,7 @@ def format_file_in_place(
     elif src.suffix == ".ipynb":
         mode = replace(mode, is_ipynb=True)
 
-    then = datetime.fromtimestamp(src.stat().st_mtime, timezone.utc)
+    then = datetime.fromtimestamp(src.stat().st_mtime, UTC)
     header = b""
     with open(src, "rb") as buf:
         if mode.skip_source_first_line:
@@ -1111,7 +1117,7 @@ def format_file_in_place(
         with open(src, "w", encoding=encoding, newline=newline) as f:
             f.write(dst_contents)
     elif write_back in (WriteBack.DIFF, WriteBack.COLOR_DIFF):
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         src_name = f"{src}\t{then}"
         dst_name = f"{src}\t{now}"
         if mode.is_ipynb:
@@ -1149,7 +1155,7 @@ def format_stdin_to_stdout(
     write a diff to stdout. The `mode` argument is passed to
     :func:`format_file_contents`.
     """
-    then = datetime.now(timezone.utc)
+    then = datetime.now(UTC)
 
     header_str = ""
     if content is None:
@@ -1183,7 +1189,7 @@ def format_stdin_to_stdout(
                 dst += "\n"
             _write_to_stdout(dst, encoding=encoding, newline=newline)
         elif write_back in (WriteBack.DIFF, WriteBack.COLOR_DIFF):
-            now = datetime.now(timezone.utc)
+            now = datetime.now(UTC)
             src_name = f"STDIN\t{then}"
             dst_name = f"STDOUT\t{now}"
             d = diff(src, dst, src_name, dst_name)
@@ -1741,10 +1747,7 @@ def get_features_used(
 
         elif n.type in {syms.subscriptlist, syms.trailer} and any(
             child.type in {syms.star_expr, syms.subscript_star} for child in n.children
-        ):
-            features.add(Feature.VARIADIC_GENERICS)
-
-        elif (
+        ) or (
             n.type == syms.tname_star
             and len(n.children) == 3
             and n.children[2].type == syms.star_expr

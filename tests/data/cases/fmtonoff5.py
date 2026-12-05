@@ -27,10 +27,7 @@ run(
 # Regression test for https://github.com/psf/black/issues/3026.
 def test_func():
     # yapf: disable
-    if  unformatted(  args  ):
-        return True
-    # yapf: enable
-    elif b:
+    if  unformatted(  args  ) or b:
         return True
 
     return False
@@ -116,10 +113,7 @@ run(
 # Regression test for https://github.com/psf/black/issues/3026.
 def test_func():
     # yapf: disable
-    if  unformatted(  args  ):
-        return True
-    # yapf: enable
-    elif b:
+    if  unformatted(  args  ) or b:
         return True
 
     return False

@@ -38,19 +38,19 @@ with (y := open("./test.py")) as f:
 # around the context manager itself.
 # Only one brackets is allowed around the
 # alias expression or comma-delimited context managers.
-with (((open("bla.txt")))):
+with (open("bla.txt")):
     pass
 
-with (((open("bla.txt")))), (((open("bla.txt")))):
+with (open("bla.txt")), (open("bla.txt")):
     pass
 
-with (((open("bla.txt")))) as f:
+with (open("bla.txt")) as f:
     pass
 
 with ((((open("bla.txt")))) as f):
     pass
 
-with ((((CtxManager1()))) as example1, (((CtxManager2()))) as example2):
+with ((((CtxManager1()))) as example1, (CtxManager2()) as example2):
     ...
 
 # regression tests for #3678

@@ -22,7 +22,7 @@ x = [
 {a: a for a in (b := c)}
 (a for a in (b := c))
 print(a for a in (b := c))
-[a for a in ((b := c))]
+[a for a in (b := c)]
 
 
 def f():

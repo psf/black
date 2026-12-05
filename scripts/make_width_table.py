@@ -27,7 +27,7 @@ def make_width_table() -> Iterable[tuple[int, int, int]]:
     start_codepoint = -1
     end_codepoint = -1
     range_width = -2
-    for codepoint in range(0, sys.maxunicode + 1):
+    for codepoint in range(sys.maxunicode + 1):
         width = wcwidth.wcwidth(chr(codepoint))
         if width <= 1:
             # Ignore narrow characters along with zero-width characters so that
@@ -57,8 +57,7 @@ from typing import Final
 
 WIDTH_TABLE: Final[list[tuple[int, int, int]]] = [
 """)
-        for triple in make_width_table():
-            f.write(f"    {triple!r},\n")
+        f.writelines(f"    {triple!r},\n" for triple in make_width_table())
         f.write("]\n")
 
 

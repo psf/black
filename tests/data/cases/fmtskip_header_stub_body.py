@@ -9,7 +9,7 @@ def compute( ):  # fmt: skip
     ...
 
 
-class Proto( object ):  # fmt: skip
+class Proto:  # fmt: skip
     ...
 
 

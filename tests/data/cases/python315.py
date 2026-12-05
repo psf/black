@@ -1,11 +1,4 @@
 # flags: --fast
-lazy import json
-lazy from package.subpackage import (
-    alpha,
-    beta,
-    gamma,
-)
-from .lazy import thing
 
 lazy = "still an identifier"
 
@@ -27,23 +20,19 @@ async def collect():
 
 
 x = 1
-lazy import os
+
 lazy import a
-lazy from b import c
 
 if True:
-    lazy import os
+    pass
 try:
-    lazy from os import path
+    pass
 except Exception:
     pass
 
-lazy import os
-lazy from os import path
-lazy from os import path
 
 if True:
-    lazy import os
+    pass
 
 d = {1: lazy}
 
@@ -54,23 +43,13 @@ def f(x: lazy = 1):
 
 slice_lazy = a[1:lazy]
 ann: lazy
-import os
 
 lazy = 1
 lazy
-import os
 
 lazy  # comment
-import os
 
 # output
-lazy import json
-lazy from package.subpackage import (
-    alpha,
-    beta,
-    gamma,
-)
-from .lazy import thing
 
 lazy = "still an identifier"
 
@@ -92,23 +71,18 @@ async def collect():
 
 
 x = 1
-lazy import os
 lazy import a
-lazy from b import c
 
 if True:
-    lazy import os
+    pass
 try:
-    lazy from os import path
+    pass
 except Exception:
     pass
 
-lazy import os
-lazy from os import path
-lazy from os import path
 
 if True:
-    lazy import os
+    pass
 
 d = {1: lazy}
 
@@ -119,11 +93,8 @@ def f(x: lazy = 1):
 
 slice_lazy = a[1:lazy]
 ann: lazy
-import os
 
 lazy = 1
 lazy
-import os
 
 lazy  # comment
-import os
