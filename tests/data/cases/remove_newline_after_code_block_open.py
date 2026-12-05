@@ -9,7 +9,6 @@ def foo1():
 def foo2():
 
 
-
     print("All the newlines above me should be kept!")
 
 
@@ -41,7 +40,6 @@ for i in range(5):
 for i in range(5):
 
 
-
     print(f"{i}) The lines above me should be kept!")
 
 
@@ -58,8 +56,6 @@ if random.randint(0, 3) == 0:
 
 
 if random.randint(0, 3) == 0:
-
-
 
 
     print("The new lines above me will be kept!")
@@ -80,7 +76,6 @@ while True:
 while True:
 
 
-
     print("The newlines above me should be kept!")
 
 
@@ -97,7 +92,6 @@ with open("/path/to/file.txt", mode="w") as file:
 
 
 with open("/path/to/file.txt", mode="w") as file:
-
 
 
     file.write("The new lines above me will be kept!")

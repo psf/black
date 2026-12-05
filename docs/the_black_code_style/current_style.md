@@ -179,7 +179,6 @@ def function(
 ) -> EmptyLineInParenWillBeDeleted:
 
 
-
     print("One empty line above me will be kept!")
 
 def this_is_okay_too():

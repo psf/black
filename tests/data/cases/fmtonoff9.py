@@ -6,7 +6,6 @@ x = 1
 a = 1
 
 
-
 # fmt: on
 y = 2
 
@@ -17,15 +16,12 @@ def f():
     a = 1
 
 
-
-
     # fmt: on
     y = 2
 
 
 # yapf: disable
 b = 1
-
 
 
 # yapf: enable
