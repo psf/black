@@ -135,6 +135,9 @@
   t-string field (#5701)
 - Fix crash on a `# fmt: off` with trailing whitespace in a nested f-string, in an
   f-string field with `=` or a t-string field (#5733)
+- Fix a comment on its own line after a `# fmt: skip` line being moved onto that line
+  when it comes right before a closing bracket, which crashed for a `# type: ignore`
+  (#5792)
 - Fix crash when normalizing Unicode escape sequences inside t-string interpolation
   expressions, such as `t"{'\xFF'}"` (#5756)
 - Fix Jupyter notebook cells crashing or being skipped when combining magics with
