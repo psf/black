@@ -1,9 +1,9 @@
 # Contributing
 
 ```{toctree}
----
+- --
 hidden:
----
+- --
 
 the_basics
 gauging_changes

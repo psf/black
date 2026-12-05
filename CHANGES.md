@@ -781,7 +781,7 @@ Now, `exclude/not_this/foo.py` will remain ignored. To ensure `exclude/not_this/
 all of its children are included in formatting (and in Git), use this `.gitignore`:
 
 ```
-*/exclude/*
+* /exclude/*
 !*/exclude/not_this/
 ```
 
@@ -1059,7 +1059,7 @@ The following changes were not in any previous release:
 ## Version 24.4.2
 
 This is a bugfix release to fix two regressions in the new f-string parser introduced in
-24.4.1.
+24. 4.1.
 
 ### Parser
 
@@ -1857,7 +1857,7 @@ versions separately.
 
 - Type comments are now included in the AST equivalence check consistently so accidental
   deletion raises an error. Though type comments can't be tracked when running on PyPy
-  3.7 due to standard library limitations. (#2874)
+  3. 7 due to standard library limitations. (#2874)
 
 ### Performance
 

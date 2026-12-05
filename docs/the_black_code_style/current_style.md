@@ -68,7 +68,7 @@ def very_important_function(template: str, *variables, file: os.PathLike, engine
 
 def very_important_function(
     template: str,
-    *variables,
+    * variables,
     file: os.PathLike,
     engine: str,
     header: bool = True,

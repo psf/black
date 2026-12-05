@@ -1,9 +1,9 @@
 # Integrations
 
 ```{toctree}
----
+- --
 hidden:
----
+- --
 
 editors
 github_actions

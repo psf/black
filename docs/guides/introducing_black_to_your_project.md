@@ -82,7 +82,7 @@ call to `git blame`.
 $ git config blame.ignoreRevsFile .git-blame-ignore-revs
 ```
 
-**The one caveat is that some online Git-repositories do not yet support ignoring
+* *The one caveat is that some online Git-repositories do not yet support ignoring
 revisions using their native blame UI.** So blame information will be cluttered with a
 reformatting commit on those platforms. However,
 [GitHub](https://docs.github.com/en/repositories/working-with-files/using-files/viewing-a-file#ignore-commits-in-the-blame-view)

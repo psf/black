@@ -85,7 +85,7 @@ the most up-to-date information.
 Currently, _Black_ provides runtime support for versions 3.11-3.15.
 
 Runtime support for 3.6 was removed in version 22.10.0, for 3.7 in version 23.7.0, for
-3.8 in version 24.10.0, for 3.9 in version 25.12.0, and for 3.10 in version 26.11.0.
+3. 8 in version 24.10.0, for 3.9 in version 25.12.0, and for 3.10 in version 26.11.0.
 
 ### Formatting Support
 

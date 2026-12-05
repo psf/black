@@ -1,9 +1,9 @@
 # The Black Code Style
 
 ```{toctree}
----
+- --
 hidden:
----
+- --
 
 Current style <current_style>
 Future style <future_style>

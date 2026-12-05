@@ -60,7 +60,7 @@ print("Hello world!")
 def add_one(n: int) -> int:
     """
     Examples
-    --------
+    - -------
     ```pycon
     >>> add_one(1) == 2
     ```
@@ -82,7 +82,7 @@ that _Black_ will already format.
   def add_one(n: int) -> int:
       """
       Examples
-      --------
+      - -------
       >>> add_one(1) == 2
       """
       return n + 1

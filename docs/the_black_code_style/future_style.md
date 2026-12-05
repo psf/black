@@ -487,8 +487,8 @@ consistent formatting:
 # Complex expression split across lines
 result = (
     some_very_long_base_expression
-    **some_very_long_exponent_expression
-    **some_very_long_third_expression
+    * *some_very_long_exponent_expression
+    * *some_very_long_third_expression
 )
 ```
 
@@ -837,7 +837,7 @@ This also applies to list and dictionary unpacking:
 
 ```python
 foo(
-    *[
+    * [
         a_long_function_name(a_long_variable_name)
         for a_long_variable_name in some_generator
     ]

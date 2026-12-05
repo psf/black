@@ -1,10 +1,10 @@
----
+- --
 name: Bug report
 about: Create a report to help us improve Black's quality
 title: ""
 labels: "T: bug"
 assignees: ""
----
+- --
 
 <!--
 Please make sure that the bug is not already fixed either in newer versions or the
@@ -20,17 +20,17 @@ current development version. To confirm this, you have three options:
    - run `pip install --group tests`
    - make sure it's sane by running `python -m pytest -n auto`; and
    - run `black` like you did last time.
--->
+- ->
 
-**Describe the bug**
+* *Describe the bug**
 
 <!-- A clear and concise description of what the bug is. -->
 
-**To Reproduce**
+* *To Reproduce**
 
 <!--
 Minimal steps to reproduce the behavior with source code and Black's configuration.
--->
+- ->
 
 For example, take this code:
 
@@ -48,17 +48,17 @@ The resulting error is:
 
 > cannot format file.py: INTERNAL ERROR: ...
 
-**Expected behavior**
+* *Expected behavior**
 
 <!-- A clear and concise description of what you expected to happen. -->
 
-**Environment**
+* *Environment**
 
 <!-- Please complete the following information: -->
 
 - Black's version: <!-- e.g. [main] -->
 - OS and Python version: <!-- e.g. [Linux/Python 3.7.4rc1] -->
 
-**Additional context**
+* *Additional context**
 
 <!-- Add any other context about the problem here. -->
