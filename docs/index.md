@@ -1,7 +1,7 @@
 <!--
 black documentation master file, created by
 sphinx-quickstart on Fri Mar 23 10:53:30 2018.
--->
+- ->
 
 # The uncompromising code formatter
 
@@ -35,28 +35,28 @@ section for details). If you're feeling confident, use `--fast`.
 
 ## Testimonials
 
-**Mike Bayer**, creator of [`SQLAlchemy`](https://www.sqlalchemy.org/):
+* *Mike Bayer**, creator of [`SQLAlchemy`](https://www.sqlalchemy.org/):
 
 > _I can't think of any single tool in my entire programming career that has given me a
 > bigger productivity increase by its introduction. I can now do refactorings in about
 > 1% of the keystrokes that it would have taken me previously when we had no way for
 > code to format itself._
 
-**Dusty Phillips**,
+* *Dusty Phillips**,
 [writer](https://www.amazon.com/stores/Dusty-Phillips/author/B00HSYG5BO):
 
 > _Black is opinionated so you don't have to be._
 
-**Hynek Schlawack**, creator of [`attrs`](https://www.attrs.org/), core developer of
+* *Hynek Schlawack**, creator of [`attrs`](https://www.attrs.org/), core developer of
 Twisted and CPython:
 
 > _An auto-formatter that doesn't suck is all I want for Xmas!_
 
-**Carl Meyer**, [Django](https://www.djangoproject.com/) core developer:
+* *Carl Meyer**, [Django](https://www.djangoproject.com/) core developer:
 
 > _At least the name is good._
 
-**Kenneth Reitz**, creator of [`requests`](https://requests.readthedocs.io/en/stable/)
+* *Kenneth Reitz**, creator of [`requests`](https://requests.readthedocs.io/en/stable/)
 and [pipenv](https://pipenv.pypa.io/en/stable/):
 
 > _This vastly improves the formatting of our code. Thanks a ton!_
@@ -85,20 +85,20 @@ Looks like this:
 ## Contents
 
 ```{toctree}
----
+- --
 maxdepth: 3
 includehidden:
----
+- --
 
 the_black_code_style/index
 ```
 
 ```{toctree}
----
+- --
 maxdepth: 3
 includehidden:
 caption: User Guide
----
+- --
 
 getting_started
 usage_and_configuration/index
@@ -108,11 +108,11 @@ faq
 ```
 
 ```{toctree}
----
+- --
 maxdepth: 2
 includehidden:
 caption: Development
----
+- --
 
 contributing/index
 change_log
@@ -120,10 +120,10 @@ authors
 ```
 
 ```{toctree}
----
+- --
 hidden:
 caption: Project Links
----
+- --
 
 GitHub <https://github.com/psf/black>
 PyPI <https://pypi.org/project/black>

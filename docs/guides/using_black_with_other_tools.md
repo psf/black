@@ -8,9 +8,9 @@ linters and type checkers. Some of them need a bit of tweaking to resolve the co
 Listed below are _Black_ compatible configurations in various formats for the common
 tools out there.
 
-**Please note** that _Black_ only supports the TOML file format for its configuration
-(e.g. `pyproject.toml`). The provided examples are to only configure their corresponding
-tools, using **their** supported file formats.
+- _Please note_* that _Black_ only supports the TOML file format for its configuration
+  (e.g. `pyproject.toml`). The provided examples are to only configure their
+  corresponding tools, using **their** supported file formats.
 
 ### isort
 
@@ -87,8 +87,8 @@ of 88 characters via `line_length = 88` as well as
 `ensure_newline_before_comments = True` to ensure spacing import sections with comments
 works the same as with _Black_.
 
-**Please note** `ensure_newline_before_comments = True` only works since isort >= 5 but
-does not break older versions so you can keep it if you are running previous versions.
+- _Please note_* `ensure_newline_before_comments = True` only works since isort >= 5 but
+  does not break older versions so you can keep it if you are running previous versions.
 
 #### Formats
 

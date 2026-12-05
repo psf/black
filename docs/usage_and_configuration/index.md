@@ -1,9 +1,9 @@
 # Usage and Configuration
 
 ```{toctree}
----
+- --
 hidden:
----
+- --
 
 the_basics
 file_collection_and_discovery

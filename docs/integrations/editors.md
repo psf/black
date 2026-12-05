@@ -161,10 +161,11 @@ There are several different ways you can use _Black_ from PyCharm:
 ## Wing IDE
 
 Wing IDE supports `black` via **Preference Settings** for system wide settings and
-**Project Properties** for per-project or workspace specific settings, as explained in
-the Wing documentation on
-[Auto-Reformatting](https://wingware.com/doc/edit/auto-reformatting). The detailed
-procedure is:
+
+- _Project Properties_* for per-project or workspace specific settings, as explained in
+  the Wing documentation on
+  [Auto-Reformatting](https://wingware.com/doc/edit/auto-reformatting). The detailed
+  procedure is:
 
 ### Prerequisites
 

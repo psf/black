@@ -105,17 +105,17 @@ only if the target versions are all Python 3.5 or higher:
 $ black --line-length=10 --target-version=py35 -c 'f(a, *args)'
 f(
     a,
-    *args,
+    * args,
 )
 $ black --line-length=10 --target-version=py34 -c 'f(a, *args)'
 f(
     a,
-    *args
+    * args
 )
 $ black --line-length=10 --target-version=py34 --target-version=py35 -c 'f(a, *args)'
 f(
     a,
-    *args
+    * args
 )
 ```
 
@@ -228,11 +228,11 @@ If you'd like colored diffs, you can enable them with `--color`.
 
 ```console
 $ black test.py --diff
---- test.py     2021-03-08 22:23:40.848954+00:00
-+++ test.py     2021-03-08 22:23:47.126319+00:00
+- -- test.py     2021-03-08 22:23:40.848954+00:00
++ ++ test.py     2021-03-08 22:23:47.126319+00:00
 @@ -1 +1 @@
--print ( 'hello, world' )
-+print("hello, world")
+- print ( 'hello, world' )
++ print("hello, world")
 would reformat test.py
 All done! ✨ 🍰 ✨
 1 file would be reformatted.
@@ -452,9 +452,9 @@ All done! ✨ 🍰 ✨
 1 file reformatted.
 ```
 
-**Tip:** if you need _Black_ to treat stdin input as a file passed directly via the CLI,
-use `--stdin-filename`. Useful to make sure _Black_ will respect the `--force-exclude`
-option on some editors that rely on using stdin.
+- _Tip:_* if you need _Black_ to treat stdin input as a file passed directly via the
+  CLI, use `--stdin-filename`. Useful to make sure _Black_ will respect the
+  `--force-exclude` option on some editors that rely on using stdin.
 
 You can also pass code as a string using the `--code` option.
 
@@ -499,9 +499,9 @@ from a `pyproject.toml` file. This is especially useful for specifying custom
 `--include` and `--exclude`/`--force-exclude`/`--extend-exclude` patterns for your
 project.
 
-**Pro-tip**: If you're asking yourself "Do I need to configure anything?" the answer is
-"No". _Black_ is all about sensible defaults. Applying those defaults will have your
-code in compliance with many other _Black_ formatted projects.
+- _Pro-tip_*: If you're asking yourself "Do I need to configure anything?" the answer is
+  "No". _Black_ is all about sensible defaults. Applying those defaults will have your
+  code in compliance with many other _Black_ formatted projects.
 
 ### What on Earth is a `pyproject.toml` file?
 

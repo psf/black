@@ -5,10 +5,10 @@ what to expect and how to release _Black_ using said automation.
 
 ## Release cadence
 
-**We aim to release whatever is on `main` every 1-2 months.** This ensures merged
-improvements and bugfixes are shipped to users reasonably quickly, while not massively
-fracturing the userbase with too many versions. This also keeps the workload on
-maintainers consistent and predictable.
+- _We aim to release whatever is on `main` every 1-2 months._* This ensures merged
+  improvements and bugfixes are shipped to users reasonably quickly, while not massively
+  fracturing the userbase with too many versions. This also keeps the workload on
+  maintainers consistent and predictable.
 
 If there's not much new on `main` to justify a release, it's acceptable to skip a
 month's release. Ideally January releases should not be skipped, since the first release
@@ -25,7 +25,7 @@ monthly nets rapidly diminishing returns.
 
 ## Cutting a release
 
-**You must have `write` permissions for the _Black_ repository to cut a release.**
+- _You must have `write` permissions for the *Black* repository to cut a release._*
 
 The 10,000-foot view of the release process is that you trigger a workflow to create a
 PR automating the release chores. Then, merge it, triggering

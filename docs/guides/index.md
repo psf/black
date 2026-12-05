@@ -1,9 +1,9 @@
 # Guides
 
 ```{toctree}
----
+- --
 hidden:
----
+- --
 
 introducing_black_to_your_project
 using_black_with_other_tools
