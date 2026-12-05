@@ -7,14 +7,14 @@ from typing import Final, Generic, Literal, TypeGuard, TypeVar, Union
 
 from mypy_extensions import mypyc_attr
 
-from black.cache import CACHE_DIR
 from black.mode import Mode, Preview
 from black.strings import get_string_prefix, has_triple_quotes
 from blib2to3 import pygram
 from blib2to3.pgen2 import token
 from blib2to3.pytree import NL, Leaf, Node, type_repr
 
-pygram.initialize(CACHE_DIR)
+# The CLI cache directory is not known until Click parses the command line.
+pygram.initialize(save=False)
 syms: Final = pygram.python_symbols
 
 
@@ -93,6 +93,7 @@ TEST_DESCENDANTS: Final = {
     syms.not_test,
     syms.comparison,
     syms.star_expr,
+    syms.subscript_star,
     syms.expr,
     syms.xor_expr,
     syms.and_expr,
@@ -242,7 +243,7 @@ def whitespace(leaf: Leaf, *, complex_subscript: bool, mode: Mode) -> str:
 
         elif (
             prevp.type == token.STAR
-            and parent_type(prevp) == syms.star_expr
+            and parent_type(prevp) in (syms.star_expr, syms.subscript_star)
             and parent_type(prevp.parent) in (syms.subscriptlist, syms.tname_star)
         ):
             # No space between typevar tuples or unpacking them.
@@ -376,7 +377,7 @@ def whitespace(leaf: Leaf, *, complex_subscript: bool, mode: Mode) -> str:
         if prev and prev.type == token.DOUBLESTAR:
             return NO
 
-    elif p.type in {syms.factor, syms.star_expr}:
+    elif p.type in {syms.factor, syms.star_expr, syms.subscript_star}:
         # unary ops
         if not prev:
             prevp = preceding_leaf(p)
@@ -414,6 +415,16 @@ def whitespace(leaf: Leaf, *, complex_subscript: bool, mode: Mode) -> str:
 
     elif p.type == syms.except_clause:
         if t == token.STAR:
+            return NO
+
+    elif p.type == syms.typeparams:
+        # PEP 695 type parameter lists hug the preceding name
+        if t == token.LSQB:
+            return NO
+
+    elif p.type in {syms.typevartuple, syms.paramspec}:
+        # PEP 695 `*Ts` and `**P`
+        if prev and prev.type in STARS:
             return NO
 
     if Preview.simplify_power_operator_hugging in mode:
@@ -631,6 +642,16 @@ def is_one_tuple(node: LN) -> bool:
     )
 
 
+def is_one_element_subscript(node: LN) -> bool:
+    """Return True if `node` is a subscript trailer with one element, like `[x,]`."""
+    return (
+        node.type == syms.trailer
+        and node.children[1].type == syms.subscriptlist
+        and len(node.children[1].children) == 2
+        and node.children[1].children[1].type == token.COMMA
+    )
+
+
 def is_tuple(node: LN) -> bool:
     """Return True if `node` holds a tuple."""
     if node.type != syms.atom:
@@ -640,6 +661,16 @@ def is_tuple(node: LN) -> bool:
         return False
 
     return True
+
+
+def is_list(node: LN) -> bool:
+    """Return True if `node` holds a list or list comprehension."""
+    return (
+        node.type == syms.atom
+        and len(node.children) >= 2
+        and node.children[0].type == token.LSQB
+        and node.children[-1].type == token.RSQB
+    )
 
 
 def is_tuple_containing_walrus(node: LN) -> bool:
@@ -814,7 +845,7 @@ def is_vararg(leaf: Leaf, within: set[NodeType]) -> bool:
         return False
 
     p = leaf.parent
-    if p.type == syms.star_expr:
+    if p.type in {syms.star_expr, syms.subscript_star}:
         # Star expressions are also used as assignment targets in extended
         # iterable unpacking (PEP 3132).  See what its parent is instead.
         if not p.parent:
@@ -859,8 +890,14 @@ def is_parent_function_or_class(node: Node) -> bool:
 
 def is_stub_suite(node: Node) -> bool:
     """Return True if `node` is a suite with a stub body."""
-    if node.parent is not None and not is_parent_function_or_class(node):
-        return False
+    if node.parent is not None:
+        if not is_parent_function_or_class(node):
+            return False
+        # A header left as is (`# fmt: skip`, or outside `--line-ranges`) has become
+        # a STANDALONE_COMMENT, so the suite no longer follows the colon and the
+        # body can't be joined onto the header line.
+        if node.prev_sibling is None or node.prev_sibling.type != token.COLON:
+            return False
 
     # If there is a comment, we want to keep it.
     if node.prefix.strip():

@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 
+import ast
 import asyncio
+import doctest
 import inspect
 import io
 import itertools
@@ -9,11 +11,13 @@ import multiprocessing
 import os
 import pickle
 import re
+import signal
+import subprocess
 import sys
 import textwrap
 import types
 from collections.abc import Callable, Iterator, Sequence
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Executor, Future, ThreadPoolExecutor
 from contextlib import contextmanager, redirect_stderr
 from dataclasses import fields, replace
 from importlib.metadata import version as imp_version
@@ -134,6 +138,119 @@ def invokeBlack(
     assert result.exit_code == exit_code, msg
 
 
+def docstring_value(source: str) -> str:
+    # Not ast.get_docstring(): its default clean=True runs inspect.cleandoc,
+    # which trims exactly the whitespace these tests are about.
+    node = ast.parse(source).body[0]
+    assert isinstance(node, ast.FunctionDef)
+    expr = node.body[0]
+    assert isinstance(expr, ast.Expr)
+    assert isinstance(expr.value, ast.Constant)
+    return str(expr.value.value)
+
+
+@pytest.mark.parametrize("preview", [False, True])
+@pytest.mark.parametrize(
+    ("filename", "attempted"),
+    [("docstring_doctest_whitespace", 6), ("docstring_doctest_tabs", 18)],
+)
+def test_docstring_doctests_remain_executable(
+    preview: bool, filename: str, attempted: int
+) -> None:
+    source, _ = read_data("cases", filename)
+    formatted = black.format_str(source, mode=Mode(preview=preview))
+
+    for code in (source, formatted):
+        runner = doctest.DocTestRunner()
+        output = io.StringIO()
+        for node in ast.walk(ast.parse(code)):
+            if isinstance(node, ast.FunctionDef):
+                # clean=False preserves the whitespace being tested.
+                docstring = ast.get_docstring(node, clean=False)
+                assert docstring is not None
+                test = doctest.DocTestParser().get_doctest(
+                    docstring, {}, node.name, "example.py", 0
+                )
+                runner.run(test, out=output.write)
+        assert runner.tries == attempted
+        assert runner.failures == 0, output.getvalue()
+
+
+def test_docstring_with_custom_doctest_option(monkeypatch: pytest.MonkeyPatch) -> None:
+    source, expected = read_data("cases", "docstring_doctest_custom_option")
+    process = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "black",
+            "--config",
+            str(EMPTY_CONFIG),
+            "--code",
+            source,
+        ],
+        capture_output=True,
+        encoding="utf-8",
+        check=True,
+    )
+    formatted = process.stdout
+    assert formatted == expected
+
+    # An external runner can register options that the Black subprocess did not know.
+    monkeypatch.setattr(
+        doctest, "OPTIONFLAGS_BY_NAME", doctest.OPTIONFLAGS_BY_NAME.copy()
+    )
+    doctest.register_optionflag("BLACK_TEST_OPTION")
+    for code in (source, formatted):
+        test = doctest.DocTestParser().get_doctest(
+            docstring_value(code),
+            {},
+            "f",
+            "example.py",
+            0,
+        )
+        output = io.StringIO()
+        result = doctest.DocTestRunner().run(test, out=output.write)
+        assert result.attempted == 1
+        assert result.failed == 0, output.getvalue()
+
+
+def test_fmt_off_reindent_reports_black_not_the_user(tmp_path: Path) -> None:
+    """Black must own the error when its own output fails to parse.
+
+    Reindenting to 4 spaces stops at a ``# fmt: off`` region, so the result can
+    mix indent widths and fail the forced second pass. That parse failure is
+    Black's, but it used to surface as ``cannot parse: <user file>:<line>``,
+    which is exactly what a genuine syntax error in the user's source looks
+    like.
+    """
+    source = tmp_path / "reindent.py"
+    source.write_text(
+        'if __name__ == "__main__":\n'
+        "  foo = 3\n"
+        "  # fmt: off\n"
+        "  bar = 1\n"
+        "  baz  =  2\n"
+        "  # fmt: on\n"
+        "  qux = 4\n",
+        encoding="utf8",
+    )
+    # the file itself is valid Python; only Black's own output is not
+    ast.parse(source.read_text(encoding="utf8"))
+
+    result = BlackRunner().invoke(
+        black.main, ["--config", str(THIS_DIR / "empty.toml"), str(source)]
+    )
+
+    assert result.exit_code == 123
+    # the internal error must come first, so the parse location that follows is
+    # read as part of it rather than as a syntax error in the user's file
+    assert result.stderr.startswith("error: INTERNAL ERROR:")
+    assert "produced invalid code" in result.stderr
+    assert "https://github.com/psf/black/issues" in result.stderr
+    # the parse location is kept, it points into Black's output
+    assert f"cannot parse: {source}:" in result.stderr
+
+
 def test_invalid_input_error_includes_path_location(tmp_path: Path) -> None:
     source = tmp_path / "invalid.py"
     source.write_text("return if you can\n", encoding="utf8")
@@ -166,6 +283,34 @@ def test_invalid_input_error_includes_path_location(tmp_path: Path) -> None:
     assert result.exit_code == 123
     assert f"error: cannot parse: {source}:1:7\n" in result.stderr
     assert f"error: cannot parse: {second_source}:1:6\n" in result.stderr
+
+
+def test_invalid_input_error_line_number_with_leading_blank_lines(
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "leading_blank.py"
+    source.write_text("\n\n\ndef f(:\n    pass\n", encoding="utf8")
+
+    result = BlackRunner().invoke(
+        black.main, ["--config", str(THIS_DIR / "empty.toml"), str(source)]
+    )
+
+    assert result.exit_code == 123
+    assert (
+        f"error: cannot parse: {source}:4:6\n"
+        "    def f(:\n"
+        "         ^\n"
+        "ParseError: bad input\n"
+        in result.stderr
+    )
+
+
+def test_form_feed_on_first_line_is_retained() -> None:
+    # The parse tree keeps line 1, so a standalone form feed there survives (#4021).
+    source = "\f\n\nprint ( 'a' )\n"
+    expected = '\f\nprint("a")\n'
+
+    assert_format(source, expected)
 
 
 class BlackTestCase(BlackBaseTestCase):
@@ -329,6 +474,10 @@ class BlackTestCase(BlackBaseTestCase):
         )
         versions = black.detect_target_versions(root)
         self.assertIn(black.TargetVersion.PY315, versions)
+        self.assertIn(
+            black.Feature.UNPACKING_IN_COMPREHENSIONS,
+            black.get_features_used(black.lib2to3_parse("f(*x for x in y)\n")),
+        )
 
     def test_expression_ff(self) -> None:
         source, expected = read_data("cases", "expression.py")
@@ -449,6 +598,48 @@ class BlackTestCase(BlackBaseTestCase):
             mode = replace(DEFAULT_MODE, skip_source_first_line=True)
             ff(test_file, mode=mode, write_back=black.WriteBack.YES)
             self.assertEqual(test_file.read_bytes(), expected)
+
+    def test_skip_source_first_line_with_crlf_newlines(self) -> None:
+        code = b"Header will be skipped\r\ni = [1,2,3]\r\nj = [1,2,3]\r\n"
+        expected = b"Header will be skipped\r\ni = [1, 2, 3]\r\nj = [1, 2, 3]\r\n"
+        mode = replace(DEFAULT_MODE, skip_source_first_line=True)
+        with TemporaryDirectory() as workspace:
+            test_file = Path(workspace) / "skip_header.py"
+            test_file.write_bytes(code)
+            ff(test_file, mode=mode, write_back=black.WriteBack.YES)
+            self.assertEqual(test_file.read_bytes(), expected)
+
+            test_file.write_bytes(code)
+            output = io.StringIO(newline="")
+            with patch("sys.stdout", output):
+                ff(test_file, mode=mode, write_back=black.WriteBack.DIFF)
+            actual = output.getvalue()
+            self.assertIn(" Header will be skipped\r\n-i = [1,2,3]\r\n", actual)
+            self.assertNotIn("\r\r\n", actual)
+
+    def test_skip_source_first_line_via_stdin(self) -> None:
+        for nl in ["\n", "\r\n"]:
+            code = nl.join(["This is not valid Python syntax", "i = [1,2,3]", ""])
+            expected = nl.join(["This is not valid Python syntax", "i = [1, 2, 3]", ""])
+            result = BlackRunner().invoke(
+                black.main,
+                ["-", "-x", f"--config={EMPTY_CONFIG}"],
+                input=BytesIO(code.encode()),
+            )
+            self.assertEqual(result.exit_code, 0)
+            self.assertEqual(result.stdout_bytes, expected.encode())
+
+            result = BlackRunner().invoke(
+                black.main,
+                ["-", "-x", "--diff", f"--config={EMPTY_CONFIG}"],
+                input=BytesIO(code.encode()),
+            )
+            self.assertEqual(result.exit_code, 0)
+            self.assertIn(
+                f" This is not valid Python syntax{nl}-i = [1,2,3]{nl}".encode(),
+                result.stdout_bytes,
+            )
+            self.assertNotIn(b"\r\r\n", result.stdout_bytes)
 
     def test_skip_magic_trailing_comma(self) -> None:
         source, _ = read_data("cases", "expression")
@@ -743,6 +934,50 @@ class BlackTestCase(BlackBaseTestCase):
                 " files would fail to reformat.",
             )
 
+    def test_report_write_github_outputs(self) -> None:
+        with TemporaryDirectory() as workspace:
+            output_file = Path(workspace) / "github_output"
+            report = Report()
+            report.done(Path("f1"), black.Changed.NO)
+            report.write_github_outputs(output_file)
+            content = output_file.read_text(encoding="utf-8")
+            self.assertIn("is_formatted=false\n", content)
+            self.assertIn("change_count=0\n", content)
+            self.assertIn("same_count=1\n", content)
+            self.assertIn("failure_count=0\n", content)
+
+            output_file.unlink()
+            report_quiet = Report(quiet=True)
+            report_quiet.done(Path("f2"), black.Changed.YES)
+            report_quiet.write_github_outputs(output_file)
+            content_quiet = output_file.read_text(encoding="utf-8")
+            self.assertIn("is_formatted=true\n", content_quiet)
+            self.assertIn("change_count=1\n", content_quiet)
+
+    def test_github_output_in_cli(self) -> None:
+        with TemporaryDirectory() as workspace:
+            output_file = Path(workspace) / "github_output"
+            src = Path(workspace) / "test.py"
+            src.write_text("x = 1\n", encoding="utf-8")
+            with patch.dict(os.environ, {"GITHUB_OUTPUT": str(output_file)}):
+                self.invokeBlack([str(src)])
+            content = output_file.read_text(encoding="utf-8")
+            self.assertIn("is_formatted=false\n", content)
+
+            output_file.unlink()
+            src.write_text("x =   1\n", encoding="utf-8")
+            with patch.dict(os.environ, {"GITHUB_OUTPUT": str(output_file)}):
+                self.invokeBlack([str(src), "--quiet"])
+            content = output_file.read_text(encoding="utf-8")
+            self.assertIn("is_formatted=true\n", content)
+
+            output_file.unlink()
+            src.write_text("x =   1\n", encoding="utf-8")
+            with patch.dict(os.environ, {"GITHUB_OUTPUT": str(output_file)}):
+                self.invokeBlack([str(src), "--check"], exit_code=1)
+            content = output_file.read_text(encoding="utf-8")
+            self.assertIn("is_formatted=true\n", content)
+
     def test_report_normal(self) -> None:
         report = black.Report()
         out_lines = []
@@ -953,6 +1188,8 @@ class BlackTestCase(BlackBaseTestCase):
 
         self.check_features_used("a[*b]", {Feature.VARIADIC_GENERICS})
         self.check_features_used("a[x, *y(), z] = t", {Feature.VARIADIC_GENERICS})
+        self.check_features_used("a[*b or c]", {Feature.VARIADIC_GENERICS})
+        self.check_features_used("a[x, *y if y else z]", {Feature.VARIADIC_GENERICS})
         self.check_features_used("def fn(*args: *T): pass", {Feature.VARIADIC_GENERICS})
         self.check_features_used(
             "def fn(*args: *tuple[*T]): pass", {Feature.VARIADIC_GENERICS}
@@ -1222,9 +1459,9 @@ class BlackTestCase(BlackBaseTestCase):
             self.invokeBlack([str(path), "--pyi"])
             actual = path.read_text(encoding="utf-8")
             # verify cache with --pyi is separate
-            pyi_cache = black.Cache.read(pyi_mode)
+            pyi_cache = black.Cache.read(pyi_mode, workspace)
             assert not pyi_cache.is_changed(path)
-            normal_cache = black.Cache.read(DEFAULT_MODE)
+            normal_cache = black.Cache.read(DEFAULT_MODE, workspace)
             assert normal_cache.is_changed(path)
         self.assertFormatEqual(expected, actual)
         black.assert_equivalent(contents, actual)
@@ -1247,8 +1484,8 @@ class BlackTestCase(BlackBaseTestCase):
                 actual = path.read_text(encoding="utf-8")
                 self.assertEqual(actual, expected)
             # verify cache with --pyi is separate
-            pyi_cache = black.Cache.read(pyi_mode)
-            normal_cache = black.Cache.read(reg_mode)
+            pyi_cache = black.Cache.read(pyi_mode, workspace)
+            normal_cache = black.Cache.read(reg_mode, workspace)
             for path in paths:
                 assert not pyi_cache.is_changed(path)
                 assert normal_cache.is_changed(path)
@@ -1272,9 +1509,9 @@ class BlackTestCase(BlackBaseTestCase):
             self.invokeBlack([str(path), *PY36_ARGS])
             actual = path.read_text(encoding="utf-8")
             # verify cache with --target-version is separate
-            py36_cache = black.Cache.read(py36_mode)
+            py36_cache = black.Cache.read(py36_mode, workspace)
             assert not py36_cache.is_changed(path)
-            normal_cache = black.Cache.read(reg_mode)
+            normal_cache = black.Cache.read(reg_mode, workspace)
             assert normal_cache.is_changed(path)
         self.assertEqual(actual, expected)
 
@@ -1295,8 +1532,8 @@ class BlackTestCase(BlackBaseTestCase):
                 actual = path.read_text(encoding="utf-8")
                 self.assertEqual(actual, expected)
             # verify cache with --target-version is separate
-            pyi_cache = black.Cache.read(py36_mode)
-            normal_cache = black.Cache.read(reg_mode)
+            pyi_cache = black.Cache.read(py36_mode, workspace)
+            normal_cache = black.Cache.read(reg_mode, workspace)
             for path in paths:
                 assert not pyi_cache.is_changed(path)
                 assert normal_cache.is_changed(path)
@@ -1473,6 +1710,73 @@ class BlackTestCase(BlackBaseTestCase):
                     output.getvalue() == expected
                 ), f"incorrect formatting of {repr(content)}"
 
+    def test_format_stdin_to_stdout_without_buffer(self) -> None:
+        # Text streams aren't required to expose `.buffer` (e.g. ipykernel's
+        # OutStream in Jupyter), see #2516.
+        src = "print ( 'hello' )"
+        for write_back, expected in (
+            (black.WriteBack.YES, 'print("hello")\n'),
+            (black.WriteBack.CHECK, ""),
+            (black.WriteBack.NO, ""),
+        ):
+            output = io.StringIO()
+            assert not hasattr(output, "buffer")
+            with patch("sys.stdout", output):
+                changed = black.format_stdin_to_stdout(
+                    fast=True, content=src, write_back=write_back, mode=DEFAULT_MODE
+                )
+            self.assertTrue(changed)
+            self.assertEqual(output.getvalue(), expected)
+            self.assertFalse(output.closed)
+
+        for write_back in (black.WriteBack.DIFF, black.WriteBack.COLOR_DIFF):
+            output = io.StringIO()
+            with patch("sys.stdout", output):
+                black.format_stdin_to_stdout(
+                    fast=True, content=src, write_back=write_back, mode=DEFAULT_MODE
+                )
+            actual = unstyle(output.getvalue())
+            self.assertIn("-print ( 'hello' )\n", actual)
+            self.assertIn('+print("hello")\n', actual)
+            self.assertFalse(output.closed)
+
+    def test_reformat_code_without_stdout_buffer(self) -> None:
+        output = io.StringIO()
+        report = MagicMock()
+        with patch("sys.stdout", output):
+            black.reformat_code(
+                "x = ( 1 )",
+                fast=True,
+                write_back=black.WriteBack.YES,
+                mode=DEFAULT_MODE,
+                report=report,
+            )
+        self.assertEqual(output.getvalue(), "x = 1\n")
+        report.failed.assert_not_called()
+
+    def test_format_file_in_place_diff_without_stdout_buffer(self) -> None:
+        for nl in ("\n", "\r\n"):
+            with TemporaryDirectory() as workspace:
+                test_file = Path(workspace) / "test.py"
+                test_file.write_bytes(f"x = ( 1 ){nl}".encode())
+                output = io.StringIO(newline="")
+                with patch("sys.stdout", output):
+                    changed = black.format_file_in_place(
+                        test_file,
+                        fast=True,
+                        mode=DEFAULT_MODE,
+                        write_back=black.WriteBack.DIFF,
+                    )
+                self.assertTrue(changed)
+                actual = output.getvalue()
+                self.assertIn(f"-x = ( 1 ){nl}", actual)
+                self.assertIn(f"+x = 1{nl}", actual)
+                if nl == "\n":
+                    self.assertNotIn("\r\n", actual)
+                self.assertFalse(output.closed)
+                # The file itself is left untouched.
+                self.assertEqual(test_file.read_bytes(), f"x = ( 1 ){nl}".encode())
+
     def test_cli_unstable(self) -> None:
         self.invokeBlack(["--unstable", "-c", "0"], exit_code=0)
         self.invokeBlack(["--preview", "-c", "0"], exit_code=0)
@@ -1547,6 +1851,48 @@ class BlackTestCase(BlackBaseTestCase):
             if nl == "\n":
                 self.assertNotIn(b"\r\n", output)
 
+    def test_preserves_line_endings_via_stdin_when_echoing_the_source(self) -> None:
+        # Black writes the source back to stdout when it cannot format it, so a
+        # formatting pipeline does not lose the file. That happens through the same
+        # trailing-newline fixup as a successful run, which must add "\n" and not
+        # the detected "\r\n" (the stream translates "\n" itself).
+        contents = b"def f(:\r\n    pass"
+        result = BlackRunner().invoke(black.main, ["-"], input=BytesIO(contents))
+        self.assertEqual(result.exit_code, 123)
+        self.assertEqual(result.stdout_bytes, contents + b"\r\n")
+
+    def test_force_excluded_stdin_is_echoed_unchanged(self) -> None:
+        # Content passed through stdin for a file that `--force-exclude` excludes is
+        # written back byte for byte, whatever its line endings or encoding.
+        args = [
+            "--config",
+            str(THIS_DIR / "empty.toml"),
+            "--force-exclude",
+            r"excluded\.py",
+            "--stdin-filename",
+            "excluded.py",
+        ]
+        for contents in (
+            b"x  =  1\ny = 2\n",
+            b"x  =  1\r\ny = 2\r\n",
+            b"# -*- coding: latin-1 -*-\ns  =  '\xe9t\xe9'\n",
+        ):
+            runner = BlackRunner()
+            result = runner.invoke(black.main, [*args, "-"], input=BytesIO(contents))
+            self.assertEqual(result.exit_code, 0, result.stderr_bytes)
+            self.assertEqual(result.stdout_bytes, contents)
+
+        # Like an unchanged file, an excluded one produces no output when checking.
+        for options in (["--check"], ["--diff"], ["--check", "--diff"]):
+            runner = BlackRunner()
+            result = runner.invoke(
+                black.main,
+                [*args, *options, "-"],
+                input=BytesIO(b"x  =  1\n"),
+            )
+            self.assertEqual(result.exit_code, 0, result.stderr_bytes)
+            self.assertEqual(result.stdout_bytes, b"")
+
     def test_normalize_line_endings(self) -> None:
         with TemporaryDirectory() as workspace:
             test_file = Path(workspace) / "test.py"
@@ -1595,6 +1941,104 @@ class BlackTestCase(BlackBaseTestCase):
         self.assertEqual(config["python_cell_magics"], ["custom1", "custom2"])
         self.assertEqual(config["exclude"], r"\.pyi?$")
         self.assertEqual(config["include"], r"\.py?$")
+
+    def test_cli_rejects_non_table_config(self) -> None:
+        values = ('["--line-length", "88"]', '"line-length = 88"', "88", "false")
+        configs = [(f"[tool]\nblack = {value}\n", "tool.black") for value in values]
+        configs.append(("tool = 42\n", "tool"))
+        for contents, key in configs:
+            for explicit_config in (True, False):
+                with self.subTest(contents=contents, explicit_config=explicit_config):
+                    with TemporaryDirectory() as workspace:
+                        root = Path(workspace)
+                        (root / ".git").mkdir()
+                        config = root / "pyproject.toml"
+                        config.write_text(contents, encoding="utf-8")
+                        source = root / "example.py"
+                        source.write_text("x=1\n", encoding="utf-8")
+                        args = [str(source)]
+                        if explicit_config:
+                            args = ["--config", str(config), *args]
+
+                        result = BlackRunner().invoke(
+                            black.main, args, catch_exceptions=False
+                        )
+
+                        assert result.exit_code == 1
+                        assert "Error reading configuration file" in result.stderr
+                        assert f"Config key {key} must be a table" in result.stderr
+                        assert source.read_text(encoding="utf-8") == "x=1\n"
+
+    def test_cli_skips_non_table_tool_during_config_discovery(self) -> None:
+        with TemporaryDirectory() as workspace, change_directory(Path(workspace)):
+            Path("pyproject.toml").write_text(
+                "[tool.black]\nskip-string-normalization = true\n", encoding="utf-8"
+            )
+            child = Path("child")
+            child.mkdir()
+            (child / "pyproject.toml").write_text('tool = "black"\n', encoding="utf-8")
+            source = child / "example.py"
+            source.write_text("value='hello'\n", encoding="utf-8")
+
+            result = BlackRunner().invoke(
+                black.main, [str(source)], catch_exceptions=False
+            )
+
+            assert result.exit_code == 0
+            assert source.read_text(encoding="utf-8") == "value = 'hello'\n"
+
+    def test_cli_rejects_malformed_pyproject_toml_without_traceback(self) -> None:
+        cases: list[tuple[str, bytes]] = [
+            ("malformed_black", b"[tool.black\nline-length = 88\n"),
+            ("malformed_project", b'[project\nname = "example"\n'),
+            ("invalid_utf8", b"# \xff\n"),
+        ]
+        for label, content in cases:
+            for explicit_config in (False, True):
+                with (
+                    self.subTest(label=label, explicit_config=explicit_config),
+                    TemporaryDirectory() as workspace,
+                ):
+                    root = Path(workspace)
+                    config = root / "pyproject.toml"
+                    config.write_bytes(content)
+                    source = root / "example.py"
+                    source.write_text("x=1\n", encoding="utf-8")
+                    args = ["--check", str(source)]
+                    if explicit_config:
+                        args = ["--config", str(config), *args]
+
+                    result = BlackRunner().invoke(
+                        black.main, args, catch_exceptions=False
+                    )
+
+                    assert result.exit_code == 1
+                    assert "Error reading configuration file:" in result.stderr
+                    assert "Traceback" not in result.stderr
+                    assert source.read_text(encoding="utf-8") == "x=1\n"
+
+    def test_cli_with_explicit_valid_config_ignores_malformed_project_toml(
+        self,
+    ) -> None:
+        with TemporaryDirectory() as workspace:
+            root = Path(workspace)
+            (root / "pyproject.toml").write_text(
+                "[tool.black\nline-length = 88\n", encoding="utf-8"
+            )
+            valid_config = root / "valid.toml"
+            valid_config.write_text(
+                "[tool.black]\nline-length = 88\n", encoding="utf-8"
+            )
+            source = root / "example.py"
+            source.write_text("x = 1\n", encoding="utf-8")
+
+            result = BlackRunner().invoke(
+                black.main,
+                ["--config", str(valid_config), "--check", str(source)],
+                catch_exceptions=False,
+            )
+
+            assert result.exit_code == 0
 
     def test_spellcheck_pyproject_toml(self) -> None:
         test_toml_file = THIS_DIR / "data" / "incorrect_spelling.toml"
@@ -1901,6 +2345,150 @@ class BlackTestCase(BlackBaseTestCase):
                 black.find_project_root((src_sub_python,)),
                 (src_dir.resolve(), "pyproject.toml"),
             )
+
+    @pytest.mark.incompatible_with_mypyc
+    def test_find_project_root_no_common_parent(self) -> None:
+        # Absolute vs relative paths share no parents on any platform. That is
+        # the same empty-intersection situation as C:\... and D:\... on Windows.
+        cases: list[tuple[str, ...]] = [("/work/app/a.py", "tmp/b.py")]
+        if sys.platform == "win32":
+            cases.append((r"C:\work\app\a.py", r"D:\tmp\b.py"))
+
+        for srcs in cases:
+            parents = [set(Path(src).parents) for src in srcs]
+            self.assertFalse(set.intersection(*parents))
+            with self.subTest(srcs=srcs):
+                self.assertEqual(
+                    black.files._find_project_root_cached(srcs), (None, None)
+                )
+
+        if sys.platform == "win32":
+            self.assertEqual(
+                black.find_project_root((r"C:\work\app\a.py", r"D:\tmp\b.py")),
+                (None, None),
+            )
+
+    def test_is_filesystem_root(self) -> None:
+        root = Path("/").resolve()
+        self.assertTrue(black.files.is_filesystem_root(root))
+        self.assertTrue(black.files.is_filesystem_root(Path("/")))
+        with TemporaryDirectory() as workspace:
+            self.assertFalse(black.files.is_filesystem_root(Path(workspace)))
+            self.assertFalse(
+                black.files.is_filesystem_root(Path(workspace) / "file.py")
+            )
+
+    @pytest.mark.incompatible_with_mypyc
+    def test_is_filesystem_root_error_handling(self) -> None:
+        with patch.object(Path, "resolve", side_effect=OSError("permission denied")):
+            self.assertFalse(black.files.is_filesystem_root(Path("/")))
+        with patch.object(Path, "resolve", side_effect=RuntimeError("symlink loop")):
+            self.assertFalse(black.files.is_filesystem_root(Path("/")))
+
+    @pytest.mark.incompatible_with_mypyc
+    def test_warn_on_reformatting_root(self) -> None:
+        runner = BlackRunner()
+        root_path = str(Path("/").resolve())
+        with patch("black.get_sources", return_value=set()):
+            result = runner.invoke(black.main, [root_path])
+            self.assertIn(
+                "Warning: formatting the filesystem root can affect files outside your"
+                " project.",
+                result.stderr,
+            )
+            result_multi = runner.invoke(black.main, [root_path, root_path])
+            self.assertEqual(
+                result_multi.stderr.count(
+                    "Warning: formatting the filesystem root can affect files outside"
+                    " your project."
+                ),
+                1,
+            )
+
+        with TemporaryDirectory() as workspace:
+            result = runner.invoke(black.main, [workspace])
+            self.assertNotIn(
+                "Warning: formatting the filesystem root can affect files outside your"
+                " project.",
+                result.stderr,
+            )
+
+        result = runner.invoke(black.main, ["-"], input=b"x = 1\n")
+        self.assertNotIn(
+            "Warning: formatting the filesystem root can affect files outside your"
+            " project.",
+            result.stderr,
+        )
+
+    @pytest.mark.incompatible_with_mypyc
+    @patch("black.files.find_user_pyproject_toml")
+    def test_find_pyproject_toml_no_common_parent(
+        self, find_user_pyproject_toml: MagicMock
+    ) -> None:
+        if system() != "Windows":
+            return
+
+        with TemporaryDirectory() as workspace:
+            user_config = Path(workspace) / "user-pyproject.toml"
+            user_config.write_text("[tool.black]", encoding="utf-8")
+            find_user_pyproject_toml.return_value = user_config
+
+            # Sources on different drives share no project root, so the
+            # project-level config is skipped and the user-level config
+            # applies, same as when the project root has no pyproject.toml.
+            result = black.files.find_pyproject_toml(
+                (r"C:\work\app\a.py", r"D:\tmp\b.py")
+            )
+            self.assertEqual(result, str(user_config))
+
+    @pytest.mark.incompatible_with_mypyc
+    @patch("black.files.find_user_pyproject_toml")
+    @patch("black.files.find_project_root")
+    @patch("black.find_project_root")
+    def test_no_common_parent_warns_and_formats(
+        self,
+        find_project_root: MagicMock,
+        files_find_project_root: MagicMock,
+        find_user_pyproject_toml: MagicMock,
+    ) -> None:
+        find_project_root.return_value = (None, None)
+        files_find_project_root.return_value = (None, None)
+        find_user_pyproject_toml.return_value = Path("does-not-exist")
+
+        runner = BlackRunner()
+        with TemporaryDirectory() as workspace:
+            root = Path(workspace)
+            project1 = root / "project1"
+            project2 = root / "project2"
+            project1.mkdir()
+            project2.mkdir()
+            (project1 / "a.py").write_text("x=1\n", encoding="utf-8")
+            (project2 / "b.py").write_text("y=2\n", encoding="utf-8")
+
+            def invoke(args: list[str]) -> tuple[int, str]:
+                for path in (project1 / "a.py", project2 / "b.py"):
+                    path.write_text("x=1\n", encoding="utf-8")
+                result = runner.invoke(
+                    black.main,
+                    [str(project1), str(project2), *args],
+                    catch_exceptions=False,
+                )
+                return result.exit_code, result.output
+
+            exit_code, output = invoke([])
+            assert exit_code == 0, output
+            assert "No project root could be identified" in output
+            assert "reformatted" in output
+            assert "a.py" in output and "b.py" in output
+
+            exit_code, output = invoke(["--quiet"])
+            assert exit_code == 0, output
+            assert "No project root could be identified" not in output
+
+            exit_code, output = invoke(["--config", str(THIS_DIR / "empty.toml")])
+            assert exit_code == 0, output
+            assert "No project root could be identified" not in output
+            assert "reformatted" in output
 
     @patch(
         "black.files.find_user_pyproject_toml",
@@ -2213,6 +2801,102 @@ class BlackTestCase(BlackBaseTestCase):
             """)
             assert expected == formatted
 
+    def test_line_ranges_do_not_format_later_identical_lines(self) -> None:
+        original_line = 'print ( "format me" )\n'
+        formatted_line = 'print("format me")\n'
+        source = original_line * 5
+        expected = original_line + formatted_line * 2 + original_line * 2
+
+        assert (
+            black.format_str(source, mode=black.FileMode(), lines=[(2, 3)]) == expected
+        )
+
+    def test_disjoint_line_ranges_leave_repeated_middle_line_unchanged(self) -> None:
+        original_line = 'print ( "format me" )\n'
+        formatted_line = 'print("format me")\n'
+        source = original_line * 3
+        expected = formatted_line + original_line + formatted_line
+
+        assert (
+            black.format_str(source, mode=black.FileMode(), lines=[(1, 1), (3, 3)])
+            == expected
+        )
+
+    def test_line_ranges_at_start_of_file_stay_inside_joined_statement(self) -> None:
+        # Regression for https://github.com/psf/black/issues/4052: the lines that
+        # are joined away in the first pass must not select the lines below.
+        source = (
+            "def restrict_to_this_line(arg1,\n"
+            "  arg2,\n"
+            "  arg3):\n"
+            '  print  ( "This should not be formatted." )\n'
+            '  print  ( "This should not be formatted." )\n'
+        )
+
+        expected = (
+            "def restrict_to_this_line(arg1, arg2, arg3):\n"
+            '    print  ( "This should not be formatted." )\n'
+            '    print  ( "This should not be formatted." )\n'
+        )
+
+        assert (
+            black.format_str(source, mode=black.FileMode(), lines=[(1, 3)]) == expected
+        )
+
+    def test_line_ranges_removed_at_start_of_file_stay_unformatted(self) -> None:
+        # Regression for https://github.com/psf/black/issues/4052: the leading lines
+        # that the first pass removes must not make the second pass format the file.
+        source = "\n\nx  =  1\n"
+        expected = "x  =  1\n"
+
+        assert (
+            black.format_str(source, mode=black.FileMode(), lines=[(2, 2)]) == expected
+        )
+
+    def test_line_ranges_after_leading_blank_lines_target_the_right_lines(self) -> None:
+        # The parse tree must carry the file's real line numbers, so a range
+        # selects the same line it would select without the leading blank
+        # lines. It used to be off by the number of stripped leading lines,
+        # silently reformatting an unrelated line further down the file.
+        source = (
+            "\n\n\n"
+            'print ( "a" )\n'
+            'print ( "b" )\n'
+            'print ( "c" )\n'
+            'print ( "d" )\n'
+            'print ( "e" )\n'
+            'print ( "f" )\n'
+        )
+
+        expected = (
+            'print ( "a" )\n'
+            'print("b")\n'
+            'print ( "c" )\n'
+            'print ( "d" )\n'
+            'print ( "e" )\n'
+            'print ( "f" )\n'
+        )
+
+        assert (
+            black.format_str(source, mode=black.FileMode(), lines=[(5, 5)]) == expected
+        )
+
+    def test_line_ranges_fmt_off_prefix_comment_indentation_is_stable(self) -> None:
+        expected = textwrap.dedent("""\
+            def f():
+                x = 1
+                # note
+                y = [  # fmt: off
+                ]  # fmt: on
+            """)
+        source = expected.replace("x = 1", "x=1")
+        mode = black.Mode()
+        lines = [(2, 2)]
+
+        formatted = black.format_str(source, mode=mode, lines=lines)
+        assert formatted == expected
+        assert black.format_str(formatted, mode=mode, lines=lines) == expected
+
     def test_line_ranges_preserves_unselected_prefix_trailing_whitespace(self) -> None:
         # This regression stays inline because it requires literal trailing spaces,
         # which would fail `git diff --check` in a data case file.
@@ -2238,6 +2922,53 @@ class BlackTestCase(BlackBaseTestCase):
 
         assert (
             black.format_str(source, mode=black.FileMode(), lines=[(1, 3)]) == expected
+        )
+
+    def test_line_ranges_blank_lines_after_imports(self) -> None:
+        source = "import os\n\n\nx = 1\n"
+        assert black.format_str(source, mode=black.FileMode(), lines=[(1, 1)]) == source
+
+        source_class = "import os\n\n\n\nclass Foo:\n    pass\n"
+        assert (
+            black.format_str(
+                source_class, mode=black.FileMode(preview=True), lines=[(1, 1)]
+            )
+            == source_class
+        )
+
+        source_unselected_import = "import os\nx =  1\n"
+        assert (
+            black.format_str(
+                source_unselected_import, mode=black.FileMode(), lines=[(2, 2)]
+            )
+            == "import os\n\nx = 1\n"
+        )
+
+        source_two_unselected = "import os\nx = 1\ny =  2\n"
+        assert (
+            black.format_str(
+                source_two_unselected, mode=black.FileMode(), lines=[(3, 3)]
+            )
+            == "import os\nx = 1\ny = 2\n"
+        )
+
+    def test_line_ranges_remove_selected_trailing_blank_lines(self) -> None:
+        # Selecting up to the last line lets Black drop the extra trailing blank
+        # lines there, the same way a full-file run does. Blank lines past the
+        # requested range are left alone.
+        source = "x  =  1\n\n"
+        assert (
+            black.format_str(source, mode=black.FileMode(), lines=[(1, 2)]) == "x = 1\n"
+        )
+        assert (
+            black.format_str(source, mode=black.FileMode(), lines=[(1, 1)])
+            == "x = 1\n\n"
+        )
+
+        source_multiple = "x  =  1\n\n\n"
+        assert (
+            black.format_str(source_multiple, mode=black.FileMode(), lines=[(1, 3)])
+            == "x = 1\n"
         )
 
     def test_line_ranges_with_multiple_sources(self) -> None:
@@ -2278,6 +3009,13 @@ class BlackTestCase(BlackBaseTestCase):
         assert (
             b"Cannot use line-ranges in the pyproject.toml file." in result.stderr_bytes
         )
+
+    def test_code_in_pyproject_toml(self) -> None:
+        config = THIS_DIR / "data" / "invalid_code.toml"
+        result = BlackRunner().invoke(black.main, [".", "--config", str(config)])
+        assert result.exit_code == 2
+        assert result.stderr_bytes is not None
+        assert b"Cannot use code in the pyproject.toml file." in result.stderr_bytes
 
     def test_lines_with_leading_tabs_expanded(self) -> None:
         # See CVE-2024-21503. Mostly test that this completes in a reasonable
@@ -2320,6 +3058,41 @@ class BlackTestCase(BlackBaseTestCase):
             == "class A: ...\r"
         )
 
+    def test_docstring_with_non_newline_line_break(self) -> None:
+        # These tests are here instead of in the normal cases because a form feed
+        # and the Unicode separators are invisible in a diff.
+        #
+        # Only \n, \r and \r\n end a line for the Python parser, so the other
+        # characters str.splitlines() breaks on are ordinary characters of a
+        # docstring's value. Reformatting must not turn one of them into a
+        # newline, which would change the value of the docstring.
+        for line_break in ("\x0c", "\x0b", "\x85", "\u2028", "\u2029"):
+            for source in (
+                f'def f():\n    """a{line_break}b\n    c"""\n',
+                f'def f():\n    """a\n    b{line_break}c"""\n',
+            ):
+                formatted = black.format_str(source, mode=black.FileMode())
+                # Black's own AST check normalizes docstring whitespace away, so
+                # the docstring's value has to be compared directly here.
+                before = docstring_value(source)
+                after = docstring_value(formatted)
+                assert before == after, f"{line_break!r}: {source!r} -> {formatted!r}"
+                assert black.format_str(formatted, mode=black.FileMode()) == formatted
+
+    def test_docstring_still_splits_on_real_line_breaks(self) -> None:
+        # The counterpart to the test above: CR and CRLF *are* line breaks for
+        # the Python parser, so they must keep being treated as line endings.
+        # Without this, narrowing the split to LF alone passes the whole suite.
+        quotes = chr(34) * 3
+        for newline in ("\n", "\r\n", "\r"):
+            docstring = quotes + "a" + newline + "    b" + quotes
+            source = "def f():" + newline + "    " + docstring + newline
+            formatted = black.format_str(source, mode=black.FileMode())
+            value = docstring_value(formatted)
+            # Two docstring lines, not one: the break survived the round trip.
+            assert value.count("\n") == 1, f"{newline!r}: {value!r}"
+            assert formatted == black.format_str(formatted, mode=black.FileMode())
+
     def test_newline_type_detection(self) -> None:
         mode = Mode()
         newline_types = ["A\n", "A\r\n", "A\r"]
@@ -2353,6 +3126,135 @@ class BlackTestCase(BlackBaseTestCase):
                 "Failed to properly detect encoding on second line",
             )
 
+    def test_ignored_encoding_declaration_stays_ignored(self) -> None:
+        # Python ignores an encoding declaration below the second line. Removing
+        # all the blank lines before it would move it onto the first two lines
+        # and change how the file is decoded, so up to two lines are retained.
+        for source, expected in (
+            (
+                "\n\n# -*- coding: latin-1 -*-\nx  =  1\n",
+                "\n\n# -*- coding: latin-1 -*-\nx = 1\n",
+            ),
+            (
+                "\n\n\n\n# -*- coding: latin-1 -*-\nx  =  1\n",
+                "\n\n# -*- coding: latin-1 -*-\nx = 1\n",
+            ),
+            (
+                "\n\n# comment\n# vim: set fileencoding=cp1252 :\nx  =  1\n",
+                "\n# comment\n# vim: set fileencoding=cp1252 :\nx = 1\n",
+            ),
+            (
+                "\n\n# coding: unknown-encoding\nx  =  1\n",
+                "\n\n# coding: unknown-encoding\nx = 1\n",
+            ),
+        ):
+            self.assertEqual(
+                black.format_file_contents(source, fast=False, mode=DEFAULT_MODE),
+                expected,
+            )
+
+    def test_ignored_encoding_declaration_stays_ignored_in_file(self) -> None:
+        # The file is written with the encoding it was read with, so the value
+        # of non-ASCII text only stays the same if the declaration stays ignored.
+        for prefix in (b"", b"\xef\xbb\xbf"):
+            source = '\n\n# -*- coding: latin-1 -*-\nx  =  "\xe9"\n'.encode()
+            expected = '\n\n# -*- coding: latin-1 -*-\nx = "\xe9"\n'.encode()
+            with TemporaryDirectory() as workspace:
+                path = Path(workspace) / "encoding.py"
+                path.write_bytes(prefix + source)
+                self.assertTrue(
+                    black.format_file_in_place(
+                        path,
+                        fast=False,
+                        mode=DEFAULT_MODE,
+                        write_back=black.WriteBack.YES,
+                    )
+                )
+                self.assertEqual(path.read_bytes(), prefix + expected)
+
+    def test_encoding_declaration_moved_without_effect(self) -> None:
+        # Leading blank lines are still removed when moving the declaration
+        # doesn't change how Python decodes the file.
+        for source, expected in (
+            (
+                "\n\n# -*- coding: utf-8 -*-\nx  =  1\n",
+                "# -*- coding: utf-8 -*-\nx = 1\n",
+            ),
+            (
+                "\n# -*- coding: latin-1 -*-\nx  =  1\n",
+                "# -*- coding: latin-1 -*-\nx = 1\n",
+            ),
+            ("\n\nx  =  1\n", "x = 1\n"),
+        ):
+            self.assertEqual(
+                black.format_file_contents(source, fast=False, mode=DEFAULT_MODE),
+                expected,
+            )
+
+    def test_fmt_off_unclosed_trailing_blank_lines(self) -> None:
+        cases = [
+            '# fmt: off\n\nprint("hello")\n\n',
+            "# fmt: off\nx = 1\n# tail comment\n\n",
+            "# fmt: off\nx = 1\n\n\n\n",
+            "def f():\n    # fmt: off\n    x = 1\n\n",
+            "def f():\n    # fmt: off\n    x = 1\n    # tail comment\n\n",
+            "def f():\n    if condition:\n        # fmt: off\n        x = 1\n\n\n",
+            (
+                "def f():\n"
+                "    if condition:\n"
+                "        # fmt: off\n"
+                "        x = 1\n"
+                "        # inner tail\n"
+                "    # outer tail\n\n\n"
+            ),
+        ]
+        for src in cases:
+            for nl in ("\n", "\r\n"):
+                source = src.replace("\n", nl)
+                with self.subTest(source=source):
+                    with TemporaryDirectory() as workspace:
+                        path = Path(workspace) / "test.py"
+                        path.write_bytes(source.encode("utf-8"))
+                        changed = black.format_file_in_place(
+                            path,
+                            fast=False,
+                            mode=DEFAULT_MODE,
+                            write_back=black.WriteBack.YES,
+                        )
+                        self.assertFalse(changed)
+                        self.assertEqual(path.read_bytes(), source.encode("utf-8"))
+
+    def test_fmt_off_closed_trailing_blank_lines_are_normalized(self) -> None:
+        cases = [
+            (
+                "# fmt: off\nx = 1\n# fmt: on\n\n\n",
+                "# fmt: off\nx = 1\n# fmt: on\n",
+            ),
+            (
+                "def f():\n    # fmt: off\n    x = 1\n    # fmt: on\n\n\n",
+                "def f():\n    # fmt: off\n    x = 1\n    # fmt: on\n",
+            ),
+            (
+                "def f():\n    # fmt: off\n    x = 1\n    # fmt: on\n    y = 2\n\n\n",
+                "def f():\n    # fmt: off\n    x = 1\n    # fmt: on\n    y = 2\n",
+            ),
+        ]
+        for src, expected in cases:
+            self.assertEqual(
+                black.format_file_contents(src, fast=False, mode=DEFAULT_MODE),
+                expected,
+            )
+
+    def test_fmt_off_unclosed_formats_preceding_code_and_preserves_trailing(
+        self,
+    ) -> None:
+        source = "def f(  a,  b  ):\n    # fmt: off\n    x =    1   + 2\n\n\n"
+        expected = "def f(a, b):\n    # fmt: off\n    x =    1   + 2\n\n\n"
+        self.assertEqual(
+            black.format_file_contents(source, fast=False, mode=DEFAULT_MODE),
+            expected,
+        )
+
 
 class TestCaching:
     def test_get_cache_dir(
@@ -2382,6 +3284,131 @@ class TestCaching:
         monkeypatch.setenv("BLACK_CACHE_DIR", str(workspace2))
         assert get_cache_dir().parent == workspace2
 
+        # An explicit directory takes precedence over BLACK_CACHE_DIR.
+        workspace3 = tmp_path / "ws3"
+        assert get_cache_dir(workspace3).parent == workspace3
+
+    @pytest.mark.parametrize("multiple_files", [False, True])
+    def test_cache_dir_option(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        multiple_files: bool,
+    ) -> None:
+        env_cache_dir = tmp_path / "env-cache"
+        cli_cache_dir = tmp_path / "cli-cache"
+        source_dir = tmp_path / "src"
+        source_dir.mkdir()
+        sources = [source_dir / "one.py"]
+        if multiple_files:
+            sources.append(source_dir / "two.py")
+        for source in sources:
+            source.write_text("print('hello')", encoding="utf-8")
+
+        monkeypatch.setenv("BLACK_CACHE_DIR", str(env_cache_dir))
+        target = source_dir if multiple_files else sources[0]
+        with patch("concurrent.futures.ProcessPoolExecutor", new=ThreadPoolExecutor):
+            invokeBlack([str(target), "--cache-dir", str(cli_cache_dir)])
+
+        cli_cache_file = get_cache_file(DEFAULT_MODE, get_cache_dir(cli_cache_dir))
+        env_cache_file = get_cache_file(DEFAULT_MODE, get_cache_dir())
+        assert cli_cache_file.exists()
+        assert any(cli_cache_file.parent.glob("Grammar*.pickle"))
+        assert any(cli_cache_file.parent.glob("PatternGrammar*.pickle"))
+        assert not env_cache_file.exists()
+
+    def test_cache_dir_option_does_not_write_grammar_cache_to_env(
+        self, tmp_path: Path
+    ) -> None:
+        env_cache_dir = tmp_path / "env-cache"
+        cli_cache_dir = tmp_path / "cli-cache"
+        env_version_dir = get_cache_dir(env_cache_dir)
+        env_version_dir.mkdir(parents=True)
+        source = tmp_path / "source.py"
+        source.write_text("print('hello')", encoding="utf-8")
+        env = os.environ.copy()
+        env["BLACK_CACHE_DIR"] = str(env_cache_dir)
+
+        subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "black",
+                str(source),
+                "--cache-dir",
+                str(cli_cache_dir),
+            ],
+            env=env,
+            check=True,
+            capture_output=True,
+        )
+
+        assert not list(env_version_dir.glob("*Grammar*.pickle"))
+        cli_version_dir = get_cache_dir(cli_cache_dir)
+        assert any(cli_version_dir.glob("Grammar*.pickle"))
+        assert any(cli_version_dir.glob("PatternGrammar*.pickle"))
+
+    def test_cache_dir_option_with_no_cache_does_not_create_directory(
+        self, tmp_path: Path
+    ) -> None:
+        cli_cache_dir = tmp_path / "cli-cache"
+        source = tmp_path / "source.py"
+        source.write_text("print('hello')", encoding="utf-8")
+
+        invokeBlack([str(source), "--cache-dir", str(cli_cache_dir), "--no-cache"])
+
+        assert not cli_cache_dir.exists()
+
+    def test_relative_cache_dir_from_config_is_relative_to_config(
+        self, tmp_path: Path
+    ) -> None:
+        project = tmp_path / "project"
+        project.mkdir()
+        source = project / "source.py"
+        source.write_text("print('hello')", encoding="utf-8")
+        config = project / "pyproject.toml"
+        config.write_text(
+            '[tool.black]\ncache-dir = ".black-cache"\n', encoding="utf-8"
+        )
+
+        with change_directory(tmp_path):
+            result = BlackRunner().invoke(black.main, [str(source)])
+
+        assert result.exit_code == 0
+        project_cache_dir = get_cache_dir(project / ".black-cache")
+        assert get_cache_file(DEFAULT_MODE, project_cache_dir).exists()
+        assert not (tmp_path / ".black-cache").exists()
+
+    def test_cache_dir_creation_error_disables_cache(self, tmp_path: Path) -> None:
+        blocked_parent = tmp_path / "blocked-parent"
+        blocked_parent.write_text("not a directory", encoding="utf-8")
+        blocked_cache_dir = blocked_parent / "cache"
+        source = tmp_path / "source.py"
+        source.write_text("print('hello')", encoding="utf-8")
+
+        with (
+            patch.object(black.Cache, "read") as read_cache,
+            patch.object(black.pygram, "initialize") as initialize_grammar,
+        ):
+            result = BlackRunner().invoke(
+                black.main,
+                [
+                    "--verbose",
+                    "--config",
+                    str(THIS_DIR / "empty.toml"),
+                    str(source),
+                    "--cache-dir",
+                    str(blocked_cache_dir),
+                ],
+                catch_exceptions=False,
+            )
+
+        assert result.exit_code == 0
+        assert "Unable to use cache directory" in result.stderr
+        assert "Disabling the cache" in result.stderr
+        read_cache.assert_not_called()
+        initialize_grammar.assert_not_called()
+
     def test_cache_file_length(self) -> None:
         cases = [
             DEFAULT_MODE,
@@ -2399,7 +3426,7 @@ class TestCaching:
             ),
         ]
         for case in cases:
-            cache_file = get_cache_file(case)
+            cache_file = get_cache_file(case, Path())
             # Some common file systems enforce a maximum path length
             # of 143 (issue #4174). We can't do anything if the directory
             # path is too long, but ensure the name of the cache file itself
@@ -2409,7 +3436,7 @@ class TestCaching:
     def test_cache_file_path_ignores_python_cell_magic_separators(self) -> None:
         mode = replace(DEFAULT_MODE, python_cell_magics={"../../../tmp/pwned"})
         with cache_dir() as workspace:
-            cache_file = get_cache_file(mode)
+            cache_file = get_cache_file(mode, workspace)
             assert cache_file.parent == workspace
             assert "/" not in cache_file.name
             assert ".." not in cache_file.name
@@ -2418,28 +3445,43 @@ class TestCaching:
     def test_cache_broken_file(self) -> None:
         mode = DEFAULT_MODE
         with cache_dir() as workspace:
-            cache_file = get_cache_file(mode)
+            cache_file = get_cache_file(mode, workspace)
             cache_file.write_text("this is not a pickle", encoding="utf-8")
-            assert black.Cache.read(mode).file_data == {}
+            assert black.Cache.read(mode, workspace).file_data == {}
             src = (workspace / "test.py").resolve()
             src.write_text("print('hello')", encoding="utf-8")
             invokeBlack([str(src)])
-            cache = black.Cache.read(mode)
+            cache = black.Cache.read(mode, workspace)
             assert not cache.is_changed(src)
 
     def test_cache_empty_file(self) -> None:
         mode = DEFAULT_MODE
-        with cache_dir():
-            cache_file = get_cache_file(mode)
+        with cache_dir() as workspace:
+            cache_file = get_cache_file(mode, workspace)
             cache_file.touch()
-            assert black.Cache.read(mode).file_data == {}
+            assert black.Cache.read(mode, workspace).file_data == {}
+
+    def test_cache_unreadable_file_is_a_miss(self) -> None:
+        mode = DEFAULT_MODE
+        with cache_dir() as workspace:
+            cache_file = get_cache_file(mode, workspace)
+            # A cache file that cannot be opened must be a cache miss, not a
+            # formatting failure: the cache is only an optimization. On Windows
+            # this happens when another Black process rewrites the file at the
+            # same moment, and the open() then fails with a sharing violation.
+            cache_file.mkdir()
+            src = (workspace / "test.py").resolve()
+            src.write_text("print('hello')", encoding="utf-8")
+            assert black.Cache.read(mode, workspace).file_data == {}
+            invokeBlack([str(src)])
+            assert src.read_text(encoding="utf-8") == 'print("hello")\n'
 
     def test_cache_single_file_already_cached(self) -> None:
         mode = DEFAULT_MODE
         with cache_dir() as workspace:
             src = (workspace / "test.py").resolve()
             src.write_text("print('hello')", encoding="utf-8")
-            cache = black.Cache.read(mode)
+            cache = black.Cache.read(mode, workspace)
             cache.write([src])
             invokeBlack([str(src)])
             assert src.read_text(encoding="utf-8") == "print('hello')"
@@ -2455,12 +3497,12 @@ class TestCaching:
             one.write_text("print('hello')", encoding="utf-8")
             two = (workspace / "two.py").resolve()
             two.write_text("print('hello')", encoding="utf-8")
-            cache = black.Cache.read(mode)
+            cache = black.Cache.read(mode, workspace)
             cache.write([one])
             invokeBlack([str(workspace)])
             assert one.read_text(encoding="utf-8") == "print('hello')"
             assert two.read_text(encoding="utf-8") == 'print("hello")\n'
-            cache = black.Cache.read(mode)
+            cache = black.Cache.read(mode, workspace)
             assert not cache.is_changed(one)
             assert not cache.is_changed(two)
 
@@ -2479,10 +3521,66 @@ class TestCaching:
                 if color:
                     cmd.append("--color")
                 invokeBlack(cmd)
-                cache_file = get_cache_file(mode)
+                cache_file = get_cache_file(mode, workspace)
                 assert cache_file.exists() is False
                 read_cache.assert_called_once()
                 write_cache.assert_not_called()
+
+    @pytest.mark.parametrize("color", [False, True], ids=["no-color", "with-color"])
+    def test_cache_written_when_writeback_diff_and_unmodified(
+        self, color: bool
+    ) -> None:
+        mode = DEFAULT_MODE
+        with cache_dir() as workspace:
+            src = (workspace / "test.py").resolve()
+            src.write_text('print("hello")\n', encoding="utf-8")
+            cmd = [str(src), "--diff"]
+            if color:
+                cmd.append("--color")
+            invokeBlack(cmd)
+            cache = black.Cache.read(mode, workspace)
+            assert not cache.is_changed(src)
+
+    @pytest.mark.parametrize("color", [False, True], ids=["no-color", "with-color"])
+    def test_cache_used_when_writeback_diff_already_cached(self, color: bool) -> None:
+        mode = DEFAULT_MODE
+        with cache_dir() as workspace:
+            src = (workspace / "test.py").resolve()
+            src.write_text("print('hello')", encoding="utf-8")
+            cache = black.Cache.read(mode, workspace)
+            cache.write([src])
+            cmd = ["--config", str(THIS_DIR / "empty.toml"), str(src), "--diff"]
+            if color:
+                cmd.append("--color")
+            result = BlackRunner().invoke(black.main, cmd)
+            assert result.exit_code == 0
+            assert "1 file would be left unchanged" in result.output
+            assert "@@" not in result.output
+
+    @pytest.mark.parametrize("color", [False, True], ids=["no-color", "with-color"])
+    @event_loop()
+    def test_cache_multiple_files_when_writeback_diff(self, color: bool) -> None:
+        mode = DEFAULT_MODE
+        with (
+            cache_dir() as workspace,
+            patch("concurrent.futures.ProcessPoolExecutor", new=ThreadPoolExecutor),
+        ):
+            one = (workspace / "one.py").resolve()
+            one.write_text('print("hello")\n', encoding="utf-8")
+            two = (workspace / "two.py").resolve()
+            two.write_text("print('world')", encoding="utf-8")
+            cache = black.Cache.read(mode, workspace)
+            cache.write([one])
+            cmd = ["--config", str(THIS_DIR / "empty.toml"), "--diff", str(workspace)]
+            if color:
+                cmd.append("--color")
+            result = BlackRunner().invoke(black.main, cmd)
+            assert result.exit_code == 0
+            expected = "1 file would be reformatted, 1 file would be left unchanged."
+            assert expected in result.output
+            cache = black.Cache.read(mode, workspace)
+            assert not cache.is_changed(one)
+            assert cache.is_changed(two)
 
     @pytest.mark.parametrize("color", [False, True], ids=["no-color", "with-color"])
     @event_loop()
@@ -2504,13 +3602,28 @@ class TestCaching:
 
     def test_no_cache_when_stdin(self) -> None:
         mode = DEFAULT_MODE
-        with cache_dir():
+        with cache_dir() as workspace:
             result = BlackRunner().invoke(
                 black.main, ["-"], input=BytesIO(b"print('hello')")
             )
             assert not result.exit_code
-            cache_file = get_cache_file(mode)
+            cache_file = get_cache_file(mode, workspace)
             assert not cache_file.exists()
+
+    @pytest.mark.parametrize("check", [False, True], ids=["format", "check"])
+    def test_no_cache_when_line_ranges(self, check: bool) -> None:
+        mode = DEFAULT_MODE
+        with cache_dir() as workspace:
+            src = (workspace / "test.py").resolve()
+            # Only the first line is formatted.
+            src.write_text("x = 1\ny  =  2\n", encoding="utf-8")
+            args = [str(src), "--line-ranges=1-1"]
+            if check:
+                args.append("--check")
+            invokeBlack(args)
+            assert black.Cache.read(mode).is_changed(src)
+            # A full check must still see the unformatted second line.
+            invokeBlack([str(src), "--check"], exit_code=1)
 
     def test_no_cache_flag_prevents_writes(self) -> None:
         """--no-cache should neither read nor write the cache"""
@@ -2518,7 +3631,7 @@ class TestCaching:
         with cache_dir() as workspace:
             src = (workspace / "test.py").resolve()
             src.write_text("print('hello')", encoding="utf-8")
-            cache = black.Cache.read(mode)
+            cache = black.Cache.read(mode, workspace)
             # Pre-populate cache so the file is considered cached
             cache.write([src])
             with (
@@ -2541,7 +3654,7 @@ class TestCaching:
             two.write_text("print('hello')", encoding="utf-8")
 
             # Pre-populate cache for `one` so it would normally be skipped
-            cache = black.Cache.read(mode)
+            cache = black.Cache.read(mode, workspace)
             cache.write([one])
 
             with (
@@ -2561,17 +3674,17 @@ class TestCaching:
 
     def test_read_cache_no_cachefile(self) -> None:
         mode = DEFAULT_MODE
-        with cache_dir():
-            assert black.Cache.read(mode).file_data == {}
+        with cache_dir() as workspace:
+            assert black.Cache.read(mode, workspace).file_data == {}
 
     def test_write_cache_read_cache(self) -> None:
         mode = DEFAULT_MODE
         with cache_dir() as workspace:
             src = (workspace / "test.py").resolve()
             src.touch()
-            write_cache = black.Cache.read(mode)
+            write_cache = black.Cache.read(mode, workspace)
             write_cache.write([src])
-            read_cache = black.Cache.read(mode)
+            read_cache = black.Cache.read(mode, workspace)
             assert not read_cache.is_changed(src)
 
     @pytest.mark.incompatible_with_mypyc
@@ -2643,7 +3756,7 @@ class TestCaching:
         mode = DEFAULT_MODE
         with cache_dir(exists=False) as workspace:
             assert not workspace.exists()
-            cache = black.Cache.read(mode)
+            cache = black.Cache.read(mode, workspace)
             cache.write([])
             assert workspace.exists()
 
@@ -2659,14 +3772,69 @@ class TestCaching:
             clean = (workspace / "clean.py").resolve()
             clean.write_text('print("hello")\n', encoding="utf-8")
             invokeBlack([str(workspace)], exit_code=123)
-            cache = black.Cache.read(mode)
+            cache = black.Cache.read(mode, workspace)
             assert cache.is_changed(failing)
             assert not cache.is_changed(clean)
 
+    @pytest.mark.parametrize(
+        "executor, workers",
+        [("ProcessPoolExecutor", "2"), ("ThreadPoolExecutor", "1")],
+        ids=["process-pool", "thread-pool"],
+    )
+    @pytest.mark.parametrize(
+        "output", ["", "--check", "--diff"], ids=["format", "check", "diff"]
+    )
+    @event_loop()
+    def test_interrupted_run_is_not_reported_as_success(
+        self, output: str, executor: str, workers: str
+    ) -> None:
+        if sys.platform == "win32":
+            pytest.skip("Signal handlers aren't supported on Windows")
+
+        class InterruptingExecutor(Executor):
+            def __init__(self, max_workers: int) -> None:
+                self.submitted = 0
+
+            def submit(
+                self, fn: Callable[..., Any], /, *args: Any, **kwargs: Any
+            ) -> Future[Any]:
+                future: Future[Any] = Future()
+                self.submitted += 1
+                if self.submitted == 1:
+                    future.set_result(fn(*args, **kwargs))
+                else:
+                    # Leave the file pending and interrupt Black like Ctrl+C would.
+                    asyncio.get_running_loop().call_soon(
+                        os.kill, os.getpid(), signal.SIGINT
+                    )
+                return future
+
+        mode = DEFAULT_MODE
+        with (
+            cache_dir() as workspace,
+            patch(f"black.concurrency.{executor}", new=InterruptingExecutor),
+        ):
+            clean = (workspace / "clean.py").resolve()
+            clean.write_text('print("hello")\n', encoding="utf-8")
+            pending = (workspace / "pending.py").resolve()
+            pending.write_text("print('hello')\n", encoding="utf-8")
+            args = ["--config", str(THIS_DIR / "empty.toml"), "--workers", workers]
+            if output:
+                args.append(output)
+            result = BlackRunner().invoke(black.main, [*args, str(workspace)])
+            assert result.exit_code == 1
+            assert "Aborting..." in result.stderr
+            assert "Aborted!" in result.stderr
+            assert "All done!" not in result.stderr
+            assert pending.read_text(encoding="utf-8") == "print('hello')\n"
+            cache = black.Cache.read(mode, workspace)
+            assert not cache.is_changed(clean)
+            assert cache.is_changed(pending)
+
     def test_write_cache_write_fail(self) -> None:
         mode = DEFAULT_MODE
-        with cache_dir():
-            cache = black.Cache.read(mode)
+        with cache_dir() as workspace:
+            cache = black.Cache.read(mode, workspace)
             with patch.object(Path, "open") as mock:
                 mock.side_effect = OSError
                 cache.write([])
@@ -2677,11 +3845,11 @@ class TestCaching:
         with cache_dir() as workspace:
             path = (workspace / "file.py").resolve()
             path.touch()
-            cache = black.Cache.read(mode)
+            cache = black.Cache.read(mode, workspace)
             cache.write([path])
-            one = black.Cache.read(mode)
+            one = black.Cache.read(mode, workspace)
             assert not one.is_changed(path)
-            two = black.Cache.read(short_mode)
+            two = black.Cache.read(short_mode, workspace)
             assert two.is_changed(path)
 
     def test_cache_key(self) -> None:
@@ -2994,6 +4162,24 @@ class TestFileCollection:
         expected = [root / "z.py"]
         assert_collected_sources([root], expected, root=root)
 
+    def test_gitignore_with_utf8_bom(self) -> None:
+        # Git skips a UTF-8 byte order mark at the start of a .gitignore, so the first
+        # pattern still applies. Some Windows tools save files with one.
+        with TemporaryDirectory() as tempdir:
+            root = Path(tempdir).resolve()
+            (root / ".gitignore").write_bytes("ignored/\n".encode("utf-8-sig"))
+            (root / "ignored").mkdir()
+            (root / "ignored" / "a.py").write_text("a = 1\n", encoding="utf-8")
+            (root / "kept.py").write_text("b = 2\n", encoding="utf-8")
+            nested = root / "nested"
+            nested.mkdir()
+            (nested / ".gitignore").write_bytes("skip.py\n".encode("utf-8-sig"))
+            (nested / "skip.py").write_text("c = 3\n", encoding="utf-8")
+            (nested / "kept.py").write_text("d = 4\n", encoding="utf-8")
+
+            expected = [root / "kept.py", nested / "kept.py"]
+            assert_collected_sources([root], expected, root=root)
+
     def test_empty_include(self) -> None:
         path = DATA_DIR / "include_exclude_tests"
         src = [path]
@@ -3174,6 +4360,65 @@ class TestFileCollection:
                     expected=[symlink_proj / "nested" / "another.py"],
                 )
 
+    def test_get_sources_force_exclude_with_parent_dir_path(self) -> None:
+        with TemporaryDirectory() as tempdir:
+            root = Path(tempdir).resolve()
+            (root / "pyproject.toml").write_text("[tool.black]", encoding="utf-8")
+            (root / "src").mkdir()
+            (root / "generated").mkdir()
+            (root / "generated" / "gen.py").write_text("x = 1", encoding="utf-8")
+            (root / "other").mkdir()
+            (root / "other" / "ok.py").write_text("x = 1", encoding="utf-8")
+
+            srcs: list[str | Path] = [
+                "../generated/gen.py",
+                root / "src" / ".." / "generated" / "gen.py",
+            ]
+            with change_directory(root / "src"):
+                for src in srcs:
+                    assert_collected_sources(
+                        src=[src],
+                        root=root,
+                        force_exclude=r"^/generated/",
+                        expected=[],
+                    )
+                assert_collected_sources(
+                    src=["-"],
+                    root=root,
+                    force_exclude=r"^/generated/",
+                    stdin_filename="../generated/gen.py",
+                    expected=[],
+                )
+                assert_collected_sources(
+                    src=["../other/ok.py"],
+                    root=root,
+                    force_exclude=r"^/generated/",
+                    expected=["../other/ok.py"],
+                )
+
+    def test_get_sources_parent_dir_path_through_symlink(self) -> None:
+        # link/../../a/x/mod.py is root/a/x/mod.py on disk, but collapsing the
+        # ".." without following the symlink would leave the root.
+        with TemporaryDirectory() as tempdir:
+            root = Path(tempdir).resolve() / "root"
+            (root / "a" / "b").mkdir(parents=True)
+            (root / "a" / "x").mkdir()
+            (root / "a" / "x" / "mod.py").write_text("x = 1", encoding="utf-8")
+            (root / "pyproject.toml").write_text("[tool.black]", encoding="utf-8")
+            symlink_or_skip(root / "link", root / "a" / "b")
+
+            # Windows removes ".." before following symlinks, so there the path
+            # points outside the root to a file that doesn't exist.
+            src = "link/../../a/x/mod.py"
+            expected = [] if sys.platform == "win32" else [src]
+            with change_directory(root):
+                assert_collected_sources(
+                    src=[src],
+                    root=root,
+                    force_exclude=r"^/generated/",
+                    expected=expected,
+                )
+
     def test_get_sources_with_stdin_symlink_outside_root(
         self,
     ) -> None:
@@ -3320,6 +4565,19 @@ class TestDeFactoAPI:
 
         with pytest.raises(black.NothingChanged):
             black.format_file_contents("x = 1\n", fast=True, mode=black.Mode())
+
+    def test_subscript_chain_long_line_performance(self) -> None:
+        # Issue #5270: consecutive subscript trailers should not trigger quadratic
+        # RHS omit search. Without pruning unreachable omits, right_hand_split is
+        # called quadratically (>2500 times for n=100). With prefix pruning, calls
+        # remain linearly bounded (O(n)).
+        n = 100
+        code = "x = a" + "".join(f"[{i}]" for i in range(n))
+        with patch(
+            "black.linegen.right_hand_split", wraps=black.linegen.right_hand_split
+        ) as mock_rhs:
+            black.format_str(code, mode=black.Mode())
+        assert mock_rhs.call_count < 2 * n
 
 
 class TestASTSafety(BlackBaseTestCase):

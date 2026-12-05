@@ -3,6 +3,7 @@ import re
 import shlex
 import shutil
 import sys
+import tomllib
 from pathlib import Path
 from subprocess import PIPE, STDOUT, run
 
@@ -49,16 +50,6 @@ def determine_version_specifier() -> str:
 
 
 def read_version_specifier_from_pyproject() -> str:
-    if sys.version_info < (3, 11):
-        print(
-            "::error::'with.use_pyproject' input requires Python 3.11 or later.",
-            file=sys.stderr,
-            flush=True,
-        )
-        sys.exit(1)
-
-    import tomllib  # type: ignore[import-not-found,unreachable]
-
     try:
         with Path("pyproject.toml").open("rb") as fp:
             pyproject = tomllib.load(fp)
@@ -72,11 +63,26 @@ def read_version_specifier_from_pyproject() -> str:
 
     version = pyproject.get("tool", {}).get("black", {}).get("required-version")
     if version is not None:
-        # Match the two supported usages of `required-version`:
-        if "." in version:
-            return f"=={version}"
-        else:
-            return f"~={version}.0"
+        version = str(version).strip()
+        if not version:
+            return ""
+        # If bare version number or major version is provided, format accordingly:
+        if version[0] in "0123456789":
+            if "." in version:
+                version = f"=={version}"
+            else:
+                version = f"~={version}.0"
+        # Accept only version specifiers, as for the dependency arrays below, so
+        # this can't turn into a direct reference that installs something else.
+        if m := BLACK_VERSION_RE.match(f"black{version}"):
+            return m.group(1).strip()
+        print(
+            "::error::Invalid 'required-version' in pyproject.toml: expected a"
+            " version or version specifier, for example '26.1.0' or '>=26,<27'.",
+            file=sys.stderr,
+            flush=True,
+        )
+        sys.exit(1)
 
     arrays = [
         *pyproject.get("dependency-groups", {}).values(),
@@ -86,17 +92,14 @@ def read_version_specifier_from_pyproject() -> str:
     for array in arrays:
         version = find_black_version_in_array(array)
         if version is not None:
-            break
+            return version
 
-    if version is None:
-        print(
-            "::error::'black' dependency missing from pyproject.toml.",
-            file=sys.stderr,
-            flush=True,
-        )
-        sys.exit(1)
-
-    return version
+    print(
+        "::error::'black' dependency missing from pyproject.toml.",
+        file=sys.stderr,
+        flush=True,
+    )
+    sys.exit(1)
 
 
 def find_black_version_in_array(array: object) -> str | None:
@@ -104,6 +107,8 @@ def find_black_version_in_array(array: object) -> str | None:
         return None
     try:
         for item in array:
+            if not isinstance(item, str):
+                continue
             # Rudimentary PEP 508 parsing.
             item = item.split(";")[0]
             item = EXTRAS_RE.sub("", item).strip()
@@ -123,7 +128,7 @@ def find_black_version_in_array(array: object) -> str | None:
     return None
 
 
-run([sys.executable, "-m", "venv", str(ENV_PATH)], check=True)
+run([sys.executable, "-m", "venv", str(ENV_PATH)], cwd=ACTION_PATH, check=True)
 
 version_specifier = determine_version_specifier()
 if JUPYTER:

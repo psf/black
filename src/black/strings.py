@@ -9,7 +9,9 @@ from re import Match, Pattern
 from typing import Final
 
 from black._width_table import WIDTH_TABLE
-from blib2to3.pytree import Leaf
+from black.mode import Mode, Preview
+from blib2to3.pgen2 import token
+from blib2to3.pytree import Leaf, Node
 
 STRING_PREFIX_CHARS: Final = "fturbFTURB"  # All possible string prefix characters.
 STRING_PREFIX_RE: Final = re.compile(
@@ -24,6 +26,12 @@ UNICODE_ESCAPE_RE: Final = re.compile(
     r")?",
     re.VERBOSE,
 )
+# The line breaks the Python parser recognizes, and therefore the only ones that
+# may be treated as line endings inside a string. str.splitlines() also breaks
+# on form feed, vertical tab, NEL, the Unicode line and paragraph separators and
+# the C0 separators, all of which are ordinary characters of a string's value.
+# See output._splitlines_no_ff, which splits source code the same way.
+LINE_BREAK_RE: Final = re.compile(r"\r\n|[\r\n]")
 
 
 def sub_twice(regex: Pattern[str], replacement: str, original: str) -> str:
@@ -52,7 +60,7 @@ def lines_with_leading_tabs_expanded(s: str) -> list[str]:
     docstrings need the same width to keep relative indentation stable.
     """
     lines = []
-    for line in s.splitlines():
+    for line in LINE_BREAK_RE.split(s):
         stripped_line = line.lstrip()
         if not stripped_line or stripped_line == line:
             lines.append(line)
@@ -60,15 +68,21 @@ def lines_with_leading_tabs_expanded(s: str) -> list[str]:
             prefix_length = len(line) - len(stripped_line)
             prefix = line[:prefix_length].expandtabs(4)
             lines.append(prefix + stripped_line)
-    if s.endswith("\n"):
-        lines.append("")
     return lines
 
 
 def fix_multiline_docstring(docstring: str, prefix: str) -> str:
     # https://peps.python.org/pep-0257/#handling-docstring-indentation
     assert docstring, "INTERNAL ERROR: Multiline docstrings cannot be empty"
+    # Whitespace can be significant in both expected output and example source
+    # (for instance, inside a triple-quoted string literal).
+    has_doctest = ">>>" in docstring
+    if has_doctest and "\t" in docstring:
+        # Reindentation changes doctest's eight-column tab stops, even when
+        # the tab characters themselves are left untouched.
+        return docstring
     lines = lines_with_leading_tabs_expanded(docstring)
+
     # Determine minimum indentation (first line doesn't count):
     indent = sys.maxsize
     for line in lines[1:]:
@@ -76,11 +90,13 @@ def fix_multiline_docstring(docstring: str, prefix: str) -> str:
         if stripped:
             indent = min(indent, len(line) - len(stripped))
     # Remove indentation (first line is special):
-    trimmed = [lines[0].strip()]
+    trimmed = [lines[0].lstrip() if has_doctest else lines[0].strip()]
     if indent < sys.maxsize:
         last_line_idx = len(lines) - 2
         for i, line in enumerate(lines[1:]):
-            stripped_line = line[indent:].rstrip()
+            stripped_line = line[indent:]
+            if not has_doctest:
+                stripped_line = stripped_line.rstrip()
             if stripped_line or i == last_line_idx:
                 trimmed.append(prefix + stripped_line)
             else:
@@ -142,7 +158,7 @@ def assert_is_leaf_string(string: str) -> None:
     ), f"{set(string[:quote_idx])} is NOT a subset of {set(STRING_PREFIX_CHARS)}."
 
 
-def normalize_string_prefix(s: str) -> str:
+def normalize_string_prefix(s: str, mode: Mode) -> str:
     """Make all string prefixes lowercase."""
     match = STRING_PREFIX_RE.match(s)
     assert match is not None, f"failed to match string {s!r}"
@@ -154,6 +170,8 @@ def normalize_string_prefix(s: str) -> str:
         .replace("u", "")
     )
 
+    if Preview.normalize_tstring_prefix in mode:
+        new_prefix = new_prefix.replace("T", "t")
     # Python syntax guarantees max 2 prefixes and that one of them is "r"
     if len(new_prefix) == 2 and new_prefix[0].lower() != "r":
         new_prefix = new_prefix[::-1]
@@ -205,10 +223,17 @@ def normalize_string_quotes(s: str) -> str:
     assert first_quote_pos != -1, f"INTERNAL ERROR: Malformed string {s!r}"
 
     prefix = s[:first_quote_pos]
+    body = s[first_quote_pos + len(orig_quote) : -len(orig_quote)]
+    if "\\" not in body and new_quote[0] not in body:
+        # Nothing to escape or unescape, so the only change is the quotes.
+        if orig_quote == '"':
+            return s  # Prefer double quotes
+
+        return f"{prefix}{new_quote}{body}{new_quote}"
+
     unescaped_new_quote = _cached_compile(rf"(([^\\]|^)(\\\\)*){new_quote}")
     escaped_new_quote = _cached_compile(rf"([^\\]|^)\\((?:\\\\)*){new_quote}")
     escaped_orig_quote = _cached_compile(rf"([^\\]|^)\\((?:\\\\)*){orig_quote}")
-    body = s[first_quote_pos + len(orig_quote) : -len(orig_quote)]
     if "r" in prefix.casefold():
         if unescaped_new_quote.search(body):
             # There's at least one unescaped new_quote in this raw string
@@ -256,6 +281,7 @@ def normalize_string_quotes(s: str) -> str:
     return f"{prefix}{new_quote}{new_body}{new_quote}"
 
 
+# TODO: only used in currently disabled f-string formatting
 def normalize_fstring_quotes(
     quote: str,
     middles: list[Leaf],
@@ -323,18 +349,18 @@ def normalize_fstring_quotes(
     return middles, new_quote
 
 
-def normalize_unicode_escape_sequences(leaf: Leaf) -> None:
-    """Replace hex codes in Unicode escape sequences with lowercase representation."""
-    text = leaf.value
-    prefix = get_string_prefix(text)
-    if "r" in prefix.lower():
-        return
-
+def _normalize_unicode_escape_sequences_in_text(
+    text: str, is_bytes: bool = False
+) -> str:
     def replace(m: Match[str]) -> str:
         groups = m.groupdict()
         back_slashes = groups["backslashes"]
 
         if groups["body"] is None or len(back_slashes) % 2 == 0:
+            return m.group(0)
+
+        if is_bytes and not groups["x"]:
+            # \u, \U and \N{} are not escape sequences in bytes literals
             return m.group(0)
 
         if groups["u"]:
@@ -351,7 +377,68 @@ def normalize_unicode_escape_sequences(leaf: Leaf) -> None:
             # \N{}
             return back_slashes + "N{" + groups["N"].upper() + "}"
 
-    leaf.value = re.sub(UNICODE_ESCAPE_RE, replace, text)
+    return re.sub(UNICODE_ESCAPE_RE, replace, text)
+
+
+def normalize_unicode_escape_sequences(leaf: Leaf) -> None:
+    """Replace hex codes in Unicode escape sequences with lowercase representation."""
+    text = leaf.value
+    prefix = get_string_prefix(text)
+    if "r" in prefix.lower():
+        return
+
+    leaf.value = _normalize_unicode_escape_sequences_in_text(
+        text, is_bytes="b" in prefix.lower()
+    )
+
+
+def _normalize_fstring_field_node(node: Leaf | Node) -> None:
+    from black.nodes import syms
+
+    if isinstance(node, Leaf):
+        if node.type == token.STRING:
+            normalize_unicode_escape_sequences(node)
+        return
+
+    if node.type in (syms.fstring, syms.tstring):
+        normalize_fstring_unicode_escape_sequences(node)
+        return
+
+    for child in node.children:
+        _normalize_fstring_field_node(child)
+
+
+def normalize_fstring_unicode_escape_sequences(node: Node) -> None:
+    """Replace hex codes in Unicode escape sequences with lowercase representation
+    within an f-string or t-string node."""
+    from black.nodes import syms
+
+    if not node.children:
+        return
+
+    first_child = node.children[0]
+    is_raw_fstring = (
+        isinstance(first_child, Leaf) and "r" in first_child.value.rstrip("'\"").lower()
+    )
+
+    for child in node.children:
+        if child.type in (token.FSTRING_MIDDLE, token.TSTRING_MIDDLE):
+            if not is_raw_fstring:
+                assert isinstance(child, Leaf)
+                child.value = _normalize_unicode_escape_sequences_in_text(child.value)
+        elif child.type == syms.fstring_replacement_field:
+            # If this is a debug f-string (e.g. f"{foo=}"), do not touch the
+            # expression before '=', as Python preserves the exact source expression.
+            # t-string replacement fields are skipped altogether because Python
+            # preserves every interpolation's exact source expression (PEP 750).
+            if any(
+                isinstance(c, Leaf) and c.type == token.EQUAL and c.value == "="
+                for c in child.children
+            ):
+                continue
+
+            for subchild in child.children:
+                _normalize_fstring_field_node(subchild)
 
 
 @lru_cache(maxsize=4096)

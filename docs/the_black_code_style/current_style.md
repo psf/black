@@ -264,7 +264,7 @@ _Black_ to merge consecutive string literals that ended up on the same line (see
 Why settle on double quotes? They anticipate apostrophes in English text. They match the
 docstring standard described in
 [PEP 257](https://peps.python.org/pep-0257/#what-is-a-docstring). An empty string in
-double quotes (`""`) is impossible to confuse with a one double-quote regardless of
+double quotes (`""`) is impossible to confuse with a single double-quote regardless of
 fonts and syntax highlighting used. On top of this, double quotes for strings are
 consistent with C which Python interacts a lot with.
 
@@ -281,9 +281,12 @@ adoption helper, avoid using this for new projects.
 _Black_ also processes docstrings. Firstly the indentation of docstrings is corrected
 for both quotations and the text within, although relative indentation in the text is
 preserved. Superfluous trailing whitespace on each line and unnecessary new lines at the
-end of the docstring are removed. All leading tabs are converted to spaces, but tabs
-inside text are preserved. Whitespace leading and trailing one-line docstrings is
-removed.
+end of the docstring are removed. In multiline docstrings containing `>>>`, trailing
+whitespace is preserved because it can be significant in both doctest source and
+expected output. If such a docstring contains literal tabs, its indentation is also
+preserved, since reindentation changes how doctest expands tabs. Otherwise, leading tabs
+are converted to spaces, but tabs inside text are preserved. Whitespace leading and
+trailing one-line docstrings is removed.
 
 ### Numeric literals
 

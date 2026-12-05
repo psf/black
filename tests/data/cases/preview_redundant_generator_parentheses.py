@@ -30,7 +30,11 @@ any((
     for obj in this_iterable
 ))
 
-# Existing comment handling may keep the generator parentheses visible.
+# Every layer of redundant parentheses goes, including when the generator splits.
+outer(inner((((item for item in items)))))
+outer(inner(((item.is_valid_and_ready(runtime_context) for item in the_collection_of_items_to_check))))
+
+# Keep the inline comment when removing the generator's parentheses.
 any((
     long_expression_that_exceeds_the_configured_line_length_limit_value  # inline comment
     for item in iterable
@@ -75,12 +79,19 @@ any(
     for obj in this_iterable
 )
 
-# Existing comment handling may keep the generator parentheses visible.
-any(
-    (
-        long_expression_that_exceeds_the_configured_line_length_limit_value  # inline comment
-        for item in iterable
+# Every layer of redundant parentheses goes, including when the generator splits.
+outer(inner(item for item in items))
+outer(
+    inner(
+        item.is_valid_and_ready(runtime_context)
+        for item in the_collection_of_items_to_check
     )
+)
+
+# Keep the inline comment when removing the generator's parentheses.
+any(
+    long_expression_that_exceeds_the_configured_line_length_limit_value  # inline comment
+    for item in iterable
 )
 
 # Parentheses are required when the generator is not the sole argument.

@@ -15,14 +15,14 @@ except ImportError as ie:
     raise ImportError(
         f"aiohttp dependency is not installed: {ie}. "
         + "Please re-install black with the '[d]' extra install "
-        + "to obtain aiohttp_cors: `pip install black[d]`"
+        + "to obtain aiohttp: `pip install black[d]`"
     ) from None
 
 import click
 
 import black
 from _black_version import version as __version__
-from black.concurrency import maybe_use_uvloop
+from black.concurrency import cap_process_pool_workers, maybe_use_uvloop
 
 # This is used internally by tests to shut down the server prematurely
 _stop_signal = asyncio.Event()
@@ -57,7 +57,7 @@ BLACK_HEADERS = [
 # Response headers
 BLACK_VERSION_HEADER = "X-Black-Version"
 DEFAULT_MAX_BODY_SIZE = 5 * 1024 * 1024
-DEFAULT_WORKERS = os.cpu_count() or 1
+DEFAULT_WORKERS = cap_process_pool_workers(os.cpu_count() or 1)
 
 
 class HeaderError(Exception):
@@ -172,14 +172,16 @@ async def handle(
             return web.Response(status=400, text=e.args[0])
         req_bytes = await request.read()
         charset = request.charset if request.charset is not None else "utf8"
-        req_str = req_bytes.decode(charset)
+        try:
+            req_str = req_bytes.decode(charset)
+        except (UnicodeError, LookupError) as e:
+            return web.Response(status=400, headers=headers, text=str(e))
         then = datetime.now(timezone.utc)
 
         header = ""
         if mode.skip_source_first_line:
-            first_newline_position: int = req_str.find("\n") + 1
-            header = req_str[:first_newline_position]
-            req_str = req_str[first_newline_position:]
+            first_line, newline, req_str = req_str.partition("\n")
+            header = first_line + newline
 
         only_diff = bool(request.headers.get(DIFF_HEADER, False))
         formatted_str = await format_code(
@@ -190,11 +192,8 @@ async def handle(
             only_diff=only_diff,
             executor=executor,
             executor_semaphore=executor_semaphore,
+            header=header,
         )
-
-        # Put the source first line back
-        req_str = header + req_str
-        formatted_str = header + formatted_str
 
         return web.Response(
             content_type=request.content_type,
@@ -224,12 +223,18 @@ async def format_code(
     only_diff: bool,
     executor: Executor,
     executor_semaphore: asyncio.BoundedSemaphore,
+    header: str = "",
 ) -> str:
     async with executor_semaphore:
         loop = asyncio.get_event_loop()
         formatted_str = await loop.run_in_executor(
             executor, partial(black.format_file_contents, req_str, fast=fast, mode=mode)
         )
+
+        # Put the skipped first line back. This has to happen before diffing so the
+        # line ends up as part of the patch instead of being glued in front of it.
+        req_str = header + req_str
+        formatted_str = header + formatted_str
 
         if not only_diff:
             return formatted_str
@@ -248,6 +253,8 @@ def parse_mode(headers: MultiMapping[str]) -> black.Mode:
         line_length = int(headers.get(LINE_LENGTH_HEADER, black.DEFAULT_LINE_LENGTH))
     except ValueError:
         raise HeaderError("Invalid line length header value") from None
+    if line_length < 1:
+        raise HeaderError(f"{LINE_LENGTH_HEADER} must be a positive integer")
 
     if PYTHON_VARIANT_HEADER in headers:
         value = headers[PYTHON_VARIANT_HEADER]
@@ -295,13 +302,17 @@ def parse_mode(headers: MultiMapping[str]) -> black.Mode:
 
 
 def parse_python_variant_header(value: str) -> tuple[bool, set[black.TargetVersion]]:
+    value = value.strip()
     if value == "pyi":
         return True, set()
     else:
         versions = set()
         for version in value.split(","):
+            version = version.strip()
             if version.startswith("py"):
                 version = version[len("py") :]
+            if not version:
+                raise InvalidVariantHeader("expected e.g. '3.7', 'py3.5'")
             if "." in version:
                 major_str, *rest = version.split(".")
             else:

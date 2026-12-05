@@ -13,6 +13,12 @@ experimental, feedback and issue reports are highly encouraged!
 
 Currently, the following features are included in the preview style:
 
+- `hug_parens_with_braces_and_square_brackets`: More compact formatting of nested
+  brackets. ([see below](labels/hug-parens))
+- `blank_line_after_stub_method`: Add the usual blank lines after a class whose last
+  method has an ellipsis body, while keeping consecutive stub methods together.
+- `normalize_tstring_prefix`: Lowercase the `T` prefix of t-strings (for example,
+  `T"hello"` becomes `t"hello"`).
 - `wrap_comprehension_in`: Wrap the `in` clause of list and dictionary comprehensions
   across lines if it would otherwise exceed the maximum line length.
   ([see below](labels/wrap-comprehension-in))
@@ -20,6 +26,11 @@ Currently, the following features are included in the preview style:
   "hugging" logic (removing whitespace around `**` in simple expressions), which applies
   also in the rare case the exponentiation is split into separate lines.
   ([see below](labels/simplify-power-operator))
+- `split_implicit_string_concatenations_at_newlines`: Put each string literal of an
+  implicit string concatenation on its own line inside the surrounding brackets when the
+  literal ends with a newline, instead of joining them onto a single line. Note that the
+  unstable `string_processing` style merges implicitly concatenated strings and takes
+  precedence, so this feature has no effect while it is also enabled.
 - `wrap_long_dict_values_in_parens`: Add parentheses around long values in dictionaries.
   ([see below](labels/wrap-long-dict-values))
 - `fix_if_guard_explosion_in_case_statement`: fixed exploding of the if guard in case
@@ -42,11 +53,310 @@ Currently, the following features are included in the preview style:
   left operand when the right operand is a bracketed expression that has to break
   anyway; let the bracket explode instead. ([see below](labels/hug-comparator))
 - `parenthesize_tuple_in_yield`: Add parentheses around tuple expressions in `yield`
-  statements.
+  statements, and remove redundant parentheses around such `yield` expressions.
+  ([see below](labels/parenthesize-tuple-in-yield))
 - `fmt_off_class_blank_lines`: Preserve two blank lines before a top-level class whose
   definition starts inside a `# fmt: off` block after an import.
 - `remove_redundant_generator_parentheses`: Remove redundant parentheses around
   generator expressions. ([see below](labels/remove-redundant-generator-parentheses))
+- `symmetric_collection_operations`: Keep optional parentheses around long binary
+  operations between collection displays when both operands fit on their own
+  delimiter-split line. ([see below](labels/symmetric-collection-operations))
+- `remove_redundant_unpacking_parentheses`: Remove redundant parentheses around
+  individual variables in unpacking targets.
+  ([see below](labels/remove-redundant-unpacking-parentheses))
+- `split_commented_method_chains`: Split long method chains consistently when a
+  standalone comment separates two calls.
+- `fix_magic_trailing_comma_trailer_split`: When a magic trailing comma forces a line to
+  split, split only at the brackets holding that comma. Trailers after them, such as
+  `[1,][2](3)`, stay on the closing line.
+- `keep_dict_keys_with_operators`: Keep dictionary keys containing operators together on
+  one line when the value can be wrapped onto a new line.
+  ([see below](labels/keep-dict-keys-with-operators))
+- `keep_long_single_imports`: Keep `from` imports with one imported name on a single
+  line even when they exceed the line length, unless they have comments or a magic
+  trailing comma.
+- `keep_commented_expressions_together`: Do not split expressions on delimiters (such as
+  binary operators, comparisons, or comprehensions) inside brackets that contain a
+  standalone comment if the expression fits within the line length limit.
+  ([see below](labels/keep-commented-expressions-together))
+- `avoid_parens_for_unbreakable_rhs_in_assignments`: Avoid adding unnecessary
+  parentheses around unbreakable right-hand side expressions in assignments (such as
+  annotated assignments or subscript targets) when the expression cannot fit within the
+  line length even with parentheses.
+  ([see below](labels/avoid-parens-for-unbreakable-rhs-in-assignments))
+- `parenthesize_expressions_with_comments`: Parenthesize expressions (such as function
+  calls) that exceed the line length when their parameters contain comments.
+  ([see below](labels/parenthesize-expressions-with-comments))
+- `keep_trailers_on_bracket_comment_overflow`: Avoid splitting trailers (such as
+  indexing or subscripts) onto multiple lines when an earlier bracket split exceeds the
+  line length limit only due to a trailing comment.
+  ([see below](labels/keep-trailers-on-bracket-comment-overflow))
+- `remove_redundant_subscript_parentheses`: Remove redundant parentheses in subscripts
+  and indexing operators.
+- `remove_redundant_top_level_parentheses`: Remove redundant parentheses around simple
+  top-level expressions. ([see below](labels/remove-redundant-top-level-parentheses))
+- `remove_redundant_list_parentheses`: Remove redundant parentheses around list literals
+  and list comprehensions. ([see below](labels/remove-redundant-list-parentheses))
+- `remove_redundant_comparison_parentheses`: Remove redundant parentheses around
+  operands in comparison expressions.
+  ([see below](labels/remove-redundant-comparison-parentheses))
+- `end_fmt_off_at_closing_bracket`: Correctly indent `# fmt: off` comments inside
+  brackets, such as function calls, and fix a crash when one comes right before a lone
+  name, number or string.
+- `parenthesize_one_item_sequence_patterns`: Add parentheses around one-item sequence
+  patterns in `case` statements, such as `case x,:`.
+- `split_async_function_arguments_before_type_parameters`: Split long async function
+  argument lists before parentheses in type parameter bounds.
+- `split_standalone_boolean_expressions`: Split long standalone `and` and `or`
+  expressions across multiple lines.
+
+(labels/remove-redundant-top-level-parentheses)=
+
+### Remove parentheses around simple top-level expressions
+
+Redundant outer parentheses are removed from simple top-level expression statements
+(such as `(x)`, `(1)`, `(yield 42)`, `([])`, `({})`, `(a + b)`):
+
+```python
+# Before
+(x)
+(1)
+(yield 42)
+([])
+({})
+(a + b)
+
+# After (with --preview)
+x
+1
+yield 42
+[]
+{}
+a + b
+```
+
+(labels/remove-redundant-list-parentheses)=
+
+### Redundant list parentheses
+
+Black removes extra parentheses around list literals and list comprehensions:
+
+```python
+# Before
+([])
+([1, 2])
+foo(([1, 2]))
+
+# After (with --preview)
+[]
+[1, 2]
+foo([1, 2])
+```
+
+(labels/remove-redundant-comparison-parentheses)=
+
+### Redundant comparison parentheses
+
+Black removes redundant parentheses around operands in comparison expressions:
+
+```python
+# Before
+assert name == ("CommonName")
+x = (1) < (2) <= (3)
+if (foo()) == (bar()):
+    pass
+
+# After (with --preview)
+assert name == "CommonName"
+x = 1 < 2 <= 3
+if foo() == bar():
+    pass
+```
+
+(labels/keep-trailers-on-bracket-comment-overflow)=
+
+### Keep trailers when earlier bracket split exceeds length due to comments
+
+When an expression containing trailers (such as indexing or subscripts like `[0]`) is
+split at an opening bracket, but the line ending with that opening bracket exceeds the
+maximum line length solely because of a trailing comment (such as `# type: ignore`),
+Black previously rejected omitting the trailers and pointlessly exploded them across
+multiple lines even though the earlier line could not be shortened. With this feature
+enabled, Black keeps those trailers intact:
+
+```python
+# Before
+_zzzzzzz(
+    zzz.get_data("key")[0].get_nested(  # type: ignore
+        "nested_key"
+    )[
+        0
+    ]
+)
+
+# After (with --preview)
+_zzzzzzz(
+    zzz.get_data("key")[0].get_nested(  # type: ignore
+        "nested_key"
+    )[0]
+)
+```
+
+(labels/parenthesize-expressions-with-comments)=
+
+### Parenthesizing expressions with parameter comments
+
+When an expression in an assignment (such as a function call) exceeds the line length
+and contains parameter comments, Black previously failed to wrap the expression in
+parentheses. With this feature enabled, Black wraps the expression so that the line fits
+within the line length limit:
+
+```python
+# Before (with -l 30)
+long_variable_name = long_function_name(
+    first_parameter,
+    # comment
+    second_parameter,
+)
+
+# After (with --preview -l 30)
+long_variable_name = (
+    long_function_name(
+        first_parameter,
+        # comment
+        second_parameter,
+    )
+)
+```
+
+(labels/avoid-parens-for-unbreakable-rhs-in-assignments)=
+
+### Avoid unnecessary parentheses for unbreakable right-hand side in assignments
+
+When an assignment's target contains type annotations or brackets (e.g.
+`x: str = "long..."` or `x[0] = "long..."`) and the right-hand side is an unbreakable
+expression that exceeds the line length limit regardless, Black previously added outer
+parentheses around the right-hand side expression, creating an inconsistency with
+standard assignments (`x = "long..."`). With this feature enabled, Black avoids adding
+unnecessary parentheses in these cases.
+
+For example:
+
+```python
+# Before
+class A:
+    # Standard assignment was left unparenthesized:
+    raw = "this_is_very_very_long_this_is_very_very_long_this_is_very_very_long_this_is_very_very_long"
+
+    # But annotated assignment was unnecessarily wrapped:
+    attr: str = (
+        "this_is_very_very_long_this_is_very_very_long_this_is_very_very_long_this_is_very_very_long"
+    )
+```
+
+will be formatted consistently:
+
+```python
+# After (with --preview)
+class A:
+    raw = "this_is_very_very_long_this_is_very_very_long_this_is_very_very_long_this_is_very_very_long"
+
+    attr: str = "this_is_very_very_long_this_is_very_very_long_this_is_very_very_long_this_is_very_very_long"
+```
+
+(labels/keep-dict-keys-with-operators)=
+
+### Keep dictionary keys with operators together
+
+When a dictionary key contains operators (such as `+`, `-`, or `%`) and the key-value
+pair exceeds the line length, Black previously broke the line inside the key at the
+operator. With this feature enabled, Black keeps the key intact on the line and wraps
+the value onto the next line instead:
+
+```python
+# Before
+tests = {
+    Timestamp("2014-07-04 15:00")
+    + Nano(5): this_is_a_very_long_function("2014-07-04 16:00"),
+}
+
+# After (with --preview)
+tests = {
+    Timestamp("2014-07-04 15:00") + Nano(5): this_is_a_very_long_function(
+        "2014-07-04 16:00"
+    ),
+}
+```
+
+This also affects operations involving dictionaries (such as string formatting with
+`%`), keeping the operator and dictionary together on the line when the dictionary
+contents can be wrapped onto new lines:
+
+```python
+# Before
+self.message_user(
+    request,
+    gettext("Add another %(verbose_name)s")
+    % {
+        "verbose_name": capfirst(verbose_name),
+    },
+)
+
+# After (with --preview)
+self.message_user(
+    request,
+    gettext("Add another %(verbose_name)s") % {
+        "verbose_name": capfirst(verbose_name),
+    },
+)
+```
+
+(labels/keep-commented-expressions-together)=
+
+### Keep commented expressions together
+
+Black previously split expressions containing delimiters (such as binary operators,
+comparisons, or comprehensions) across multiple lines when a standalone comment sat
+inside the brackets around them (such as lists or function calls), even if the
+expression was well within the line length limit:
+
+```python
+# Before
+foobar = [
+    # comment
+    pathlib.Path("foo")
+    / "bar"
+    / "baz",
+]
+
+# After (with --preview)
+foobar = [
+    # comment
+    pathlib.Path("foo") / "bar" / "baz",
+]
+```
+
+(labels/remove-redundant-unpacking-parentheses)=
+
+### Redundant unpacking parentheses
+
+Black removes extra parentheses around individual variables in unpacking targets, such
+as in assignments, `for` loops, `with` statements, and `del` statements:
+
+```python
+# Before
+for (x), (y) in points:
+    pass
+
+(x), (y) = point
+
+# After (with --preview)
+for x, y in points:
+    pass
+
+x, y = point
+```
 
 (labels/remove-redundant-generator-parentheses)=
 
@@ -72,6 +382,33 @@ any additional pair:
 
 # After (with --preview)
 [(item for item in items), fallback]
+```
+
+(labels/symmetric-collection-operations)=
+
+### Symmetric display operations
+
+When a binary operation between two collection displays is too long for one line and
+both operands fit on their own delimiter-split line, Black keeps optional parentheses
+around the expression so that the operands can be split symmetrically. This applies to
+every arithmetic, bitwise, and symbolic comparison operator between collection displays.
+If either display needs an internal split, including when an active magic trailing comma
+forces it onto multiple lines, Black retains the existing formatting.
+
+```python
+# Before
+names = ["Alice", "Bob", "Charlie", "Diana", "Edward"] + [
+    "Fiona",
+    "George",
+    "Harriet",
+    "Isabelle",
+]
+
+# After (with --preview)
+names = (
+    ["Alice", "Bob", "Charlie", "Diana", "Edward"]
+    + ["Fiona", "George", "Harriet", "Isabelle"]
+)
 ```
 
 (labels/wrap-comprehension-in)=
@@ -422,27 +759,38 @@ assert (
 )
 ```
 
-## Unstable style
+(labels/parenthesize-tuple-in-yield)=
 
-(labels/unstable-style)=
+### Parentheses around tuples in `yield`
 
-In the past, the preview style included some features with known bugs, so that we were
-unable to move these features to the stable style. Therefore, such features are now
-moved to the `--unstable` style. All features in the `--preview` style are expected to
-make it to next year's stable style; features in the `--unstable` style will be
-stabilized only if issues with them are fixed. If bugs are discovered in a `--preview`
-feature, it is demoted to the `--unstable` style. To avoid thrash when a feature is
-demoted from the `--preview` to the `--unstable` style, users can use the
-`--enable-unstable-feature` flag to enable specific unstable features.
+Tuples in `yield` statements get parentheses the same way as in `return` statements:
+always for a one-element tuple, and when a longer tuple has to be split, so a split
+tuple no longer looks as if only its first element is yielded. Redundant parentheses
+around the `yield` itself are removed as well:
 
-(labels/unstable-features)=
+```python
+# Before
+def f():
+    yield x,
+    x = (yield a, b)
+    (
+        yield long_variable_name_one,
+        long_variable_name_two,
+        long_variable_name_three,
+        long_variable_name_four,
+    )
 
-The unstable style additionally includes the following features:
-
-- `hug_parens_with_braces_and_square_brackets`: More compact formatting of nested
-  brackets. ([see below](labels/hug-parens))
-- `string_processing`: Split long string literals and related changes.
-  ([see below](labels/string-processing))
+# After (with --preview)
+def f():
+    yield (x,)
+    x = yield a, b
+    yield (
+        long_variable_name_one,
+        long_variable_name_two,
+        long_variable_name_three,
+        long_variable_name_four,
+    )
+```
 
 (labels/hug-parens)=
 
@@ -518,13 +866,41 @@ foo(
 )
 ```
 
+## Unstable style
+
+(labels/unstable-style)=
+
+In the past, the preview style included some features with known bugs, so that we were
+unable to move these features to the stable style. Therefore, such features are now
+moved to the `--unstable` style. All features in the `--preview` style are expected to
+make it to next year's stable style; features in the `--unstable` style will be
+stabilized only if issues with them are fixed. If bugs are discovered in a `--preview`
+feature, it is demoted to the `--unstable` style. To avoid thrash when a feature is
+demoted from the `--preview` to the `--unstable` style, users can use the
+`--enable-unstable-feature` flag to enable specific unstable features.
+
+(labels/unstable-features)=
+
+The unstable style additionally includes the following features:
+
+- `string_processing`: Split long string literals and related changes.
+  ([see below](labels/string-processing))
+
 (labels/string-processing)=
 
 ### Improved string processing
 
 _Black_ will split long string literals and merge short ones. Parentheses are used where
 appropriate. When split, parts of f-strings that don't need formatting are converted to
-plain strings. f-strings will not be merged if they contain internal quotes and it would
-change their quotation mark style. Line continuation backslashes are converted into
-parenthesized strings. Unnecessary parentheses are stripped. The stability and status of
-this feature is tracked in [this issue](https://github.com/psf/black/issues/2188).
+plain strings. Short raw strings are merged only when their prefixes and quotation marks
+match and the resulting line fits within the line length limit. Their backslashes are
+preserved; raw f-strings are not merged, and raw groups whose estimated merged line
+exceeds the line length limit remain separate. f-strings will not be merged if they
+contain internal quotes and it would change their quotation mark style. Line
+continuation backslashes are converted into parenthesized strings. Unnecessary
+parentheses are stripped. The stability and status of this feature is tracked in
+[this issue](https://github.com/psf/black/issues/2188).
+
+Long strings on the right-hand side of binary and augmented assignment operators are
+also split, including operators overloaded by objects such as `pathlib.Path`. Middle
+operands of operator chains can also be wrapped and split.

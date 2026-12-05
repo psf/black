@@ -1,5 +1,6 @@
 import io
 import json
+import os
 import platform
 import re
 import sys
@@ -26,8 +27,9 @@ from mypy_extensions import mypyc_attr
 from pathspec import GitIgnoreSpec
 from pathspec.patterns.gitignore import GitIgnorePatternError
 
+import black.cache as cache_module
 from _black_version import version as __version__
-from black.cache import Cache
+from black.cache import Cache, get_cache_dir
 from black.comments import normalize_fmt_off
 from black.const import (
     DEFAULT_EXCLUDES,
@@ -42,6 +44,7 @@ from black.files import (
     find_user_pyproject_toml,
     gen_python_files,
     get_gitignore,
+    is_filesystem_root,
     parse_pyproject_toml,
     path_is_excluded,
     resolves_outside_root_or_cannot_stat,
@@ -78,6 +81,7 @@ from black.ranges import (
     sanitized_lines,
 )
 from black.report import Changed, NothingChanged, Report
+from blib2to3 import pygram
 from blib2to3.pgen2 import token
 from blib2to3.pytree import Leaf, Node
 
@@ -177,6 +181,11 @@ def read_pyproject_toml(
     if line_ranges is not None:
         raise click.BadOptionUsage(
             "line-ranges", "Cannot use line-ranges in the pyproject.toml file."
+        )
+
+    if config.get("code") is not None:
+        raise click.BadOptionUsage(
+            "code", "Cannot use code in the pyproject.toml file."
         )
 
     default_map: dict[str, Any] = {}
@@ -279,7 +288,7 @@ def validate_regex(
 @click.option(
     "-l",
     "--line-length",
-    type=int,
+    type=click.IntRange(min=1),
     default=DEFAULT_LINE_LENGTH,
     help="How many characters per line to allow.",
     show_default=True,
@@ -499,7 +508,7 @@ def validate_regex(
     is_flag=True,
     help=(
         "Stop emitting all non-critical output. Error messages will still be emitted"
-        " (which can silenced by 2>/dev/null)."
+        " (which can be silenced by 2>/dev/null)."
     ),
 )
 @click.option(
@@ -543,11 +552,16 @@ def validate_regex(
     help="Read configuration options from a configuration file.",
 )
 @click.option(
+    "--cache-dir",
+    type=click.Path(file_okay=False, path_type=Path),
+    help="Store the cache in this directory. Takes precedence over BLACK_CACHE_DIR.",
+)
+@click.option(
     "--no-cache",
     is_flag=True,
     help=(
         "Skip reading and writing the cache, forcing Black to reformat all"
-        " included files."
+        " included files. Overrides --cache-dir."
     ),
 )
 @click.pass_context
@@ -581,12 +595,13 @@ def main(
     workers: int | None,
     src: tuple[str, ...],
     config: str | None,
+    cache_dir: Path | None,
     no_cache: bool,
 ) -> None:
     """The uncompromising code formatter."""
     ctx.ensure_object(dict)
 
-    assert sys.version_info >= (3, 10), "Black requires Python 3.10+"
+    assert sys.version_info >= (3, 11), "Black requires Python 3.11+"
     if sys.version_info[:3] == (3, 12, 5):
         out(
             "Python 3.12.5 has a memory safety issue that can cause Black's "
@@ -617,6 +632,29 @@ def main(
         find_project_root(src, stdin_filename) if code is None else (None, None)
     )
     ctx.obj["root"] = root
+
+    if code is None:
+        for source in src:
+            if source != "-" and is_filesystem_root(Path(source)):
+                err(
+                    "Warning: formatting the filesystem root can affect files "
+                    "outside your project."
+                )
+                break
+
+    if (
+        code is None
+        and root is None
+        and not quiet
+        and ctx.get_parameter_source("config") != ParameterSource.COMMANDLINE
+    ):
+        err(
+            "No project root could be identified: the given sources share no"
+            " common parent directory (for example, they are on different"
+            " drives). Black will use its default configuration. Pass"
+            " --config to select a configuration file or --quiet to silence"
+            " this warning."
+        )
 
     if verbose:
         if root:
@@ -661,6 +699,29 @@ def main(
         ctx.exit(1)
 
     write_back = WriteBack.from_configuration(check=check, diff=diff, color=color)
+    if cache_dir is None:
+        cache_dir = cache_module.CACHE_DIR
+    else:
+        if (
+            not cache_dir.is_absolute()
+            and ctx.get_parameter_source("cache_dir") == ParameterSource.DEFAULT_MAP
+            and config is not None
+        ):
+            cache_dir = Path(config).resolve().parent / cache_dir
+        cache_dir = get_cache_dir(cache_dir)
+    if not no_cache:
+        try:
+            cache_dir.mkdir(parents=True, exist_ok=True)
+        except OSError as e:
+            no_cache = True
+            if verbose:
+                out(
+                    f"Unable to use cache directory `{cache_dir}`: {e}. "
+                    "Disabling the cache.",
+                    fg="blue",
+                )
+    if not no_cache:
+        pygram.initialize(cache_dir)
     if target_version:
         versions = set(target_version)
     else:
@@ -717,7 +778,6 @@ def main(
             lines=lines,
         )
     else:
-        assert root is not None  # root is only None if code is not None
         try:
             sources = get_sources(
                 root=root,
@@ -737,19 +797,28 @@ def main(
         if not sources:
             if verbose or not quiet:
                 out("No Python files are present to be formatted. Nothing to do 😴")
-            if "-" in src:
-                sys.stdout.write(sys.stdin.read())
+            if "-" in src and write_back is WriteBack.YES:
+                _echo_stdin_unchanged()
+            if "GITHUB_OUTPUT" in os.environ:
+                report.write_github_outputs(Path(os.environ["GITHUB_OUTPUT"]))
             ctx.exit(0)
 
         if len(sources) == 1:
+            src_path = sources.pop()
+            # Notebooks can also be picked by their extension (incl. through
+            # --stdin-filename), not only by the --ipynb flag checked above.
+            if lines and src_path.suffix == ".ipynb":
+                err("Cannot use --line-ranges with ipynb files.")
+                ctx.exit(1)
             reformat_one(
-                src=sources.pop(),
+                src=src_path,
                 fast=fast,
                 write_back=write_back,
                 mode=mode,
                 report=report,
                 lines=lines,
                 no_cache=no_cache,
+                cache_dir=cache_dir,
             )
         else:
             from black.concurrency import reformat_many
@@ -765,6 +834,7 @@ def main(
                 report=report,
                 workers=workers,
                 no_cache=no_cache,
+                cache_dir=cache_dir,
             )
 
     if verbose or not quiet:
@@ -773,12 +843,14 @@ def main(
         out(error_msg if report.return_code else "All done! ✨ 🍰 ✨")
         if code is None:
             click.echo(str(report), err=True)
+    if "GITHUB_OUTPUT" in os.environ:
+        report.write_github_outputs(Path(os.environ["GITHUB_OUTPUT"]))
     ctx.exit(report.return_code)
 
 
 def get_sources(
     *,
-    root: Path,
+    root: Path | None,
     src: tuple[str, ...],
     quiet: bool,
     verbose: bool,
@@ -792,7 +864,9 @@ def get_sources(
     """Compute the set of files to be formatted."""
     sources: set[Path] = set()
 
-    assert root.is_absolute(), f"INTERNAL ERROR: `root` must be absolute but is {root}"
+    assert (
+        root is None or root.is_absolute()
+    ), f"INTERNAL ERROR: `root` must be absolute but is {root}"
     using_default_exclude = exclude is None
     exclude = re_compile_maybe_verbose(DEFAULT_EXCLUDES) if exclude is None else exclude
     gitignore: dict[Path, GitIgnoreSpec] | None = None
@@ -812,14 +886,22 @@ def get_sources(
             path = Path(s)
             is_stdin = False
 
+        # When the sources share no common parent, there is no project root.
+        # Fall back to a per-source root so that exclusion, symlink, and
+        # gitignore handling still work for each source independently.
+        if root is None:
+            src_root = path.resolve() if path.is_dir() else path.resolve().parent
+        else:
+            src_root = root
+
         # Compare the logic here to the logic in `gen_python_files`.
         if is_stdin or path.is_file():
-            if resolves_outside_root_or_cannot_stat(path, root, report):
+            if resolves_outside_root_or_cannot_stat(path, src_root, report):
                 if verbose:
                     out(f'Skipping invalid source: "{path}"', fg="red")
                 continue
 
-            root_relative_path = best_effort_relative_path(path, root).as_posix()
+            root_relative_path = best_effort_relative_path(path, src_root).as_posix()
             root_relative_path = "/" + root_relative_path
 
             # Hard-exclude any files that matches the `--force-exclude` regex.
@@ -841,19 +923,19 @@ def get_sources(
                 out(f'Found input source: "{path}"', fg="blue")
             sources.add(path)
         elif path.is_dir():
-            path = root / (path.resolve().relative_to(root))
+            path = src_root / (path.resolve().relative_to(src_root))
             if verbose:
                 out(f'Found input source directory: "{path}"', fg="blue")
 
             if using_default_exclude:
                 gitignore = {
-                    root: root_gitignore,
+                    src_root: root_gitignore,
                     path: get_gitignore(path),
                 }
             sources.update(
                 gen_python_files(
                     path.iterdir(),
-                    root,
+                    src_root,
                     include,
                     exclude,
                     extend_exclude,
@@ -916,6 +998,7 @@ def reformat_one(
     *,
     lines: Collection[tuple[int, int]] = (),
     no_cache: bool = False,
+    cache_dir: Path | None = None,
 ) -> None:
     """Reformat a single file under `src` without spawning child processes.
 
@@ -945,20 +1028,32 @@ def reformat_one(
             ):
                 changed = Changed.YES
         else:
-            cache = None if no_cache else Cache.read(mode)
-            if cache is not None and write_back not in (
-                WriteBack.DIFF,
-                WriteBack.COLOR_DIFF,
-            ):
+            if no_cache:
+                cache = None
+            elif cache_dir is None:
+                cache = Cache.read(mode)
+            else:
+                cache = Cache.read(mode, cache_dir)
+            if cache is not None:
                 if not cache.is_changed(src):
                     changed = Changed.CACHED
             if changed is not Changed.CACHED and format_file_in_place(
                 src, fast=fast, write_back=write_back, mode=mode, lines=lines
             ):
                 changed = Changed.YES
-            if cache is not None and (
-                (write_back is WriteBack.YES and changed is not Changed.CACHED)
-                or (write_back is WriteBack.CHECK and changed is Changed.NO)
+            can_cache_unmodified = (
+                write_back in (WriteBack.CHECK, WriteBack.DIFF, WriteBack.COLOR_DIFF)
+                and changed is Changed.NO
+            )
+            # Formatting only some lines doesn't make the whole file formatted, and
+            # the cache key doesn't include the line ranges, so don't record it.
+            if (
+                cache is not None
+                and not lines
+                and (
+                    (write_back is WriteBack.YES and changed is not Changed.CACHED)
+                    or can_cache_unmodified
+                )
             ):
                 cache.write([src])
         report.done(src, changed)
@@ -1004,8 +1099,13 @@ def format_file_in_place(
         raise ValueError(
             f"File '{src}' cannot be parsed as valid Jupyter notebook."
         ) from None
-    src_contents = header.decode(encoding) + src_contents
-    dst_contents = header.decode(encoding) + dst_contents
+    header_str = header.decode(encoding)
+    if newline != "\n" and header_str.endswith(newline):
+        # The contents are written with `newline` translation, which would turn the
+        # header's original line ending into e.g. "\r\r\n".
+        header_str = header_str[: -len(newline)] + "\n"
+    src_contents = header_str + src_contents
+    dst_contents = header_str + dst_contents
 
     if write_back == WriteBack.YES:
         with open(src, "w", encoding=encoding, newline=newline) as f:
@@ -1023,15 +1123,12 @@ def format_file_in_place(
             diff_contents = color_diff(diff_contents)
 
         with lock or nullcontext():
-            f = io.TextIOWrapper(
-                sys.stdout.buffer,
+            _write_to_stdout(
+                diff_contents,
                 encoding=encoding,
                 newline=newline,
-                write_through=True,
+                wrap_for_windows=True,
             )
-            f = wrap_stream_for_windows(f)
-            f.write(diff_contents)
-            f.detach()
 
     return True
 
@@ -1054,8 +1151,16 @@ def format_stdin_to_stdout(
     """
     then = datetime.now(timezone.utc)
 
+    header_str = ""
     if content is None:
-        src, encoding, newline = decode_bytes(sys.stdin.buffer.read(), mode)
+        buf = io.BytesIO(sys.stdin.buffer.read())
+        header = buf.readline() if mode.skip_source_first_line else b""
+        src, encoding, newline = decode_bytes(buf.read(), mode)
+        header_str = header.decode(encoding)
+        if newline != "\n" and header_str.endswith(newline):
+            # The output is written with `newline` translation, which would turn
+            # the header's original line ending into e.g. "\r\r\n".
+            header_str = header_str[: -len(newline)] + "\n"
     else:
         src, encoding, newline = content, "utf-8", "\n"
 
@@ -1068,14 +1173,15 @@ def format_stdin_to_stdout(
         return False
 
     finally:
-        f = io.TextIOWrapper(
-            sys.stdout.buffer, encoding=encoding, newline=newline, write_through=True
-        )
+        src = header_str + src
+        dst = header_str + dst
         if write_back == WriteBack.YES:
-            # Make sure there's a newline after the content
+            # Make sure there's a newline after the content. `_write_to_stdout()`
+            # translates "\n" into `newline` itself, so append a bare "\n" here;
+            # appending `newline` would write e.g. "\r\r\n" for CRLF input.
             if dst and dst[-1] != "\n" and dst[-1] != "\r":
-                dst += newline
-            f.write(dst)
+                dst += "\n"
+            _write_to_stdout(dst, encoding=encoding, newline=newline)
         elif write_back in (WriteBack.DIFF, WriteBack.COLOR_DIFF):
             now = datetime.now(timezone.utc)
             src_name = f"STDIN\t{then}"
@@ -1083,9 +1189,52 @@ def format_stdin_to_stdout(
             d = diff(src, dst, src_name, dst_name)
             if write_back == WriteBack.COLOR_DIFF:
                 d = color_diff(d)
-                f = wrap_stream_for_windows(f)
-            f.write(d)
-        f.detach()
+            _write_to_stdout(
+                d,
+                encoding=encoding,
+                newline=newline,
+                wrap_for_windows=write_back == WriteBack.COLOR_DIFF,
+            )
+
+
+def _write_to_stdout(
+    content: str, *, encoding: str, newline: str, wrap_for_windows: bool = False
+) -> None:
+    """Write `content` to stdout with the given encoding and newline translation.
+
+    `sys.stdout` isn't required to expose the underlying binary `buffer` (for
+    example ipykernel's `OutStream` in Jupyter doesn't). In that case the stream
+    only accepts text, so the newline translation that `io.TextIOWrapper` would do
+    is applied here and the encoding is left to the stream itself.
+    """
+    buffer = getattr(sys.stdout, "buffer", None)
+    if buffer is None:
+        if newline != "\n":
+            content = content.replace("\n", newline)
+        stream = wrap_stream_for_windows(sys.stdout) if wrap_for_windows else sys.stdout
+        stream.write(content)
+        return
+
+    f = io.TextIOWrapper(buffer, encoding=encoding, newline=newline, write_through=True)
+    wrapped = wrap_stream_for_windows(f) if wrap_for_windows else f
+    wrapped.write(content)
+    f.detach()
+
+
+def _echo_stdin_unchanged() -> None:
+    """Copy stdin to stdout byte for byte.
+
+    Going through the text streams instead would fail on input that isn't in their
+    encoding (e.g. a latin-1 file) and, on Windows, turn LF line endings into CRLF.
+    """
+    in_buffer = getattr(sys.stdin, "buffer", None)
+    out_buffer = getattr(sys.stdout, "buffer", None)
+    if in_buffer is None or out_buffer is None:
+        sys.stdout.write(sys.stdin.read())
+        return
+
+    out_buffer.write(in_buffer.read())
+    out_buffer.flush()
 
 
 def check_stability_and_equivalence(
@@ -1160,20 +1309,29 @@ def format_cell(src: str, *, fast: bool, mode: Mode) -> str:
     are currently not supported.
     """
     validate_cell(src, mode)
-    src_without_trailing_semicolon, has_trailing_semicolon = remove_trailing_semicolon(
-        src
-    )
     try:
+        src_without_trailing_semicolon, has_trailing_semicolon = (
+            remove_trailing_semicolon(src)
+        )
         masked_src, replacements = mask_cell(src_without_trailing_semicolon)
-    except SyntaxError:
+    except (SyntaxError, tokenize.TokenError):
         raise NothingChanged from None
+    # Format the cell like a file, which ends with a newline. Otherwise the first
+    # pass always changes the cell, so formatted cells are formatted twice.
+    if not masked_src.endswith("\n"):
+        masked_src += "\n"
     masked_dst = format_str(masked_src, mode=mode)
-    if not fast:
+    # An unchanged cell needs no checks, as in format_file_contents().
+    if not fast and masked_dst != masked_src:
         check_stability_and_equivalence(masked_src, masked_dst, mode=mode)
     dst_without_trailing_semicolon = unmask_cell(masked_dst, replacements)
-    dst = put_trailing_semicolon_back(
-        dst_without_trailing_semicolon, has_trailing_semicolon
-    )
+    try:
+        dst = put_trailing_semicolon_back(
+            dst_without_trailing_semicolon, has_trailing_semicolon
+        )
+    except tokenize.TokenError:
+        # Python 3.11 sees the `;` in `!find . -exec rm {} \;` as a trailing semicolon
+        raise NothingChanged from None
     dst = dst.rstrip("\n")
     if dst == src:
         raise NothingChanged from None
@@ -1256,10 +1414,16 @@ def format_str(
         hey
 
     """
+    requested_lines: Collection[tuple[int, int]] = ()
     if lines:
         lines = sanitized_lines(lines, src_contents)
         if not lines:
             return src_contents  # Nothing to format
+        # Keep the ranges exactly as the caller asked for them. `lines` is
+        # narrowed below to follow the code through the first pass, but deciding
+        # whether a dropped trailing blank line was selected has to be done
+        # against the original request.
+        requested_lines = lines
     dst_contents = _format_str_once(src_contents, mode=mode, lines=lines)
     # Forced second pass to work around optional trailing commas (becoming
     # forced trailing commas on pass 2) interacting differently with optional
@@ -1267,10 +1431,42 @@ def format_str(
     if src_contents != dst_contents:
         if lines:
             lines = adjusted_lines(lines, src_contents, dst_contents)
-        dst_contents = _format_str_once(dst_contents, mode=mode, lines=lines)
-    if lines:
+            if not lines:
+                # None of the requested lines survived the first pass, so there is
+                # nothing left to format. Passing the empty `lines` to the second
+                # pass would format the whole file instead.
+                dst_contents = _restore_unselected_trailing_blank_lines(
+                    src_contents, dst_contents, requested_lines
+                )
+                return dst_contents
+        try:
+            dst_contents = _format_str_once(dst_contents, mode=mode, lines=lines)
+        except InvalidInput as exc:
+            # This pass parses Black's own output, so failing to parse it means
+            # Black produced the invalid code, not the user. Reported as an
+            # internal error rather than as a syntax error in the user's file,
+            # keeping the parse location, which points into Black's output.
+            log = dump_to_file(dst_contents)
+            exc.context = (
+                f"INTERNAL ERROR: {_black_info()} produced invalid code:\n"
+                f"{exc.context or 'cannot parse'}"
+            )
+            exc.details = (
+                f"{exc.details or ''}\n"
+                "Please report a bug on https://github.com/psf/black/issues.  "
+                f"This invalid output might be helpful: {log}"
+            )
+            exc.args = (
+                f"{exc.context}: {exc.lineno}:{exc.column}{exc.details}",
+                exc.lineno,
+                exc.column,
+                exc.context,
+                exc.details,
+            )
+            raise
+    if requested_lines:
         dst_contents = _restore_unselected_trailing_blank_lines(
-            src_contents, dst_contents, lines
+            src_contents, dst_contents, requested_lines
         )
     return dst_contents
 
@@ -1306,9 +1502,7 @@ def _format_str_once(
         src_contents.encode("utf-8"), mode, encoding_overwrite="utf-8"
     )
 
-    src_node = lib2to3_parse(
-        normalized_contents.lstrip(), target_versions=mode.target_versions
-    )
+    src_node = lib2to3_parse(normalized_contents, target_versions=mode.target_versions)
 
     dst_blocks: list[LinesBlock] = []
     if mode.target_versions:
@@ -1323,6 +1517,7 @@ def _format_str_once(
             Feature.PARENTHESIZED_CONTEXT_MANAGERS,
             Feature.UNPARENTHESIZED_EXCEPT_TYPES,
             Feature.T_STRINGS,
+            Feature.BARE_SET_SUBSCRIPT_WALRUSES,
         }
         if supports_feature(versions, feature)
     }
@@ -1357,7 +1552,41 @@ def _format_str_once(
     if not dst_contents:
         if "\n" in normalized_contents:
             return newline_type
-    return "".join(dst_contents).replace("\n", newline_type)
+    dst = "".join(dst_contents)
+    if not mode.is_ipynb:
+        dst = _keep_encoding_declaration_ignored(normalized_contents, dst)
+    return dst.replace("\n", newline_type)
+
+
+def _declared_encoding(contents: str) -> str | None:
+    """Return the encoding Python would decode `contents` with.
+
+    Only an encoding declaration on the first two lines counts (PEP 263). Returns
+    None if the declared encoding is invalid.
+    """
+    first_two_lines = "\n".join(contents.split("\n", 2)[:2])
+    try:
+        encoding, _ = tokenize.detect_encoding(
+            io.BytesIO(first_two_lines.encode("utf-8")).readline
+        )
+    except SyntaxError:
+        return None
+    return encoding
+
+
+def _keep_encoding_declaration_ignored(src_contents: str, dst_contents: str) -> str:
+    """Retain up to two blank lines so an ignored encoding declaration stays ignored.
+
+    Python ignores an encoding declaration below the second line. Removing the
+    blank lines at the start of the file can move one onto the first two lines,
+    where it takes effect and changes how the file is decoded.
+    """
+    src_encoding = _declared_encoding(src_contents)
+    for blank_lines in range(3):
+        retained = "\n" * blank_lines + dst_contents
+        if _declared_encoding(retained) == src_encoding:
+            return retained
+    return dst_contents
 
 
 def decode_bytes(
@@ -1408,22 +1637,7 @@ def get_features_used(
 ) -> set[Feature]:
     """Return a set of (relatively) new Python features used in this file.
 
-    Currently looking for:
-    - f-strings;
-    - self-documenting expressions in f-strings (f"{x=}");
-    - underscores in numeric literals;
-    - trailing commas after * or ** in function signatures and calls;
-    - positional only arguments in function signatures and lambdas;
-    - assignment expression;
-    - relaxed decorator syntax;
-    - usage of __future__ flags (annotations);
-    - print / exec statements;
-    - parenthesized context managers;
-    - match statements;
-    - except* clause;
-    - variadic generics;
-    - lazy imports;
-    - starred or double-starred comprehensions.
+    Should check for as many features in the `Feature` enum as possible.
     """
     features: set[Feature] = set()
     if future_imports:
@@ -1459,6 +1673,8 @@ def get_features_used(
 
         elif n.type == token.COLONEQUAL:
             features.add(Feature.ASSIGNMENT_EXPRESSIONS)
+            if n.parent and n.parent.type in {syms.dictsetmaker, syms.subscript}:
+                features.add(Feature.BARE_SET_SUBSCRIPT_WALRUSES)
 
         elif n.type == token.LAZY:
             features.add(Feature.LAZY_IMPORTS)
@@ -1524,7 +1740,7 @@ def get_features_used(
             features.add(Feature.PATTERN_MATCHING)
 
         elif n.type in {syms.subscriptlist, syms.trailer} and any(
-            child.type == syms.star_expr for child in n.children
+            child.type in {syms.star_expr, syms.subscript_star} for child in n.children
         ):
             features.add(Feature.VARIADIC_GENERICS)
 
@@ -1574,7 +1790,12 @@ def get_features_used(
 
 
 def is_unpacking_comprehension(node: LN) -> bool:
-    if node.type not in {syms.listmaker, syms.testlist_gexp, syms.dictsetmaker}:
+    if node.type not in {
+        syms.listmaker,
+        syms.testlist_gexp,
+        syms.dictsetmaker,
+        syms.argument,
+    }:
         return False
 
     if not any(
@@ -1583,7 +1804,7 @@ def is_unpacking_comprehension(node: LN) -> bool:
         return False
 
     first_child = node.children[0]
-    return first_child.type == syms.star_expr or first_child.type == token.DOUBLESTAR
+    return first_child.type in {syms.star_expr, token.STAR, token.DOUBLESTAR}
 
 
 def _contains_asexpr(node: Node | Leaf) -> bool:

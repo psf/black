@@ -11,6 +11,7 @@ import logging
 import os
 import signal
 import sys
+import tempfile
 import traceback
 from collections.abc import Iterable
 from concurrent.futures import Executor, ProcessPoolExecutor, ThreadPoolExecutor
@@ -50,7 +51,7 @@ def maybe_use_uvloop() -> asyncio.AbstractEventLoop:
 
 def cancel(tasks: Iterable[asyncio.Future[Any]]) -> None:
     """asyncio signal handler that cancels all `tasks` and reports to stderr."""
-    err("Aborted!")
+    err("Aborting...")
     for task in tasks:
         task.cancel()
 
@@ -75,6 +76,13 @@ def shutdown(loop: asyncio.AbstractEventLoop) -> None:
         loop.close()
 
 
+def cap_process_pool_workers(workers: int) -> int:
+    if sys.platform == "win32":
+        # Work around https://bugs.python.org/issue26903
+        workers = min(workers, 60)
+    return workers
+
+
 # diff-shades depends on being to monkeypatch this function to operate. I know it's
 # not ideal, but this shouldn't cause any issues ... hopefully. ~ichard26
 @mypyc_attr(patchable=True)
@@ -86,6 +94,7 @@ def reformat_many(
     report: Report,
     workers: int | None,
     no_cache: bool = False,
+    cache_dir: Path | None = None,
 ) -> None:
     """Reformat multiple files using a ProcessPoolExecutor."""
 
@@ -106,9 +115,7 @@ def reformat_many(
                 )
         else:
             workers = os.cpu_count() or 1
-    if sys.platform == "win32":
-        # Work around https://bugs.python.org/issue26903
-        workers = min(workers, 60)
+    workers = cap_process_pool_workers(workers)
     if getattr(sys, "frozen", False):
         # In frozen builds (e.g. PyInstaller), avoid spawning worker processes (i.e.
         # avoid using ProcessPoolExecutor) to prevent shutdown errors when workers
@@ -143,6 +150,7 @@ def reformat_many(
                 loop=loop,
                 executor=executor,
                 no_cache=no_cache,
+                cache_dir=cache_dir,
             )
         )
     finally:
@@ -154,6 +162,20 @@ def reformat_many(
             executor.shutdown()
 
 
+def _is_tempdir_too_long_for_unix_sockets() -> bool:
+    """Return True if temp directory path is too long for Unix domain sockets.
+
+    On POSIX systems, Unix domain sockets created by multiprocessing.Manager()
+    must fit within sockaddr_un.sun_path (104 bytes on macOS/BSD, 108 bytes on Linux).
+    multiprocessing adds ~35 characters (/pymp-XXXXXXXX/listener-YYYYYYYY).
+    """
+    if sys.platform == "win32":
+        return False
+    else:
+        max_socket_path_length = 108 if sys.platform.startswith("linux") else 104
+        return len(tempfile.gettempdir()) + 35 >= max_socket_path_length
+
+
 async def schedule_formatting(
     sources: set[Path],
     fast: bool,
@@ -163,6 +185,7 @@ async def schedule_formatting(
     loop: asyncio.AbstractEventLoop,
     executor: Executor,
     no_cache: bool = False,
+    cache_dir: Path | None = None,
 ) -> None:
     """Run formatting of `sources` in parallel using the provided `executor`.
 
@@ -171,11 +194,13 @@ async def schedule_formatting(
     `write_back`, `fast`, and `mode` options are passed to
     :func:`format_file_in_place`.
     """
-    cache = None if no_cache else Cache.read(mode)
-    if cache is not None and write_back not in (
-        WriteBack.DIFF,
-        WriteBack.COLOR_DIFF,
-    ):
+    if no_cache:
+        cache = None
+    elif cache_dir is None:
+        cache = Cache.read(mode)
+    else:
+        cache = Cache.read(mode, cache_dir)
+    if cache is not None:
         sources, cached = cache.filtered_cached(sources)
         for src in sorted(cached):
             report.done(src, Changed.CACHED)
@@ -189,8 +214,23 @@ async def schedule_formatting(
     if write_back in (WriteBack.DIFF, WriteBack.COLOR_DIFF):
         # For diff output, we need locks to ensure we don't interleave output
         # from different processes.
-        manager = Manager()
-        lock = manager.Lock()
+        if _is_tempdir_too_long_for_unix_sockets():
+            err(
+                "Cannot start multiprocessing manager for --diff because the temporary"
+                " directory path is too long for Unix domain sockets (AF_UNIX path"
+                " limit). Please set TMPDIR to a shorter path."
+            )
+            sys.exit(1)
+
+        try:
+            manager = Manager()
+            lock = manager.Lock()
+        except (OSError, EOFError) as e:
+            err(
+                f"Cannot start multiprocessing manager for --diff: {e}. "
+                "Please set TMPDIR to a shorter path."
+            )
+            sys.exit(1)
 
     try:
         tasks = {
@@ -201,36 +241,51 @@ async def schedule_formatting(
             ): src
             for src in sorted(sources)
         }
-        pending = tasks.keys()
+        pending = set(tasks)
         try:
             loop.add_signal_handler(signal.SIGINT, cancel, pending)
             loop.add_signal_handler(signal.SIGTERM, cancel, pending)
         except NotImplementedError:
             # There are no good alternatives for these on Windows.
             pass
+        # `asyncio.wait(..., return_when=FIRST_COMPLETED)` in a tight loop is
+        # quadratic in the number of files: every call re-registers completion
+        # callbacks on all pending tasks, so 10x the files means ~100x that
+        # bookkeeping (see #1951). A done callback per task costs O(1) per
+        # completion instead, and the queue preserves completion-order
+        # processing of results.
+        finished: asyncio.Queue[asyncio.Future[Any]] = asyncio.Queue()
+        for task in pending:
+            task.add_done_callback(finished.put_nowait)
         while pending:
-            done, _ = await asyncio.wait(pending, return_when=asyncio.FIRST_COMPLETED)
-            for task in done:
-                src = tasks.pop(task)
-                if task.cancelled():
-                    cancelled.append(task)
-                elif exc := task.exception():
-                    if report.verbose:
-                        traceback.print_exception(type(exc), exc, exc.__traceback__)
-                    report.failed(src, exc)
-                else:
-                    changed = Changed.YES if task.result() else Changed.NO
-                    # If the file was written back or was successfully checked as
-                    # well-formatted, store this information in the cache.
-                    if write_back is WriteBack.YES or (
-                        write_back is WriteBack.CHECK and changed is Changed.NO
-                    ):
-                        sources_to_cache.append(src)
-                    report.done(src, changed)
-        if cancelled:
-            await asyncio.gather(*cancelled, return_exceptions=True)
+            task = await finished.get()
+            pending.discard(task)
+            src = tasks.pop(task)
+            if task.cancelled():
+                cancelled.append(task)
+            elif exc := task.exception():
+                if report.verbose:
+                    traceback.print_exception(type(exc), exc, exc.__traceback__)
+                report.failed(src, exc)
+            else:
+                changed = Changed.YES if task.result() else Changed.NO
+                can_cache_unmodified = (
+                    write_back in (
+                        WriteBack.CHECK,
+                        WriteBack.DIFF,
+                        WriteBack.COLOR_DIFF,
+                    )
+                    and changed is Changed.NO
+                )
+                if write_back is WriteBack.YES or can_cache_unmodified:
+                    sources_to_cache.append(src)
+                report.done(src, changed)
         if sources_to_cache and not no_cache and cache is not None:
             cache.write(sources_to_cache)
+        if cancelled:
+            await asyncio.gather(*cancelled, return_exceptions=True)
+            # Some files were never formatted, so don't report the run as a success.
+            raise KeyboardInterrupt
     finally:
         if manager is not None:
             manager.shutdown()

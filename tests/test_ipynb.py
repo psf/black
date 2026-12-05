@@ -1,9 +1,9 @@
-import contextlib
 import pathlib
 import re
 from contextlib import AbstractContextManager
 from contextlib import ExitStack as does_not_raise
 from dataclasses import replace
+from unittest.mock import patch
 
 import pytest
 from click.testing import CliRunner
@@ -12,6 +12,7 @@ from pytest import MonkeyPatch
 from black import (
     Mode,
     NothingChanged,
+    _format_str_once,
     format_cell,
     format_file_contents,
     format_file_in_place,
@@ -25,8 +26,6 @@ from black.handle_ipynb_magics import (
 )
 from tests.util import DATA_DIR, get_case_path, read_jupyter_notebook
 
-with contextlib.suppress(ModuleNotFoundError):
-    import IPython
 pytestmark = pytest.mark.jupyter
 pytest.importorskip("IPython", reason="IPython is an optional dependency")
 pytest.importorskip("tokenize_rt", reason="tokenize-rt is an optional dependency")
@@ -88,6 +87,23 @@ def test_trailing_semicolon_noop() -> None:
         format_cell(src, fast=True, mode=JUPYTER_MODE)
 
 
+@pytest.mark.incompatible_with_mypyc
+def test_format_cell_formats_formatted_cell_once() -> None:
+    # A formatted cell is formatted once and needs no checks.
+    with (
+        patch("black._format_str_once", wraps=_format_str_once) as format_once,
+        patch("black.check_stability_and_equivalence") as check,
+    ):
+        with pytest.raises(NothingChanged):
+            format_cell('foo = "a";', fast=False, mode=JUPYTER_MODE)
+    assert format_once.call_count == 1
+    check.assert_not_called()
+    # A cell that changes is still checked.
+    with patch("black.check_stability_and_equivalence") as check:
+        assert format_cell('foo ="a";', fast=False, mode=JUPYTER_MODE) == 'foo = "a";'
+    check.assert_called_once()
+
+
 @pytest.mark.parametrize(
     "mode",
     [
@@ -144,6 +160,16 @@ def test_cell_magic_noop() -> None:
             id="Assignment after non-ASCII characters",
         ),
         pytest.param("env =  %env", "env = %env", id="Assignment to magic"),
+        pytest.param(
+            "files: list[str] =!ls",
+            "files: list[str] = !ls",
+            id="Annotated system assignment",
+        ),
+        pytest.param(
+            "home: str =  %env HOME",
+            "home: str = %env HOME",
+            id="Annotated assignment to environment variable",
+        ),
     ),
 )
 def test_magic(src: str, expected: str, mode: Mode) -> None:
@@ -164,15 +190,29 @@ def test_non_python_magics(src: str) -> None:
         format_cell(src, fast=True, mode=JUPYTER_MODE)
 
 
-@pytest.mark.skipif(
-    IPython.version_info < (8, 3),
-    reason="Change in how TransformerManager transforms this input",
-)
 def test_set_input() -> None:
     src = "a = b??"
-    expected = "??b"
-    result = format_cell(src, fast=True, mode=JUPYTER_MODE)
-    assert result == expected
+    with pytest.raises(NothingChanged):
+        format_cell(src, fast=True, mode=JUPYTER_MODE)
+
+
+@pytest.mark.parametrize(
+    "src",
+    (
+        pytest.param("str.split?\nx=1", id="Help after the object"),
+        pytest.param("str.split??\nx=1", id="Source after the object"),
+        pytest.param("str.*find*?\nx=1", id="Wildcard search"),
+        pytest.param(">>> x=1\n>>> print(x)", id="Python prompts"),
+        pytest.param("In [1]: x=1\n   ...: print(x)", id="IPython prompts"),
+        pytest.param(",print a b\nx=1", id="Auto-quoted call"),
+        pytest.param("/print 1\nx=1", id="Auto-parenthesized call"),
+    ),
+)
+def test_rewritten_ipython_syntax_noop(src: str) -> None:
+    # Black can only put back what IPython turns these into (`?str.split`,
+    # `%psearch str.*find*`, the code without prompts, `print("a", "b")`, ...).
+    with pytest.raises(NothingChanged):
+        format_cell(src, fast=True, mode=JUPYTER_MODE)
 
 
 def test_input_already_contains_transformed_magic() -> None:
@@ -181,10 +221,94 @@ def test_input_already_contains_transformed_magic() -> None:
         format_cell(src, fast=True, mode=JUPYTER_MODE)
 
 
+@pytest.mark.parametrize(
+    "src, expected",
+    (
+        pytest.param(
+            "%matplotlib inline\nget_ipython().register_magics(MyMagics)\n'foo'",
+            '%matplotlib inline\nget_ipython().register_magics(MyMagics)\n"foo"',
+            id="Non-magic expression with non-string arg",
+        ),
+        pytest.param(
+            "%matplotlib inline\nget_ipython().clear_output(wait=True)\n'foo'",
+            '%matplotlib inline\nget_ipython().clear_output(wait=True)\n"foo"',
+            id="Non-magic expression with keyword arg",
+        ),
+        pytest.param(
+            "%matplotlib inline\nx = get_ipython().ev('1+1')",
+            '%matplotlib inline\nx = get_ipython().ev("1+1")',
+            id="Non-magic assignment with string arg",
+        ),
+        pytest.param(
+            "%matplotlib inline\nx:int=get_ipython().ev(expr)",
+            "%matplotlib inline\nx: int = get_ipython().ev(expr)",
+            id="Non-magic annotated assignment with non-string arg",
+        ),
+        pytest.param(
+            "%%time\nget_ipython().register_magics(MyMagics)\n"
+            "x = get_ipython().ev('1+1')",
+            "%%time\nget_ipython().register_magics(MyMagics)\n"
+            'x = get_ipython().ev("1+1")',
+            id="Cell magic with non-magic get_ipython calls",
+        ),
+    ),
+)
+def test_non_magic_get_ipython_calls(src: str, expected: str) -> None:
+    assert format_cell(src, fast=False, mode=JUPYTER_MODE) == expected
+
+
+def test_bare_question_mark_usage_noop() -> None:
+    # IPython transforms standalone `?` into `get_ipython().show_usage()`, which
+    # cannot be round-tripped back to `?` and must still be skipped safely.
+    with pytest.raises(NothingChanged):
+        format_cell("?\nx=1", fast=True, mode=JUPYTER_MODE)
+
+
 def test_magic_noop() -> None:
     src = "ls = !ls"
     with pytest.raises(NothingChanged):
         format_cell(src, fast=True, mode=JUPYTER_MODE)
+
+
+@pytest.mark.parametrize("fast", [True, False])
+@pytest.mark.parametrize(
+    "src",
+    (
+        pytest.param(
+            "installed_packages_in_this_environment = !pip list --format=freeze"
+            " --disable-pip-version-check",
+            id="System assignment",
+        ),
+        pytest.param(
+            "benchmark_result_for_the_training_loop = %timeit -o"
+            " train_model(dataset, epochs=10, batch_size=32)",
+            id="Line magic assignment",
+        ),
+        pytest.param(
+            "if True:\n    installed_packages_in_this_environment = !pip list"
+            " --format=freeze --disable-pip-version-check",
+            id="Indented system assignment",
+        ),
+        pytest.param(
+            "installed_packages_in_this_environment: list[str] = !pip list"
+            " --format=freeze --disable-pip-version-check",
+            id="Annotated system assignment",
+        ),
+    ),
+)
+def test_long_magic_assignment_is_not_wrapped_in_parentheses(
+    src: str, fast: bool
+) -> None:
+    # Wrapping the masked right-hand side in parentheses would put the magic
+    # inside them, where IPython no longer recognises it.
+    with pytest.raises(NothingChanged):
+        format_cell(src, fast=fast, mode=JUPYTER_MODE)
+
+
+def test_unmask_cell_raises_when_magic_is_no_longer_recognised() -> None:
+    replacement = Replacement(mask='b"dead"', src="!ls")
+    with pytest.raises(NothingChanged):
+        unmask_cell(f"x = (\n    {replacement.mask}\n)", [replacement])
 
 
 def test_cell_magic_with_magic() -> None:
@@ -295,6 +419,22 @@ def test_multiline_no_magic() -> None:
 
 def test_cell_magic_with_invalid_body() -> None:
     src = "%%time\nif True"
+    with pytest.raises(NothingChanged):
+        format_cell(src, fast=True, mode=JUPYTER_MODE)
+
+
+@pytest.mark.parametrize(
+    "src",
+    (
+        pytest.param("x = (1,", id="Unclosed bracket"),
+        pytest.param('x = """abc', id="Unterminated triple-quoted string"),
+        pytest.param("if x:\n    a = 1\n  b = 2", id="Inconsistent dedent"),
+        pytest.param('!find . -name "*.pyc" -exec rm {} \\;', id="Backslash in shell"),
+        pytest.param("%cd C:\\Users\\me", id="Windows path in magic"),
+        pytest.param("!echo don't panic", id="Apostrophe in shell"),
+    ),
+)
+def test_cell_that_cant_be_tokenized_noop(src: str) -> None:
     with pytest.raises(NothingChanged):
         format_cell(src, fast=True, mode=JUPYTER_MODE)
 
@@ -544,6 +684,35 @@ def test_ipynb_flag(tmp_path: pathlib.Path) -> None:
     assert expected in result.output
 
 
+def test_line_ranges_with_ipynb_file(tmp_path: pathlib.Path) -> None:
+    # Notebooks detected by their extension can't use --line-ranges either.
+    nb = get_case_path("jupyter", "notebook_trailing_newline.ipynb")
+    tmp_nb = tmp_path / "notebook.ipynb"
+    tmp_nb.write_bytes(nb.read_bytes())
+    result = runner.invoke(
+        main, [str(tmp_nb), "--line-ranges=1-1", f"--config={EMPTY_CONFIG}"]
+    )
+    assert result.exit_code == 1
+    assert "Cannot use --line-ranges with ipynb files." in result.output
+    assert tmp_nb.read_bytes() == nb.read_bytes()
+
+
+def test_line_ranges_with_ipynb_stdin_filename() -> None:
+    nb = get_case_path("jupyter", "notebook_trailing_newline.ipynb")
+    result = runner.invoke(
+        main,
+        [
+            "-",
+            "--stdin-filename=notebook.ipynb",
+            "--line-ranges=1-1",
+            f"--config={EMPTY_CONFIG}",
+        ],
+        input=nb.read_bytes(),
+    )
+    assert result.exit_code == 1
+    assert "Cannot use --line-ranges with ipynb files." in result.output
+
+
 def test_ipynb_and_pyi_flags() -> None:
     nb = get_case_path("jupyter", "notebook_trailing_newline.ipynb")
     result = runner.invoke(
@@ -568,3 +737,19 @@ def test_unable_to_replace_magics(monkeypatch: MonkeyPatch) -> None:
         AssertionError, match="Black was not able to replace IPython magic"
     ):
         format_cell(src, fast=True, mode=JUPYTER_MODE)
+
+
+def test_stdin_crlf_without_trailing_newline() -> None:
+    # Notebooks saved on Windows use CRLF endings and often lack a final newline,
+    # so the trailing-newline fixup in `format_stdin_to_stdout()` runs. stdout is
+    # written with newline translation, so the fixup must add "\n" rather than the
+    # detected "\r\n", which used to produce "\r\r\n".
+    nb = get_case_path("jupyter", "notebook_without_changes.ipynb")
+    contents = nb.read_text(encoding="utf8").rstrip("\n").replace("\n", "\r\n")
+    result = runner.invoke(
+        main,
+        ["-", "--ipynb", f"--config={EMPTY_CONFIG}"],
+        input=contents.encode(),
+    )
+    assert result.exit_code == 0
+    assert result.stdout_bytes == contents.encode() + b"\r\n"

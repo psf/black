@@ -3,23 +3,17 @@
 import hashlib
 import os
 import pickle
-import sys
 import tempfile
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import NamedTuple
+from typing import NamedTuple, Self
 
 from platformdirs import user_cache_dir
 
 from _black_version import version as __version__
 from black.mode import Mode
 from black.output import err
-
-if sys.version_info >= (3, 11):
-    from typing import Self
-else:
-    from typing_extensions import Self
 
 
 class FileData(NamedTuple):
@@ -28,19 +22,20 @@ class FileData(NamedTuple):
     hash: str
 
 
-def get_cache_dir() -> Path:
+def get_cache_dir(cache_dir: Path | None = None) -> Path:
     """Get the cache directory used by black.
 
-    Users can customize this directory on all systems using `BLACK_CACHE_DIR`
-    environment variable. By default, the cache directory is the user cache directory
-    under the black application.
+    Users can customize this directory directly or, on all systems, using the
+    `BLACK_CACHE_DIR` environment variable. By default, the cache directory is the
+    user cache directory under the black application.
 
     This result is immediately set to a constant `black.cache.CACHE_DIR` as to avoid
     repeated calls.
     """
     # NOTE: Function mostly exists as a clean way to test getting the cache directory.
     default_cache_dir = user_cache_dir("black")
-    cache_dir = Path(os.environ.get("BLACK_CACHE_DIR", default_cache_dir))
+    if cache_dir is None:
+        cache_dir = Path(os.environ.get("BLACK_CACHE_DIR", default_cache_dir))
     cache_dir = cache_dir / __version__
     return cache_dir
 
@@ -48,8 +43,8 @@ def get_cache_dir() -> Path:
 CACHE_DIR = get_cache_dir()
 
 
-def get_cache_file(mode: Mode) -> Path:
-    return CACHE_DIR / f"cache.{mode.get_cache_key()}.pickle"
+def get_cache_file(mode: Mode, cache_dir: Path) -> Path:
+    return cache_dir / f"cache.{mode.get_cache_key()}.pickle"
 
 
 @dataclass
@@ -59,13 +54,13 @@ class Cache:
     file_data: dict[str, FileData] = field(default_factory=dict)
 
     @classmethod
-    def read(cls, mode: Mode) -> Self:
+    def read(cls, mode: Mode, cache_dir: Path = CACHE_DIR) -> Self:
         """Read the cache if it exists and is well-formed.
 
         If it is not well-formed, the call to write later should
         resolve the issue.
         """
-        cache_file = get_cache_file(mode)
+        cache_file = get_cache_file(mode, cache_dir)
         try:
             exists = cache_file.exists()
         except OSError as e:
@@ -75,18 +70,18 @@ class Cache:
         if not exists:
             return cls(mode, cache_file)
 
-        with cache_file.open("rb") as fobj:
-            try:
+        try:
+            with cache_file.open("rb") as fobj:
                 data: dict[str, tuple[float, int, str]] = pickle.load(fobj)
                 file_data = {k: FileData(*v) for k, v in data.items()}
-            except (
-                pickle.UnpicklingError,
-                EOFError,
-                ValueError,
-                IndexError,
-                PermissionError,
-            ):
-                return cls(mode, cache_file)
+        except (
+            pickle.UnpicklingError,
+            EOFError,
+            ValueError,
+            IndexError,
+            OSError,
+        ):
+            return cls(mode, cache_file)
 
         return cls(mode, cache_file, file_data)
 
@@ -142,7 +137,7 @@ class Cache:
             **{str(src.resolve()): Cache.get_file_data(src) for src in sources}
         )
         try:
-            CACHE_DIR.mkdir(parents=True, exist_ok=True)
+            self.cache_file.parent.mkdir(parents=True, exist_ok=True)
             with tempfile.NamedTemporaryFile(
                 dir=str(self.cache_file.parent), delete=False
             ) as f:

@@ -10,16 +10,21 @@ from black.mode import Mode, Preview
 from black.nodes import (
     BRACKETS,
     CLOSING_BRACKETS,
+    COMPARATORS,
+    MATH_OPERATORS,
     OPENING_BRACKETS,
     STANDALONE_COMMENT,
     TEST_DESCENDANTS,
     child_towards,
     first_leaf,
     is_docstring,
+    is_generator,
     is_import,
     is_multiline_string,
+    is_one_element_subscript,
     is_one_sequence_between,
     is_one_tuple,
+    is_tuple,
     is_type_comment,
     is_type_ignore_comment,
     is_with_or_async_with_stmt,
@@ -94,14 +99,14 @@ class Line:
                 if self.has_magic_trailing_comma(leaf):
                     self.magic_trailing_comma = leaf
             elif self.has_magic_trailing_comma(leaf) and not (
-                # A one-element tuple's trailing comma is syntactically required,
-                # not magic, so it must never be removed. This is normally caught
-                # by has_magic_trailing_comma, but that check misses the tuple
-                # when its opening bracket was split onto an earlier line (for
-                # example by a standalone comment inside the tuple), so verify
-                # against the tree here before dropping the comma.
+                # The trailing comma of a one-element tuple or subscript is
+                # syntactically required, not magic, so it must never be removed.
+                # This is normally caught by has_magic_trailing_comma, but that
+                # check misses it when the opening bracket was split onto an
+                # earlier line (for example by a standalone comment inside the
+                # brackets), so verify against the tree here before dropping it.
                 leaf.parent is not None
-                and is_one_tuple(leaf.parent)
+                and (is_one_tuple(leaf.parent) or is_one_element_subscript(leaf.parent))
             ):
                 self.remove_trailing_comma()
         if not self.append_comment(leaf):
@@ -206,18 +211,6 @@ class Line:
         )
 
     @property
-    def _is_triple_quoted_string(self) -> bool:
-        """Is the line a triple quoted string?"""
-        if not self or self.leaves[0].type != token.STRING:
-            return False
-        value = self.leaves[0].value
-        if value.startswith(('"""', "'''")):
-            return True
-        if value.startswith(("r'''", 'r"""', "R'''", 'R"""')):
-            return True
-        return False
-
-    @property
     def is_docstring(self) -> bool:
         """Is the line a docstring?"""
         return bool(self) and is_docstring(self.leaves[0])
@@ -272,6 +265,9 @@ class Line:
             leaf_list = list(leaf_group_iterator)
             if len(leaf_list) == 1:
                 continue
+            if leaf_list[-1] is self.leaves[-1] and any(self.comments.values()):
+                # Joining the line would print its comments after these strings.
+                return True
             for leaf in leaf_list:
                 if self.comments_after(leaf):
                     return True
@@ -313,6 +309,24 @@ class Line:
 
         return False
 
+    def contains_multiple_type_ignores_at_current_depth(self) -> bool:
+        # Count real brackets instead of using `leaf.bracket_depth`, which is also
+        # raised for loop variables and lambda parameters.
+        count = 0
+        depth = 0
+        for leaf in self.leaves:
+            if leaf.type in CLOSING_BRACKETS:
+                depth -= 1
+            if depth == 0:
+                for comment in self.comments_after(leaf):
+                    if is_type_ignore_comment(comment, mode=self.mode):
+                        count += 1
+                        if count > 1:
+                            return True
+            if leaf.type in OPENING_BRACKETS:
+                depth += 1
+        return False
+
     def contains_unsplittable_type_ignore(self) -> bool:
         if not self.leaves:
             return False
@@ -335,7 +349,7 @@ class Line:
             (leaf.lineno for leaf in reversed(self.leaves) if leaf.lineno != 0), 0
         )
 
-        if first_line == last_line:
+        if first_line == last_line and first_line != 0:
             # We look at the last two leaves since a comma or an
             # invisible paren could have been added at the end of the
             # line.
@@ -417,16 +431,15 @@ class Line:
             and last_leaf.parent
             and len(list(last_leaf.parent.leaves())) <= 3
             and not is_type_comment(comment, mode=self.mode)
+            and not self.contains_standalone_comments()
         ):
             # Comments on an optional parens wrapping a single leaf should belong to
             # the wrapped node except if it's a type comment. Pinning the comment like
-            # this avoids unstable formatting caused by comment migration.
-            if len(self.leaves) < 2:
-                comment.type = STANDALONE_COMMENT
-                comment.prefix = ""
-                return False
-
-            last_leaf = self.leaves[-2]
+            # this avoids unstable formatting caused by comment migration. If the
+            # parens contain standalone comments they are going to stay visible, so
+            # the comment belongs to the closing paren, as it was written.
+            if len(self.leaves) >= 2:
+                last_leaf = self.leaves[-2]
         self.comments.setdefault(id(last_leaf), []).append(comment)
         return True
 
@@ -514,9 +527,14 @@ class Line:
         first = next(leaves)
         res = f"{first.prefix}{indent}{first.value}"
         res += "".join(str(leaf) for leaf in leaves)
-        comments_iter = itertools.chain.from_iterable(self.comments.values())
-        comments = [str(comment) for comment in comments_iter]
-        res += "".join(comments)
+        comments = list(itertools.chain.from_iterable(self.comments.values()))
+        if len(comments) > 1:
+            # Python only recognizes a `# type: ignore` at the start of a comment, so
+            # it has to come first when comments from several lines end up on one.
+            comments.sort(
+                key=lambda comment: not is_type_ignore_comment(comment, mode=self.mode)
+            )
+        res += "".join(str(comment) for comment in comments)
 
         return res + "\n"
 
@@ -605,6 +623,10 @@ class EmptyLineTracker:
         if not isinstance(funcdef, Node) or funcdef.type != syms.funcdef:
             return None
         # Grammar: funcdef = 'def' NAME parameters ':' ...
+        # `# fmt: skip` turns the leaves of a one-line definition into a
+        # STANDALONE_COMMENT, so there may be no name left to read.
+        if len(funcdef.children) < 2 or funcdef.children[1].type != token.NAME:
+            return None
         name_node = funcdef.children[1]
         assert isinstance(name_node, Leaf)
         return name_node.value
@@ -1014,11 +1036,20 @@ class EmptyLineTracker:
             # The blank lines that terminate a `# fmt: off` region live in the
             # prefix of the `# fmt: on` comment, not in the verbatim block, so
             # capping them here would edit formatting that was opted out of.
-            if not current_line.is_fmt_pass_converted() and not (
-                first_leaf.type == STANDALONE_COMMENT
-                and contains_fmt_directive(first_leaf.value, FMT_ON)
-                and self.previous_line is not None
-                and self.previous_line.is_fmt_pass_converted()
+            # Likewise for a comment kept from the prefix of a line outside
+            # --line-ranges.
+            if (
+                not current_line.is_fmt_pass_converted()
+                and not (
+                    first_leaf.type == STANDALONE_COMMENT
+                    and contains_fmt_directive(first_leaf.value, FMT_ON)
+                    and self.previous_line is not None
+                    and self.previous_line.is_fmt_pass_converted()
+                )
+                and not (
+                    current_line.is_comment
+                    and first_leaf.line_ranges_selected is not None
+                )
             ):
                 before = min(before, max_allowed)
             first_leaf.prefix = ""
@@ -1158,6 +1189,7 @@ class EmptyLineTracker:
             and current_line.is_fmt_pass_converted(
                 first_leaf_matches=lambda leaf: leaf.value == "class"
             )
+            and current_line.leaves[0].line_ranges_selected is None
         ):
             return 2, 0
 
@@ -1166,12 +1198,21 @@ class EmptyLineTracker:
             and self.previous_line.depth == 0
             and current_line.depth == 0
             and not current_line.is_import
-            and not current_line.is_fmt_pass_converted(first_leaf_matches=is_import)
+            and not current_line.is_fmt_pass_converted()
         ):
             return 1, 0
 
         if (
-            self.previous_line.is_import
+            (
+                self.previous_line.is_import
+                or (
+                    self.previous_line.is_fmt_pass_converted(
+                        first_leaf_matches=is_import
+                    )
+                    and self.previous_line.leaves[0].line_ranges_selected is not None
+                    and not current_line.is_comment
+                )
+            )
             and not current_line.is_import
             and not current_line.is_fmt_pass_converted(first_leaf_matches=is_import)
             and depth == self.previous_line.depth
@@ -1296,7 +1337,14 @@ class EmptyLineTracker:
             newlines = 1 if current_line.depth else 2
             # If a user has left no space after a dummy implementation, don't insert
             # new lines. This is useful for instance for @overload or Protocols.
-            if self.previous_line.is_stub_def and not user_had_newline:
+            if (
+                self.previous_line.is_stub_def
+                and not user_had_newline
+                and (
+                    Preview.blank_line_after_stub_method not in self.mode
+                    or self.previous_line.depth == current_line.depth
+                )
+            ):
                 newlines = 0
         if comment_to_add_newlines is not None:
             previous_block = comment_to_add_newlines.previous_block
@@ -1341,7 +1389,8 @@ def append_leaves(
     # formatting pass).
     search_start: dict[int, int] = {}
     for old_leaf in leaves:
-        new_leaf = Leaf(old_leaf.type, old_leaf.value)
+        new_leaf = old_leaf.clone()
+        new_leaf.prefix = ""
         parent = old_leaf.parent
         if parent is not None:
             children = parent.children
@@ -1430,7 +1479,11 @@ def is_line_short_enough(line: Line, *, mode: Mode, line_str: str = "") -> bool:
 
         if is_multiline_string(leaf):
             if leaf.parent and (
-                leaf.parent.type == syms.test
+                (
+                    leaf.parent.type in {syms.test, syms.dictsetmaker}
+                    if Preview.wrap_long_dict_values_in_parens in mode
+                    else leaf.parent.type == syms.test
+                )
                 or (leaf.parent.parent and leaf.parent.parent.type == syms.dictsetmaker)
             ):
                 # Keep ternary and dictionary values parenthesized
@@ -1520,6 +1573,84 @@ def _is_annotated_assignment(head: Line) -> bool:
     return False
 
 
+def is_symmetric_collection_binop(line: Line, line_length: int) -> bool:
+    """Is `line` a binary operation between single-line collection displays?"""
+    if len(line.bracket_tracker.delimiters) != 1:
+        return False
+
+    # Delimiters is keyed by leaf ID, not line position.
+    delimiter_id = next(iter(line.bracket_tracker.delimiters))
+    try:
+        left_closing_index = next(
+            index for index, leaf in enumerate(line.leaves) if id(leaf) == delimiter_id
+        )
+    except StopIteration:
+        return False
+
+    # Math operators are split *before* the delimiter, so BracketTracker keys
+    # them by the preceding leaf.
+    delimiter_index = left_closing_index + 1
+    if delimiter_index >= len(line.leaves) - 1:
+        return False
+
+    first = line.leaves[0]
+    left_closing = line.leaves[left_closing_index]
+    delimiter = line.leaves[delimiter_index]
+    right_opening = line.leaves[delimiter_index + 1]
+    last = line.leaves[-1]
+
+    collection_display = {
+        (token.LSQB, token.RSQB),
+        (token.LPAR, token.RPAR),
+        (token.LBRACE, token.RBRACE),
+    }
+
+    def is_collection_display(opening: Leaf, closing: Leaf) -> bool:
+        if (opening.type, closing.type) not in collection_display:
+            return False
+        return opening.type != token.LPAR or (
+            opening.parent is not None
+            and is_tuple(opening.parent)
+            and not is_generator(opening.parent)
+        )
+
+    if (
+        not is_collection_display(first, left_closing)
+        or not is_collection_display(right_opening, last)
+        or delimiter.type not in MATH_OPERATORS | COMPARATORS
+        or left_closing.opening_bracket is not first
+        or last.opening_bracket is not right_opening
+    ):
+        return False
+
+    # Keep the existing asymmetric split when either display is already forced
+    # to split by a magic trailing comma.
+    if line.mode.magic_trailing_comma and (
+        line.leaves[left_closing_index - 1].type == token.COMMA
+        or line.leaves[-2].type == token.COMMA
+    ):
+        return False
+
+    def rendered_width(start: int, end: int) -> int | None:
+        leaves = line.leaves[start:end]
+        rendered = "    " * line.depth
+        # End-of-line comments do not determine whether the operand itself fits.
+        for index, leaf in enumerate(leaves):
+            rendered += leaf.value if index == 0 else str(leaf)
+        if "\n" in rendered:
+            return None
+        return str_width(rendered)
+
+    left_width = rendered_width(0, delimiter_index)
+    right_width = rendered_width(delimiter_index, len(line.leaves))
+    return (
+        left_width is not None
+        and right_width is not None
+        and left_width <= line_length
+        and right_width <= line_length
+    )
+
+
 def can_omit_invisible_parens(
     rhs: RHSResult,
     line_length: int,
@@ -1532,6 +1663,25 @@ def can_omit_invisible_parens(
     are too long.
     """
     line = rhs.body
+
+    # Keep type ignores on the body and closing paren on separate physical lines.
+    if any(
+        is_type_ignore_comment(comment, mode=mode)
+        for comment in line.comments_after(line.leaves[-1])
+    ) and any(
+        is_type_ignore_comment(comment, mode=mode)
+        for comment in rhs.tail.comments_after(rhs.closing_bracket)
+    ):
+        return False
+
+    # Multiple type ignores must stay on separate physical lines. Keeping the
+    # optional parens gives the line transformer a safe place to split them.
+    if (
+        line.contains_multiple_type_ignores_at_current_depth()
+        and not line.bracket_tracker.delimiters
+        and any(leaf.type == token.DOT for leaf in line.leaves)
+    ):
+        return False
 
     # Don't omit optional parens when the opening paren carries an inline comment.
     # Omitting them re-parents the comment onto a different leaf after the next
@@ -1645,6 +1795,13 @@ def can_omit_invisible_parens(
             # the with statement. `rhs.head` is the `with (` part on the previous
             # line.
             return False
+        if (
+            Preview.symmetric_collection_operations in mode
+            and is_symmetric_collection_binop(line, line_length)
+        ):
+            # Retaining the optional parentheses lets the delimiter splitter put
+            # each display operand on its own line instead of exploding just one.
+            return False
         # Otherwise it may also read better, but we don't do it today and requires
         # careful considerations for all possible cases. See
         # https://github.com/psf/black/issues/2156.
@@ -1676,9 +1833,7 @@ def can_omit_invisible_parens(
         or (
             # don't use indexing for omitting optional parentheses;
             # it looks weird
-            last.type == token.RSQB
-            and last.parent
-            and last.parent.type != syms.trailer
+            last.type == token.RSQB and last.parent and last.parent.type != syms.trailer
         )
     ):
         if penultimate.type in OPENING_BRACKETS:

@@ -9,7 +9,7 @@ _DEFAULT_HEADERS = {"Content-Type": "text/plain; charset=utf-8"}
 class BlackDClient:
     def __init__(
         self,
-        url: StrOrURL = "http://localhost:9090",
+        url: StrOrURL = "http://localhost:45484",
         line_length: int | None = None,
         skip_source_first_line: bool = False,
         skip_string_normalization: bool = False,
@@ -41,7 +41,7 @@ class BlackDClient:
         :param diff: True to enable diff mode.
             Corresponds to the ``--diff`` CLI option.
         :param headers: A dictionary of additional custom headers to send with
-            the request.
+            the request. The body uses the Content-Type charset, defaulting to UTF-8.
         """
         self.url = url
         self.headers = _DEFAULT_HEADERS.copy()
@@ -64,15 +64,32 @@ class BlackDClient:
             self.headers["X-Diff"] = "yes"
 
         if headers is not None:
-            self.headers.update(headers)
+            for name, value in headers.items():
+                if name.lower() == "content-type":
+                    name = "Content-Type"
+                self.headers[name] = value
+
+    def _wants_diff(self) -> bool:
+        # blackd enables diff mode for any non-empty X-Diff header, whatever its case
+        return any(
+            name.lower() == "x-diff" and bool(value)
+            for name, value in self.headers.items()
+        )
 
     async def format_code(self, unformatted_code: str) -> str:
         async with aiohttp.ClientSession() as session:
             async with session.post(
-                self.url, headers=self.headers, data=unformatted_code.encode("utf-8")
+                self.url,
+                headers=self.headers,
+                data=aiohttp.payload.StringPayload(
+                    unformatted_code, content_type=self.headers["Content-Type"]
+                ),
             ) as response:
                 if response.status == 204:
                     # Input is already well-formatted
+                    if self._wants_diff():
+                        # Nothing changed, so the diff is empty
+                        return ""
                     return unformatted_code
                 elif response.status == 200:
                     # Formatting was needed

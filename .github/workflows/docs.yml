@@ -2,10 +2,18 @@ name: docs
 
 on:
   push:
-    paths: ["docs/**", "src/**", "pyproject.toml", ".github/workflows/docs.yml"]
+    paths:
+      - docs/**
+      - src/**
+      - pyproject.toml
+      - .github/workflows/docs.yml
 
   pull_request:
-    paths: ["docs/**", "src/**", "pyproject.toml", ".github/workflows/docs.yml"]
+    paths:
+      - docs/**
+      - src/**
+      - pyproject.toml
+      - .github/workflows/docs.yml
 
 permissions:
   contents: read
@@ -15,13 +23,6 @@ env:
 
 jobs:
   docs:
-    # We want to run on external PRs, but not on our own internal PRs as they'll be run
-    # by the push to the branch. Without this if check, checks are duplicated since
-    # internal PRs match both the push and pull_request events.
-    if:
-      github.event_name == 'push' || github.event.pull_request.head.repo.full_name !=
-      github.repository
-
     strategy:
       fail-fast: false
       matrix:
@@ -34,7 +35,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.15"
           allow-prereleases: true

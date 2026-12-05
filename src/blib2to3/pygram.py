@@ -11,12 +11,6 @@ from typing import Union
 from .pgen2 import driver
 from .pgen2.grammar import Grammar
 
-# Moved into initialize because mypyc can't handle __file__ (XXX bug)
-# # The grammar file
-# _GRAMMAR_FILE = os.path.join(os.path.dirname(__file__), "Grammar.txt")
-# _PATTERN_GRAMMAR_FILE = os.path.join(os.path.dirname(__file__),
-#                                      "PatternGrammar.txt")
-
 
 class Symbols:
     def __init__(self, grammar: Grammar) -> None:
@@ -112,6 +106,7 @@ class _python_symbols(Symbols):
     star_expr: int
     stmt: int
     subscript: int
+    subscript_star: int
     subscriptlist: int
     suite: int
     term: int
@@ -167,7 +162,9 @@ python_symbols: _python_symbols
 pattern_symbols: _pattern_symbols
 
 
-def initialize(cache_dir: Union[str, "os.PathLike[str]", None] = None) -> None:
+def initialize(
+    cache_dir: Union[str, "os.PathLike[str]", None] = None, *, save: bool = True
+) -> None:
     global python_grammar
     global python_grammar_async_keywords
     global python_grammar_soft_keywords
@@ -176,12 +173,13 @@ def initialize(cache_dir: Union[str, "os.PathLike[str]", None] = None) -> None:
     global pattern_symbols
 
     # The grammar file
+    # Moved here because mypyc can't handle __file__ (XXX bug)
     _GRAMMAR_FILE = os.path.join(os.path.dirname(__file__), "Grammar.txt")
     _PATTERN_GRAMMAR_FILE = os.path.join(
         os.path.dirname(__file__), "PatternGrammar.txt"
     )
 
-    python_grammar = driver.load_packaged_grammar(_GRAMMAR_FILE, cache_dir)
+    python_grammar = driver.load_packaged_grammar(_GRAMMAR_FILE, cache_dir, save=save)
     assert "print" not in python_grammar.keywords
     assert "exec" not in python_grammar.keywords
 
@@ -203,5 +201,7 @@ def initialize(cache_dir: Union[str, "os.PathLike[str]", None] = None) -> None:
     python_grammar_soft_keywords.soft_keywords = soft_keywords
     python_grammar_soft_keywords.version = (3, 10)
 
-    pattern_grammar = driver.load_packaged_grammar(_PATTERN_GRAMMAR_FILE, cache_dir)
+    pattern_grammar = driver.load_packaged_grammar(
+        _PATTERN_GRAMMAR_FILE, cache_dir, save=save
+    )
     pattern_symbols = _pattern_symbols(pattern_grammar)

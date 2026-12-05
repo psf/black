@@ -1,27 +1,17 @@
-import io
 import os
 import sys
+import tomllib
 from collections.abc import Iterable, Iterator, Sequence
 from functools import lru_cache
 from pathlib import Path
 from re import Pattern
-from typing import TYPE_CHECKING, Any, Union
+from typing import TYPE_CHECKING, Any, TextIO, Union
 
 from mypy_extensions import mypyc_attr
 from packaging.specifiers import InvalidSpecifier, Specifier, SpecifierSet
 from packaging.version import InvalidVersion, Version
 from pathspec import GitIgnoreSpec
 from pathspec.patterns.gitignore import GitIgnorePatternError
-
-if sys.version_info >= (3, 11):
-    try:
-        import tomllib
-    except ImportError:
-        # Help users on older alphas
-        if not TYPE_CHECKING:
-            import tomli as tomllib
-else:
-    import tomli as tomllib
 
 from black.handle_ipynb_magics import jupyter_dependencies_are_installed
 from black.mode import TargetVersion
@@ -45,7 +35,7 @@ def _cached_resolve(path: Path) -> Path:
 
 def find_project_root(
     srcs: Sequence[str | Path], stdin_filename: str | None = None
-) -> tuple[Path, str]:
+) -> tuple[Path | None, str | None]:
     """Return a directory containing .git, .hg, or pyproject.toml.
 
     pyproject.toml files are only considered if they contain a [tool.black]
@@ -56,6 +46,10 @@ def find_project_root(
 
     If no directory in the tree contains a marker that would specify it's the
     project root, the root of the file system is returned.
+
+    If the sources share no common parent at all (for example, they live on
+    different drives on Windows), there is no project root and
+    ``(None, None)`` is returned.
 
     Returns a two-tuple with the first element as the project root path and
     the second element as a string describing the method by which the
@@ -74,8 +68,17 @@ def find_project_root(
     return _find_project_root_cached(resolved_srcs)
 
 
+def is_filesystem_root(path: Path) -> bool:
+    """Return whether ``path`` resolves to the root of its filesystem."""
+    try:
+        resolved = path.resolve()
+    except (OSError, RuntimeError):
+        return False
+    return resolved == resolved.parent
+
+
 @lru_cache
-def _find_project_root_cached(srcs: tuple[str, ...]) -> tuple[Path, str]:
+def _find_project_root_cached(srcs: tuple[str, ...]) -> tuple[Path | None, str | None]:
     path_srcs = [Path(src) for src in srcs]
 
     # A list of lists of parents for each 'src'. 'src' is included as a
@@ -84,10 +87,10 @@ def _find_project_root_cached(srcs: tuple[str, ...]) -> tuple[Path, str]:
         list(path.parents) + ([path] if path.is_dir() else []) for path in path_srcs
     ]
 
-    common_base = max(
-        set.intersection(*(set(parents) for parents in src_parents)),
-        key=lambda path: path.parts,
-    )
+    common_parents = set.intersection(*(set(parents) for parents in src_parents))
+    if not common_parents:
+        return None, None
+    common_base = max(common_parents, key=lambda path: path.parts)
 
     for directory in (common_base, *common_base.parents):
         if (directory / ".git").exists():
@@ -97,8 +100,12 @@ def _find_project_root_cached(srcs: tuple[str, ...]) -> tuple[Path, str]:
             return directory, ".hg directory"
 
         if (directory / "pyproject.toml").is_file():
-            pyproject_toml = _load_toml(directory / "pyproject.toml")
-            if "black" in pyproject_toml.get("tool", {}):
+            try:
+                pyproject_toml = _load_toml(directory / "pyproject.toml")
+            except (OSError, tomllib.TOMLDecodeError, UnicodeDecodeError):
+                return directory, "pyproject.toml"
+            tool = pyproject_toml.get("tool", {})
+            if isinstance(tool, dict) and "black" in tool:
                 return directory, "pyproject.toml"
 
     return directory, "file system root"
@@ -109,9 +116,10 @@ def find_pyproject_toml(
 ) -> str | None:
     """Find the absolute filepath to a pyproject.toml if it exists"""
     path_project_root, _ = find_project_root(path_search_start, stdin_filename)
-    path_pyproject_toml = path_project_root / "pyproject.toml"
-    if path_pyproject_toml.is_file():
-        return str(path_pyproject_toml)
+    if path_project_root is not None:
+        path_pyproject_toml = path_project_root / "pyproject.toml"
+        if path_pyproject_toml.is_file():
+            return str(path_pyproject_toml)
 
     try:
         path_user_pyproject_toml = find_user_pyproject_toml()
@@ -130,10 +138,15 @@ def find_pyproject_toml(
 def parse_pyproject_toml(path_config: str) -> dict[str, Any]:
     """Parse a pyproject toml file, pulling out relevant parts for Black.
 
-    If parsing fails, will raise a tomllib.TOMLDecodeError.
+    If parsing fails or the Black configuration is not a table, raises ValueError.
     """
     pyproject_toml = _load_toml(path_config)
-    config: dict[str, Any] = pyproject_toml.get("tool", {}).get("black", {})
+    tool = pyproject_toml.get("tool", {})
+    if not isinstance(tool, dict):
+        raise ValueError("Config key tool must be a table")
+    config: dict[str, Any] = tool.get("black", {})
+    if not isinstance(config, dict):
+        raise ValueError("Config key tool.black must be a table")
     config = {k.replace("--", "").replace("-", "_"): v for k, v in config.items()}
 
     if "target_version" not in config:
@@ -264,12 +277,16 @@ def find_user_pyproject_toml() -> Path:
 
 
 @lru_cache
-def get_gitignore(root: Path) -> GitIgnoreSpec:
+def get_gitignore(root: Path | None) -> GitIgnoreSpec:
     """Return a GitIgnoreSpec matching gitignore content if present."""
+    if root is None:
+        return GitIgnoreSpec.from_lines([])
     gitignore = root / ".gitignore"
     lines: list[str] = []
     if gitignore.is_file():
-        with gitignore.open(encoding="utf-8") as gf:
+        # Like git, skip a UTF-8 byte order mark. Otherwise it becomes part of the
+        # first pattern, which then never matches.
+        with gitignore.open(encoding="utf-8-sig") as gf:
             lines = gf.readlines()
     try:
         return GitIgnoreSpec.from_lines(lines)
@@ -302,15 +319,28 @@ def resolves_outside_root_or_cannot_stat(
     return False
 
 
+def _collapse_parent_dirs(relative_path: Path) -> Path:
+    """Collapse ".." in a root-relative path without resolving symlinks.
+
+    This way exclusion regexes see "generated/x.py" rather than
+    "src/../generated/x.py". If a symlink makes the collapsed path leave the
+    root, the path is kept as given.
+    """
+    collapsed = Path(os.path.normpath(relative_path))
+    if collapsed.parts[:1] == ("..",):
+        return relative_path
+    return collapsed
+
+
 def best_effort_relative_path(path: Path, root: Path) -> Path:
     # Precondition: resolves_outside_root_or_cannot_stat(path, root) is False
     try:
-        return path.absolute().relative_to(root)
+        return _collapse_parent_dirs(path.absolute().relative_to(root))
     except ValueError:
         pass
     root_parent = next((p for p in path.parents if _cached_resolve(p) == root), None)
     if root_parent is not None:
-        return path.relative_to(root_parent)
+        return _collapse_parent_dirs(path.relative_to(root_parent))
     # something adversarial, fallback to path guaranteed by precondition
     return _cached_resolve(path).relative_to(root)
 
@@ -319,6 +349,7 @@ def _path_is_ignored(
     root_relative_path: str,
     root: Path,
     gitignore_dict: dict[Path, GitIgnoreSpec],
+    is_dir: bool,
 ) -> bool:
     path = root / root_relative_path
     # Note that this logic is sensitive to the ordering of gitignore_dict. Callers must
@@ -326,7 +357,7 @@ def _path_is_ignored(
     for gitignore_path, pattern in gitignore_dict.items():
         try:
             relative_path = path.relative_to(gitignore_path).as_posix()
-            if path.is_dir():
+            if is_dir:
                 relative_path = relative_path + "/"
         except ValueError:
             break
@@ -369,17 +400,18 @@ def gen_python_files(
     for child in paths:
         assert child.is_absolute()
         root_relative_path = child.relative_to(root).as_posix()
+        is_dir = child.is_dir()
 
         # First ignore files matching .gitignore, if passed
         if gitignore_dict and _path_is_ignored(
-            root_relative_path, root, gitignore_dict
+            root_relative_path, root, gitignore_dict, is_dir
         ):
             report.path_ignored(child, "matches a .gitignore file content")
             continue
 
         # Then ignore with `--exclude` `--extend-exclude` and `--force-exclude` options.
         root_relative_path = "/" + root_relative_path
-        if child.is_dir():
+        if is_dir:
             root_relative_path += "/"
 
         if path_is_excluded(root_relative_path, exclude):
@@ -399,7 +431,7 @@ def gen_python_files(
         if resolves_outside_root_or_cannot_stat(child, root, report):
             continue
 
-        if child.is_dir():
+        if is_dir:
             # If gitignore is None, gitignore usage is disabled, while a Falsey
             # gitignore is when the directory doesn't have a .gitignore file.
             if gitignore_dict is not None:
@@ -432,8 +464,8 @@ def gen_python_files(
 
 
 def wrap_stream_for_windows(
-    f: io.TextIOWrapper,
-) -> Union[io.TextIOWrapper, "colorama.AnsiToWin32"]:
+    f: TextIO,
+) -> Union[TextIO, "colorama.AnsiToWin32"]:
     """
     Wrap stream with colorama's wrap_stream so colors are shown on Windows.
 
