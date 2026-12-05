@@ -147,6 +147,8 @@
 
 <!-- Changes that affect Black's preview style -->
 
+- In the preview bracket-hugging style, pair nested brackets even when the inner
+  contents fit on one line but the complete expression does not (#5718)
 - Keep parentheses around long concatenated strings before comparison operators when
   using the unstable `string_processing` feature (#5787)
 - Enable more compact formatting of nested brackets in `--preview` (#5744)
