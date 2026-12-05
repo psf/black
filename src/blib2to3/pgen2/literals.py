@@ -1,4 +1,4 @@
-# Copyright 2004-2005 Elemental Security, Inc. All Rights Reserved.
+# Copyright 2004-2026 Elemental Security, Inc. All Rights Reserved.
 # Licensed to PSF under a Contributor Agreement.
 
 """Safely evaluate Python string literals without using eval()."""

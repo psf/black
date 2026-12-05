@@ -1,4 +1,4 @@
-# Copyright 2004-2005 Elemental Security, Inc. All Rights Reserved.
+# Copyright 2004-2026 Elemental Security, Inc. All Rights Reserved.
 # Licensed to PSF under a Contributor Agreement.
 
 """This module defines the data structures used to represent a grammar.
