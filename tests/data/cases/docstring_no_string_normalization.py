@@ -23,7 +23,7 @@ def shockingly_the_quotes_are_normalized():
 
 
 def foo():
-  """This is a docstring with             
+  """This is a docstring with
   some lines of text here
   """
   return
@@ -37,7 +37,7 @@ def baz():
 
 def poit():
   """
-  Lorem ipsum dolor sit amet.       
+  Lorem ipsum dolor sit amet.
 
   Consectetur adipiscing elit:
    - sed do eiusmod tempor incididunt ut labore
@@ -89,11 +89,11 @@ def and_that():
 
 
 def and_this():
-  ''' 
+  '''
   "hey yah"'''
 
 
-def believe_it_or_not_this_is_in_the_py_stdlib(): ''' 
+def believe_it_or_not_this_is_in_the_py_stdlib(): '''
 "hey yah"'''
 
 

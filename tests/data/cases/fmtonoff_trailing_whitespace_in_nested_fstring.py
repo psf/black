@@ -4,31 +4,31 @@
 # whitespace has to stay.
 
 x = f"{f'{b
-# fmt: off   
+# fmt: off
 + c}'=}"
 
 x = f"{f'{b
-    # comment   
-    # fmt: off	
+    # comment
+    # fmt: off
     +  c}' = }"
 
 x = f"{f'{b
-# fmt: off   
-# fmt: on   
+# fmt: off
+# fmt: on
 + c}'=}"
 
 x = f"""{f'''{[a,
-    # fmt: off   
+    # fmt: off
     b]}'''=!r}"""
 
 x = f"{t'{b
-# fmt: off   
+# fmt: off
 + c}'=}"
 
 x = t"{f'{b
-# fmt: off   
+# fmt: off
 + c}'}"
 
 x = f"{b
-# fmt: off   
+# fmt: off
 + c=}"

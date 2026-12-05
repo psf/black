@@ -34,7 +34,7 @@ x = f"{a
 =}"
 
 x = f"""{a
-  
+
     # fmt: off
     # fmt: on
     = }"""

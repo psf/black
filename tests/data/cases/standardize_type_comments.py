@@ -8,7 +8,7 @@ def foo(
     g, #  type : ignore
 ):
     pass
-    
+
 # output
 def foo(
     a,  # type: int

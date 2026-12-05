@@ -1,66 +1,66 @@
 def example_plain_0():
-    """Summary.  
+    """Summary.
 
     >>> print("value" + chr(32))
-    value 
+    value
 
-    More prose.  
+    More prose.
     """
 
 
 def example_plain_1():
-    """Summary.  
+    """Summary.
 
     >>> for value in ("first", "second"):
     ...     print(value + chr(32))
-    first 
-    second 
+    first
+    second
 
-    More prose.  
+    More prose.
     """
 
 
 def example_plain_2():
-    """Summary.  
+    """Summary.
 
-    >>> print([line.endswith(chr(32)) for line in '''first 
-    ... second 
+    >>> print([line.endswith(chr(32)) for line in '''first
+    ... second
     ... '''.splitlines()])
     [True, True]
 
-    More prose.  
+    More prose.
     """
 
 
 def example_r_0():
-    r"""Summary.  
+    r"""Summary.
 
     >>> print("value" + chr(32))
-    value 
+    value
 
-    More prose.  
+    More prose.
     """
 
 
 def example_r_1():
-    r"""Summary.  
+    r"""Summary.
 
     >>> for value in ("first", "second"):
     ...     print(value + chr(32))
-    first 
-    second 
+    first
+    second
 
-    More prose.  
+    More prose.
     """
 
 
 def example_r_2():
-    r"""Summary.  
+    r"""Summary.
 
-    >>> print([line.endswith(chr(32)) for line in '''first 
-    ... second 
+    >>> print([line.endswith(chr(32)) for line in '''first
+    ... second
     ... '''.splitlines()])
     [True, True]
 
-    More prose.  
+    More prose.
     """

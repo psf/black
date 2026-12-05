@@ -1,5 +1,5 @@
 def f():
-    """Summary.  
+    """Summary.
 
-    >>>print("value")  
+    >>>print("value")
     """

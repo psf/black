@@ -22,7 +22,7 @@ def f():
 @decorator(arg)
 def f():
     ...
-    
+
 ##
 
 @decorator(kwarg=0)
@@ -64,7 +64,7 @@ def f():
 @dotted.decorator(arg)
 def f():
     ...
-    
+
 ##
 
 @dotted.decorator(kwarg=0)
@@ -106,7 +106,7 @@ def f():
 @double.dotted.decorator(arg)
 def f():
     ...
-    
+
 ##
 
 @double.dotted.decorator(kwarg=0)

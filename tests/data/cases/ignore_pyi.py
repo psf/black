@@ -9,7 +9,7 @@ class y:
     ...  # comment
 
 # whitespace doesn't matter (note the next line has a trailing space and tab)
-class z:        
+class z:
     ...
 
 def g():
