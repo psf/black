@@ -9,6 +9,9 @@
 
 <!-- Include any especially major or disruptive changes here -->
 
+- Bump build dependency `wcwidth` to `0.9.6` with improved string length data, including
+  Unicode 18 support (#5737)
+
 ### Stable style
 
 <!-- Changes that affect Black's stable style -->
