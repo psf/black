@@ -209,6 +209,9 @@
 
 <!-- Changes to Blackd -->
 
+- BREAKING CHANGE: `BlackDClient` now defaults to `http://localhost:45484`, the default
+  port of the `blackd` server itself, instead of `http://localhost:9090` which `blackd`
+  only listens on when it is passed `--bind-port 9090` (#5576)
 - Fix `blackd` returning HTTP 400 for valid UTF-8 source with a byte order mark (#5999)
 - Reject non-positive `blackd-format --line-length` values before sending requests
   (#5900)
