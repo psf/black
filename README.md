@@ -28,11 +28,11 @@ _Black_ makes code review faster by producing the smallest diffs possible.
 
 Watch the [PyCon 2019 talk](https://youtu.be/esZLCuWs_2Y) to learn more.
 
-- --
+---
 
-* *[Read the documentation on ReadTheDocs!](https://black.readthedocs.io/en/stable)**
+- _[Read the documentation on ReadTheDocs!](https://black.readthedocs.io/en/stable)_*
 
-- --
+---
 
 ## Installation and usage
 
@@ -126,9 +126,9 @@ And if you're looking for more general configuration documentation:
 
 - [Usage and Configuration](https://black.readthedocs.io/en/stable/usage_and_configuration/index.html)
 
-* *Pro-tip**: If you're asking yourself "Do I need to configure anything?" the answer is
-"No". _Black_ is all about sensible defaults. Applying those defaults will have your
-code in compliance with many other _Black_ formatted projects.
+* _Pro-tip_*: If you're asking yourself "Do I need to configure anything?" the answer is
+  "No". _Black_ is all about sensible defaults. Applying those defaults will have your
+  code in compliance with many other _Black_ formatted projects.
 
 ## Used by
 
@@ -145,29 +145,29 @@ Are we missing anyone? Let us know.
 
 ## Testimonials
 
-* *Mike Bayer**, creator of [`SQLAlchemy`](https://www.sqlalchemy.org/):
+- _Mike Bayer_*, creator of [`SQLAlchemy`](https://www.sqlalchemy.org/):
 
 > I can't think of any single tool in my entire programming career that has given me a
 > bigger productivity increase by its introduction. I can now do refactorings in about
 > 1% of the keystrokes that it would have taken me previously when we had no way for
 > code to format itself.
 
-* *Dusty Phillips**,
-[writer](https://www.amazon.com/stores/Dusty-Phillips/author/B00HSYG5BO):
+- _Dusty Phillips_*,
+  [writer](https://www.amazon.com/stores/Dusty-Phillips/author/B00HSYG5BO):
 
 > _Black_ is opinionated so you don't have to be.
 
-* *Hynek Schlawack**, creator of [`attrs`](https://www.attrs.org/), core developer of
-Twisted and CPython:
+- _Hynek Schlawack_*, creator of [`attrs`](https://www.attrs.org/), core developer of
+  Twisted and CPython:
 
 > An auto-formatter that doesn't suck is all I want for Xmas!
 
-* *Carl Meyer**, [Django](https://www.djangoproject.com/) core developer:
+- _Carl Meyer_*, [Django](https://www.djangoproject.com/) core developer:
 
 > At least the name is good.
 
-* *Kenneth Reitz**, creator of [`requests`](https://requests.readthedocs.io/en/stable/)
-and [pipenv](https://pipenv.pypa.io/en/stable/):
+- _Kenneth Reitz_*, creator of [`requests`](https://requests.readthedocs.io/en/stable/)
+  and [pipenv](https://pipenv.pypa.io/en/stable/):
 
 > This vastly improves the formatting of our code. Thanks a ton!
 

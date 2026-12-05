@@ -82,11 +82,11 @@ you manage `black` with Poetry, set `tool.black.required-version` or use the `ve
 input.
 ```
 
-* *Security note:** `use_pyproject` only accepts standard version specifiers for `black`
-(for example `==`, `~=`, `>=` and ranges like `>=25,<26`). Only versions available from
-PyPI are supported, so no commit SHAs or branch names. Direct references such as
-`black @ https://...` are also not supported. If your workflow runs on untrusted pull
-requests (for example from forks), prefer setting `with.version` explicitly.
+- _Security note:_* `use_pyproject` only accepts standard version specifiers for `black`
+  (for example `==`, `~=`, `>=` and ranges like `>=25,<26`). Only versions available
+  from PyPI are supported, so no commit SHAs or branch names. Direct references such as
+  `black @ https://...` are also not supported. If your workflow runs on untrusted pull
+  requests (for example from forks), prefer setting `with.version` explicitly.
 
 ### Jupyter Notebooks
 

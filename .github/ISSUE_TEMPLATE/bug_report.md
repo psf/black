@@ -1,10 +1,8 @@
-- --
-name: Bug report
-about: Create a report to help us improve Black's quality
-title: ""
-labels: "T: bug"
-assignees: ""
-- --
+---
+
+name: Bug report about: Create a report to help us improve Black's quality title: "" labels: "T: bug" assignees: ""
+
+---
 
 <!--
 Please make sure that the bug is not already fixed either in newer versions or the
@@ -26,7 +24,7 @@ current development version. To confirm this, you have three options:
 
 <!-- A clear and concise description of what the bug is. -->
 
-* *To Reproduce**
+- _To Reproduce_*
 
 <!--
 Minimal steps to reproduce the behavior with source code and Black's configuration.
@@ -52,13 +50,13 @@ The resulting error is:
 
 <!-- A clear and concise description of what you expected to happen. -->
 
-* *Environment**
+- _Environment_*
 
 <!-- Please complete the following information: -->
 
 - Black's version: <!-- e.g. [main] -->
 - OS and Python version: <!-- e.g. [Linux/Python 3.7.4rc1] -->
 
-* *Additional context**
+* _Additional context_*
 
 <!-- Add any other context about the problem here. -->
