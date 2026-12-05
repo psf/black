@@ -22,7 +22,6 @@ def xxxxxxxxxxxxxxxxxxxxxxxxxxxx() -> Set[
     json = {"k": {"k2": {"k3": [1,]}}}
 
 
-
 # The type annotation shouldn't get a trailing comma since that would change its type.
 # Relevant bug report: https://github.com/psf/black/issues/2381.
 def some_function_with_a_really_long_name() -> (

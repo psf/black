@@ -27,7 +27,6 @@ class A:
     def g(self) -> str: ...
 
 
-
 def g():
     ...
 

@@ -20,14 +20,12 @@ logger = logging.getLogger(__name__)
 from middleman.authentication import validate_oauth_token
 
 
-
 logger = logging.getLogger(__name__)
 
 
 # case 4 try catch with import after import
 import os
 import os
-
 
 
 try:
@@ -49,9 +47,6 @@ import os
 
 import os
 import os
-
-
-
 
 
 for i in range(10):
@@ -83,7 +78,6 @@ def func():
 
 def func():
     import os
-
 
 
     a = 1

@@ -1,9 +1,6 @@
 \
 
 
-
-
-
 print("hello, world")
 
 # output

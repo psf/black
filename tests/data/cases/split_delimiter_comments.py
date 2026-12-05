@@ -36,7 +36,6 @@ call(
 )
 
 
-
 # output
 a = (
     1  # type: ignore

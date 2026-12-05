@@ -181,7 +181,6 @@ class C:
         )
 
 
-
 # output
 
 class C:
