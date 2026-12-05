@@ -151,6 +151,8 @@
   lines (#5735)
 - Split long async function argument lists before parentheses in type parameter bounds
   (#5779)
+- Wrap long keyword argument values in parentheses when they would otherwise exceed the
+  line length (#5801)
 - Split long method chains consistently when a standalone comment separates two calls
   (#5518)
 - Keep long single-name `from` imports on one line unless they contain comments or a
