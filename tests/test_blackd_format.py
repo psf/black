@@ -322,9 +322,9 @@ def test_options_reach_blackd(blackd_url: str, tmp_path: Path) -> None:
     quotes = tmp_path / "b.py"
     quotes.write_bytes("y = 'a'\n".encode())
 
-    code = blackd_format.main(
-        [f"--url={blackd_url}", "-l", "10", "-S", str(src), str(quotes)]
-    )
+    code = blackd_format.main([
+        f"--url={blackd_url}", "-l", "10", "-S", str(src), str(quotes)
+    ])
 
     assert code == 0
     assert src.read_bytes().decode() == "x = [\n    1,\n    2,\n    3,\n]\n"
@@ -380,9 +380,9 @@ def test_skip_source_first_line_reads_encoding_after_it(
     src = tmp_path / "a.py"
     src.write_bytes("header line\n# coding: latin-1\nx = 'é'\n".encode("latin-1"))
 
-    code = blackd_format.main(
-        [f"--url={blackd_url}", "-q", "--skip-source-first-line", str(src)]
-    )
+    code = blackd_format.main([
+        f"--url={blackd_url}", "-q", "--skip-source-first-line", str(src)
+    ])
 
     assert code == 0
     assert src.read_bytes() == 'header line\n# coding: latin-1\nx = "é"\n'.encode(
