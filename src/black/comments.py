@@ -1195,7 +1195,17 @@ def _generate_ignored_nodes_from_fmt_skip(
         )
         if not leaf_is_ignored:
             consumed = comment.consumed
-            if _is_in_fstring(leaf):
+            # A comment on a later line would be read as a trailing comment once
+            # the prefix starts right at it, and get joined onto the skipped line,
+            # so keep the newline before it. Another fmt directive is still read
+            # as trailing, as it is handled on the next pass over this leaf.
+            later_comments = list_comments(
+                leaf.prefix[consumed:], is_endmarker=False, mode=mode
+            )
+            keeps_comment_on_own_line = bool(later_comments) and not (
+                contains_fmt_directive(later_comments[0].value)
+            )
+            if _is_in_fstring(leaf) or keeps_comment_on_own_line:
                 if leaf.prefix[:consumed].endswith("\r\n"):
                     consumed -= 2
                 elif leaf.prefix[:consumed].endswith(("\n", "\r")):
