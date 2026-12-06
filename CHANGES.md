@@ -1,5 +1,15 @@
 # Change Log
 
+## Unreleased
+
+<!-- PR authors:
+     Please include the PR number in the changelog entry, not the issue number -->
+
+### _Black_
+
+- Add tests for `ipynb_diff`, the `supports_feature` empty-target-versions guard, and
+  treating a cache file stat `OSError` as a cache miss (#5807)
+
 ## Version 26.12.0
 
 ### Highlights
