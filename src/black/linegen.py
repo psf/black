@@ -325,13 +325,13 @@ class LineGenerator(Visitor[Line]):
         # Remove redundant brackets around return type annotation.
         is_return_annotation = False
         for child in node.children:
-            if Preview.wrap_long_string_return_type not in self.mode:
-                length += str_width(str(child))
             if child.type == token.RARROW:
                 is_return_annotation = True
             elif is_return_annotation:
                 if child.type == syms.atom and child.children[0].type == token.LPAR:
                     # The regression only hit values that would've been wrapped anyway
+                    if Preview.wrap_long_string_return_type not in self.mode:
+                        length += str_width(str(child).split("\n")[0])
                     keep_single_as_written = (
                         Preview.wrap_long_string_return_type not in self.mode
                         and length - 2 > self.mode.line_length
@@ -350,6 +350,13 @@ class LineGenerator(Visitor[Line]):
                 else:
                     wrap_in_parentheses(node, child, visible=False)
                 is_return_annotation = False
+
+            if Preview.wrap_long_string_return_type not in self.mode:
+                lines = str(child).split("\n")
+                if len(lines) > 1:
+                    length = str_width(lines[-1])
+                else:
+                    length += str_width(lines[-1])
 
         for child in node.children:
             yield from self.visit(child)
