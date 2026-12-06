@@ -314,12 +314,10 @@ class LineGenerator(Visitor[Line]):
         """Visit function definition."""
         yield from self.line()
 
-        # Remove variable when wrap_long_string_return_type is stabilized
-        # Subtract 1 for newline character
-        length = (
-            0
+        header = (
+            ""
             if Preview.wrap_long_string_return_type in self.mode
-            else str_width(str(self.current_line)) - 1
+            else str(self.current_line).removesuffix("\n")
         )
 
         # Remove redundant brackets around return type annotation.
@@ -330,12 +328,19 @@ class LineGenerator(Visitor[Line]):
             elif is_return_annotation:
                 if child.type == syms.atom and child.children[0].type == token.LPAR:
                     # The regression only hit values that would've been wrapped anyway
-                    if Preview.wrap_long_string_return_type not in self.mode:
-                        length += str_width(str(child).split("\n")[0])
-                    keep_single_as_written = (
+                    keep_single_as_written = False
+                    if (
                         Preview.wrap_long_string_return_type not in self.mode
-                        and length - 2 > self.mode.line_length
-                    )
+                        and len(child.children) == 3
+                        and child.children[1].type == token.STRING
+                    ):
+                        inner = (
+                            child.children[0].prefix + str(child.children[1]).strip()
+                        )
+                        candidate = (header + inner).split("\n", 1)[0]
+                        keep_single_as_written = (
+                            str_width(candidate) > self.mode.line_length
+                        )
                     if (
                         maybe_make_parens_invisible_in_atom(
                             child,
@@ -354,9 +359,9 @@ class LineGenerator(Visitor[Line]):
             if Preview.wrap_long_string_return_type not in self.mode:
                 lines = str(child).split("\n")
                 if len(lines) > 1:
-                    length = str_width(lines[-1])
+                    header = lines[-1]
                 else:
-                    length += str_width(lines[-1])
+                    header += lines[0]
 
         for child in node.children:
             yield from self.visit(child)
