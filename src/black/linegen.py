@@ -314,6 +314,12 @@ class LineGenerator(Visitor[Line]):
         """Visit function definition."""
         yield from self.line()
 
+        header = (
+            ""
+            if Preview.wrap_long_string_return_type in self.mode
+            else str(self.current_line).removesuffix("\n")
+        )
+
         # Remove redundant brackets around return type annotation.
         is_return_annotation = False
         for child in node.children:
@@ -321,17 +327,41 @@ class LineGenerator(Visitor[Line]):
                 is_return_annotation = True
             elif is_return_annotation:
                 if child.type == syms.atom and child.children[0].type == token.LPAR:
-                    if maybe_make_parens_invisible_in_atom(
-                        child,
-                        parent=node,
-                        mode=self.mode,
-                        features=self.features,
-                        remove_brackets_around_comma=False,
+                    # The regression only hit values that would've been wrapped anyway
+                    keep_single_as_written = False
+                    if (
+                        Preview.wrap_long_string_return_type not in self.mode
+                        and len(child.children) == 3
+                        and child.children[1].type == token.STRING
                     ):
-                        wrap_in_parentheses(node, child, visible=False)
+                        inner = (
+                            child.children[0].prefix + str(child.children[1]).strip()
+                        )
+                        candidate = (header + inner).split("\n", 1)[0]
+                        keep_single_as_written = (
+                            str_width(candidate) > self.mode.line_length
+                        )
+                    if (
+                        maybe_make_parens_invisible_in_atom(
+                            child,
+                            parent=node,
+                            mode=self.mode,
+                            features=self.features,
+                            remove_brackets_around_comma=False,
+                        )
+                        or keep_single_as_written
+                    ):
+                        wrap_in_parentheses(node, child, visible=keep_single_as_written)
                 else:
                     wrap_in_parentheses(node, child, visible=False)
                 is_return_annotation = False
+
+            if Preview.wrap_long_string_return_type not in self.mode:
+                lines = str(child).split("\n")
+                if len(lines) > 1:
+                    header = lines[-1]
+                else:
+                    header += lines[0]
 
         for child in node.children:
             yield from self.visit(child)
@@ -1102,10 +1132,17 @@ def should_split_funcdef_with_rhs(line: Line, mode: Mode) -> bool:
             track_bracket=id(leaf) in leaves_to_track,
         )
 
+    if result.magic_trailing_comma is not None:
+        return True
+
     first_visible_return_leaf = next(
         (leaf for leaf in return_type_leaves if leaf.value), None
     )
-    return result.magic_trailing_comma is not None or (
+
+    return (
+        Preview.string_processing in mode
+        or Preview.wrap_long_string_return_type not in mode
+    ) and (
         first_visible_return_leaf is not None
         and first_visible_return_leaf.type == token.STRING
         and not is_line_short_enough(result, mode=mode)
