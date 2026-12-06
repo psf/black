@@ -1946,6 +1946,7 @@ class BlackTestCase(BlackBaseTestCase):
         values = ('["--line-length", "88"]', '"line-length = 88"', "88", "false")
         configs = [(f"[tool]\nblack = {value}\n", "tool.black") for value in values]
         configs.append(("tool = 42\n", "tool"))
+        configs.append(("project = 42\n\n[tool.black]\nline-length = 88\n", "project"))
         for contents, key in configs:
             for explicit_config in (True, False):
                 with self.subTest(contents=contents, explicit_config=explicit_config):
