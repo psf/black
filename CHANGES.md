@@ -41,6 +41,8 @@
 
 <!-- Changes to Blackd -->
 
+- Preserve CRLF line endings in `blackd-format --diff` output on Windows (#5814)
+
 ### Integrations
 
 <!-- For example, Docker, GitHub Actions, pre-commit, editors -->

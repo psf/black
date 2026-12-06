@@ -268,6 +268,32 @@ def test_diff(
 
 
 @pytest.mark.blackd
+def test_diff_preserves_crlf_when_stdout_is_redirected(
+    blackd_url: str, tmp_path: Path
+) -> None:
+    src = tmp_path / "a.py"
+    original = UNFORMATTED.replace("\n", "\r\n").encode()
+    src.write_bytes(original)
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "blackd_format",
+            f"--url={blackd_url}",
+            "--diff",
+            str(src),
+        ],
+        capture_output=True,
+        check=True,
+    )
+
+    assert b"-print('hello')\r\n" in result.stdout
+    assert b'+print("hello")\r\n' in result.stdout
+    assert src.read_bytes() == original
+
+
+@pytest.mark.blackd
 def test_stdin(
     blackd_url: str,
     monkeypatch: pytest.MonkeyPatch,
