@@ -321,14 +321,20 @@ class LineGenerator(Visitor[Line]):
                 is_return_annotation = True
             elif is_return_annotation:
                 if child.type == syms.atom and child.children[0].type == token.LPAR:
-                    if maybe_make_parens_invisible_in_atom(
-                        child,
-                        parent=node,
-                        mode=self.mode,
-                        features=self.features,
-                        remove_brackets_around_comma=False,
+                    keep_single_as_written = (
+                        Preview.wrap_long_string_return_type not in self.mode
+                    )
+                    if (
+                        maybe_make_parens_invisible_in_atom(
+                            child,
+                            parent=node,
+                            mode=self.mode,
+                            features=self.features,
+                            remove_brackets_around_comma=False,
+                        )
+                        or keep_single_as_written
                     ):
-                        wrap_in_parentheses(node, child, visible=False)
+                        wrap_in_parentheses(node, child, visible=keep_single_as_written)
                 else:
                     wrap_in_parentheses(node, child, visible=False)
                 is_return_annotation = False
@@ -1102,13 +1108,20 @@ def should_split_funcdef_with_rhs(line: Line, mode: Mode) -> bool:
             track_bracket=id(leaf) in leaves_to_track,
         )
 
+    if result.magic_trailing_comma is not None:
+        return True
+
     first_visible_return_leaf = next(
         (leaf for leaf in return_type_leaves if leaf.value), None
     )
-    return result.magic_trailing_comma is not None or (
+
+    return (
         first_visible_return_leaf is not None
         and first_visible_return_leaf.type == token.STRING
         and not is_line_short_enough(result, mode=mode)
+    ) and (
+        Preview.string_processing in mode
+        or Preview.wrap_long_string_return_type not in mode
     )
 
 

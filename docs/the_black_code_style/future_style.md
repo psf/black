@@ -110,6 +110,7 @@ Currently, the following features are included in the preview style:
   argument lists before parentheses in type parameter bounds.
 - `split_standalone_boolean_expressions`: Split long standalone `and` and `or`
   expressions across multiple lines.
+- `wrap_long_string_return_type`: Wrap long string return types in parentheses. Restores behavior that was regressed in 26.10.0.
 
 (labels/remove-redundant-top-level-parentheses)=
 

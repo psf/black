@@ -142,6 +142,7 @@
   expressions, such as `t"{'\xFF'}"` (#5756)
 - Fix Jupyter notebook cells crashing or being skipped when combining magics with
   ordinary `get_ipython()` method calls (#5749)
+- Don't normalize parens around splittable long string return types, due to a style regression in 26.10.0 (#5805)
 
 ### Preview style
 
@@ -215,6 +216,7 @@
 - Fix the unstable `string_processing` feature producing invalid code for t-strings. It
   no longer splits a long t-string inside an interpolation, or merges t-strings when
   that would mean escaping a quote in an interpolation (#5764)
+- Re-normalize parens around splittable long string return types, restoring regressed behavior from 26.10.0 (#5805)
 
 ### Configuration
 
