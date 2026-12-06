@@ -314,15 +314,27 @@ class LineGenerator(Visitor[Line]):
         """Visit function definition."""
         yield from self.line()
 
+        # Remove variable when wrap_long_string_return_type is stabilized
+        # Subtract 1 for newline character
+        length = (
+            0
+            if Preview.wrap_long_string_return_type in self.mode
+            else str_width(str(self.current_line)) - 1
+        )
+
         # Remove redundant brackets around return type annotation.
         is_return_annotation = False
         for child in node.children:
+            if Preview.wrap_long_string_return_type not in self.mode:
+                length += str_width(str(child))
             if child.type == token.RARROW:
                 is_return_annotation = True
             elif is_return_annotation:
                 if child.type == syms.atom and child.children[0].type == token.LPAR:
+                    # The regression only hit values that would've been wrapped anyway
                     keep_single_as_written = (
                         Preview.wrap_long_string_return_type not in self.mode
+                        and length - 2 > self.mode.line_length
                     )
                     if (
                         maybe_make_parens_invisible_in_atom(
@@ -1116,12 +1128,12 @@ def should_split_funcdef_with_rhs(line: Line, mode: Mode) -> bool:
     )
 
     return (
+        Preview.string_processing in mode
+        or Preview.wrap_long_string_return_type not in mode
+    ) and (
         first_visible_return_leaf is not None
         and first_visible_return_leaf.type == token.STRING
         and not is_line_short_enough(result, mode=mode)
-    ) and (
-        Preview.string_processing in mode
-        or Preview.wrap_long_string_return_type not in mode
     )
 
 
