@@ -1209,8 +1209,12 @@ def _generate_ignored_nodes_from_fmt_skip(
         if not leaf_is_ignored:
             consumed = comment.consumed
             # Keep the newline that ends the `# fmt: skip` line when a comment
-            # follows, so that comment stays on its own line.
-            if _is_in_fstring(leaf) or "#" in leaf.prefix[consumed:]:
+            # follows before a closing bracket, so that comment stays on its own
+            # line. Before other code the comment is already kept on its own line,
+            # and the extra newline would add a blank line on every pass.
+            if _is_in_fstring(leaf) or (
+                leaf.type in CLOSING_BRACKETS and "#" in leaf.prefix[consumed:]
+            ):
                 if leaf.prefix[:consumed].endswith("\r\n"):
                     consumed -= 2
                 elif leaf.prefix[:consumed].endswith(("\n", "\r")):
