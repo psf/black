@@ -13,6 +13,9 @@
 
 <!-- Changes that affect Black's stable style -->
 
+- Fix crash on an own-line comment between two `# fmt: skip` lines inside brackets
+  (#5808)
+
 ### Preview style
 
 <!-- Changes that affect Black's preview style -->
