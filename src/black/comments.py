@@ -550,12 +550,30 @@ def _needs_newline_after(hidden: Leaf, next_node: LN | None) -> bool:
         return True
     if isinstance(next_node, Leaf) and next_node.type == STANDALONE_COMMENT:
         return True
-    if _is_fmt_off_region_before_newline(hidden):
+    if _is_fmt_off_region_before_newline(hidden) or _is_newline_kept_after(hidden):
         # The newline is already in the prefix of the next leaf
         return False
     # The newline ends a trailing comment, like `B,  # fmt: skip` in a class header:
     # it was taken along with the comment from the prefix of `)`
     return "\n" in next_node.prefix or "#" in str(hidden).rpartition("\n")[2]
+
+
+def _is_newline_kept_after(hidden: Leaf) -> bool:
+    """Is `hidden` followed by a closing bracket that kept the newline of its line?
+
+    That newline is kept when a comment follows before the closing bracket, see
+    `_generate_ignored_nodes_from_fmt_skip`.
+    """
+    node: LN = hidden
+    while node.next_sibling is None and node.parent is not None:
+        node = node.parent
+    next_leaf = first_leaf_of(node.next_sibling) if node.next_sibling else None
+    return (
+        next_leaf is not None
+        and next_leaf.type in CLOSING_BRACKETS
+        and next_leaf.prefix.startswith(("\n", "\r"))
+        and "#" in next_leaf.prefix
+    )
 
 
 def _is_in_fstring(leaf: Leaf) -> bool:
@@ -667,7 +685,11 @@ def _handle_regular_fmt_block(
                             # that ends in code, like the `)` of an inner
                             # `(  # fmt: skip` block, is followed by its own source.
                             last_line = result.rpartition("\n")[2]
-                            if not result.endswith("\n") and "#" in last_line:
+                            if (
+                                not result.endswith("\n")
+                                and "#" in last_line
+                                and not _is_newline_kept_after(n)
+                            ):
                                 result += "\n"
                             return result
                         return str(n)
