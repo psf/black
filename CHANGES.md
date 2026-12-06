@@ -5,10 +5,50 @@
 <!-- PR authors:
      Please include the PR number in the changelog entry, not the issue number -->
 
-### _Black_
+### Highlights
 
-- Add tests for `ipynb_diff`, the `supports_feature` empty-target-versions guard, and
-  treating a cache file stat `OSError` as a cache miss (#5807)
+<!-- Include any especially major or disruptive changes here -->
+
+### Stable style
+
+<!-- Changes that affect Black's stable style -->
+
+### Preview style
+
+<!-- Changes that affect Black's preview style -->
+
+### Configuration
+
+<!-- Changes to how Black can be configured -->
+
+### Packaging
+
+<!-- Changes to how Black is packaged, such as dependency requirements -->
+
+### Parser
+
+<!-- Changes to the parser or to version autodetection -->
+
+### Performance
+
+<!-- Changes that improve Black's performance. -->
+
+### Output
+
+<!-- Changes to Black's terminal output and error messages -->
+
+### _Blackd_
+
+<!-- Changes to Blackd -->
+
+### Integrations
+
+<!-- For example, Docker, GitHub Actions, pre-commit, editors -->
+
+### Documentation
+
+<!-- Major changes to documentation and policies.
+     Small docs changes don't need a changelog entry. -->
 
 ## Version 26.12.0
 
