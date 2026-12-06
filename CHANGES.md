@@ -37,6 +37,9 @@
 
 <!-- Changes to Black's terminal output and error messages -->
 
+- Report a configuration error if `project` is not a table when inferring the target
+  version from `pyproject.toml` (#5812)
+
 ### _Blackd_
 
 <!-- Changes to Blackd -->
