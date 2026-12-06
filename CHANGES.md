@@ -149,7 +149,7 @@
 
 - Only hug the outermost pair of brackets with the call parentheses in the
   `hug_parens_with_braces_and_square_brackets` preview style, instead of hugging every
-  nested bracket recursively (#4098)
+  nested bracket recursively (#5804)
 - Keep parentheses around long concatenated strings before comparison operators when
   using the unstable `string_processing` feature (#5787)
 - Enable more compact formatting of nested brackets in `--preview` (#5744)
