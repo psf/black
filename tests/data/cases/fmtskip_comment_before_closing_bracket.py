@@ -53,6 +53,19 @@ x = (
     # fmt: skip
 )
 
+
+class A(
+    B,  # fmt: skip
+    # comment
+):  # fmt: skip
+    pass
+
+
+f(
+    a,  # fmt: skip
+    # comment
+)  # fmt: skip
+
 # output
 
 # A comment on its own line after a `# fmt: skip` line, right before the closing
@@ -108,3 +121,16 @@ x = (
     a  # fmt: skip
     # fmt: skip
 )
+
+
+class A(
+    B,  # fmt: skip
+    # comment
+):  # fmt: skip
+    pass
+
+
+f(
+    a,  # fmt: skip
+    # comment
+)  # fmt: skip
