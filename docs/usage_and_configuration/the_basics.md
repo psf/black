@@ -212,7 +212,7 @@ $ echo $?
 1
 
 $ black test.py --check
-error: cannot format test.py: INTERNAL ERROR: Black 26.10.1 on Python (CPython) 3.13.7 produced code that is not equivalent to the source.  Please report a bug on https://github.com/psf/black/issues.  This diff might be helpful: /tmp/blk_kjdr1oog.log
+error: cannot format test.py: INTERNAL ERROR: Black 26.12.0 on Python (CPython) 3.13.7 produced code that is not equivalent to the source.  Please report a bug on https://github.com/psf/black/issues.  This diff might be helpful: /tmp/blk_kjdr1oog.log
 Oh no! 💥 💔 💥
 1 file would fail to reformat.
 $ echo $?
@@ -295,9 +295,9 @@ configuration file for consistent results across environments.
 
 ```console
 $ black --version
-black, 26.10.1 (compiled: yes)
+black, 26.12.0 (compiled: yes)
 Python (CPython) 3.13.7
-$ black --required-version 26.10.1 -c "format = 'this'"
+$ black --required-version 26.12.0 -c "format = 'this'"
 format = "this"
 $ black --required-version 31.5b2 -c "still = 'beta?!'"
 Oh no! 💥 💔 💥 The required version does not match the running version!
@@ -417,7 +417,7 @@ You can check the version of _Black_ you have installed using the `--version` fl
 
 ```console
 $ black --version
-black, 26.10.1 (compiled: yes)
+black, 26.12.0 (compiled: yes)
 Python (CPython) 3.13.7
 ```
 
