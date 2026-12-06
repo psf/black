@@ -13,6 +13,9 @@
 
 <!-- Changes that affect Black's stable style -->
 
+- Fix quote normalization escaping quotes inside f-string and t-string replacement
+  fields with nested braces, preceding escaped braces, or multiline expressions (#5793)
+
 ### Preview style
 
 <!-- Changes that affect Black's preview style -->
