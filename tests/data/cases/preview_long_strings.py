@@ -42,6 +42,14 @@ T2 = ("This is a really long string that can't be expected to fit in one line an
 # Test case for https://github.com/psf/black/issues/4912 - unassigned long string with trailing comma
 "A long string literal that is not assigned to a variable, exceeds line length when string-processing is enabled, and has a trailing comma (to make it a one-item tuple)",
 
+"An unassigned long string literal with a method call trailer, which can't be split outside of brackets {}".format(x)
+
+"An unassigned long string literal followed by a binary operator, which can't be split outside of brackets %s" % x
+
+"An_unassigned_long_string_literal_without_any_spaces_that_cannot_be_split_at_all_anywhere".strip()
+
+("An unassigned long string literal in redundant parentheses, which can't be split outside of brackets %s" % x)
+
 func_with_keywords(my_arg, my_kwarg="Long keyword strings also need to be wrapped, but they will probably need to be handled a little bit differently.")
 
 bad_split1 = (
@@ -514,6 +522,19 @@ T2 = (
     " string-processing is enabled, and has a trailing comma (to make it a one-item"
     " tuple)"
 ),
+
+"An unassigned long string literal with a method call trailer, which can't be split outside of brackets {}".format(
+    x
+)
+
+"An unassigned long string literal followed by a binary operator, which can't be split outside of brackets %s" % x
+
+"An_unassigned_long_string_literal_without_any_spaces_that_cannot_be_split_at_all_anywhere".strip()
+
+(
+    "An unassigned long string literal in redundant parentheses, which can't be split"
+    " outside of brackets %s" % x
+)
 
 func_with_keywords(
     my_arg,
