@@ -334,7 +334,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             else:
                 # The diff already includes the source line endings.
                 stdout_buffer.write(
-                    result.diff.encode(sys.stdout.encoding, sys.stdout.errors)
+                    result.diff.encode(
+                        sys.stdout.encoding, sys.stdout.errors or "strict"
+                    )
                 )
         elif result.stdout and not (args.check or args.diff):
             sys.stdout.buffer.write(result.stdout)
