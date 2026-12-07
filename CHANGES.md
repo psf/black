@@ -21,6 +21,9 @@
 
 <!-- Changes to how Black can be configured -->
 
+- Remove preview features from the `--enable-unstable-feature` help text and JSON
+  schema, while still silently allowing them as no-ops on the CLI (#5818)
+
 ### Packaging
 
 <!-- Changes to how Black is packaged, such as dependency requirements -->
