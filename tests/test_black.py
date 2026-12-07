@@ -3923,6 +3923,32 @@ class TestFileCollection:
         if src in (".", "package"):
             assert "1 file would be left unchanged" in result.stderr
 
+    @pytest.mark.parametrize("src", [".", "-"], ids=["directory", "stdin"])
+    def test_explicit_config_root_force_exclude_in_git_submodule(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, src: str
+    ) -> None:
+        (tmp_path / ".git" / "modules" / "submodule").mkdir(parents=True)
+        (tmp_path / "pyproject.toml").write_text(
+            "[tool.black]\nforce-exclude = '^/submodule/'\n", encoding="utf-8"
+        )
+        submodule = tmp_path / "submodule"
+        submodule.mkdir()
+        (submodule / ".git").write_text(
+            "gitdir: ../.git/modules/submodule\n", encoding="utf-8"
+        )
+        (submodule / "generated.py").write_text("x=1\n", encoding="utf-8")
+        monkeypatch.chdir(submodule)
+
+        args = ["--verbose", "--check", "--no-cache", "--config", "../pyproject.toml"]
+        if src == "-":
+            args += ["--stdin-filename", "generated.py"]
+        result = BlackRunner().invoke(
+            black.main, [*args, src], input="x=1\n", catch_exceptions=False
+        )
+
+        assert result.exit_code == 0, result.stderr
+        assert "matches the --force-exclude regular expression" in result.stderr
+
     def test_explicit_config_root_outside_sources(self, tmp_path: Path) -> None:
         (tmp_path / ".git").mkdir()
         project = tmp_path / "project"
