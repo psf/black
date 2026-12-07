@@ -2153,6 +2153,18 @@ class BlackTestCase(BlackBaseTestCase):
                 ],
             ),
             ("==3.8.*", [TargetVersion.PY38]),
+            ("~=3.11.0", [TargetVersion.PY311]),
+            ("~=3.11.4", [TargetVersion.PY311]),
+            (
+                "~=3.11",
+                [
+                    TargetVersion.PY311,
+                    TargetVersion.PY312,
+                    TargetVersion.PY313,
+                    TargetVersion.PY314,
+                    TargetVersion.PY315,
+                ],
+            ),
             (None, None),
             ("", None),
             ("invalid", None),
