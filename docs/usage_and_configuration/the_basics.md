@@ -591,13 +591,13 @@ extend-exclude = '''
 </details>
 
 <details>
-<summary>More complete <code>pyproject.toml</code> template</summary>
+<summary>More complete <code>pyproject.toml</code> example</summary>
 
 ```toml
 [tool.black]
 line-length = 88
 target-version = ["py311"]
-required-version = "26"
+required-version = "27"
 include = '\.pyi?$'
 
 # Formatting behavior
