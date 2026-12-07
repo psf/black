@@ -560,8 +560,8 @@ class LineGenerator(Visitor[Line]):
         lines = value.splitlines()
         is_fmt_off_block = (
             len(lines) >= 2
-            and contains_fmt_directive(lines[0], FMT_OFF)
-            and contains_fmt_directive(lines[-1], FMT_ON)
+            and contains_fmt_directive(lines[0], self.mode, FMT_OFF)
+            and contains_fmt_directive(lines[-1], self.mode, FMT_ON)
         )
         if is_fmt_off_block:
             is_after_invisible_lpar = (
@@ -577,7 +577,7 @@ class LineGenerator(Visitor[Line]):
             # Only process prefix comments if there actually is a prefix with comments
             if leaf.prefix and any(
                 line.strip().startswith("#")
-                and not contains_fmt_directive(line.strip())
+                and not contains_fmt_directive(line.strip(), self.mode)
                 for line in leaf.prefix.split("\n")
             ):
                 for comment in generate_comments(leaf, mode=self.mode):
@@ -2544,7 +2544,7 @@ def normalize_invisible_parens(
     existing visible parentheses for other tuples and generator expressions.
     """
     for pc in list_comments(node.prefix, is_endmarker=False, mode=mode):
-        if contains_fmt_directive(pc.value, FMT_OFF):
+        if contains_fmt_directive(pc.value, mode, FMT_OFF):
             # This `node` has a prefix with `# fmt: off`, don't mess with parens.
             return
 

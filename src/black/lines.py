@@ -1042,7 +1042,7 @@ class EmptyLineTracker:
                 not current_line.is_fmt_pass_converted()
                 and not (
                     first_leaf.type == STANDALONE_COMMENT
-                    and contains_fmt_directive(first_leaf.value, FMT_ON)
+                    and contains_fmt_directive(first_leaf.value, self.mode, FMT_ON)
                     and self.previous_line is not None
                     and self.previous_line.is_fmt_pass_converted()
                 )

@@ -52,6 +52,7 @@ def test_build_headers() -> None:
         "hug_parens_with_braces_and_square_brackets",
         "--fast",
         "f.py",
+        "--ignore-fmt-comments",
     ])
     assert blackd_format.build_headers(args) == {
         "X-Protocol-Version": "1",
@@ -63,6 +64,7 @@ def test_build_headers() -> None:
         "X-Preview": "yes",
         "X-Unstable": "yes",
         "X-Enable-Unstable-Feature": "hug_parens_with_braces_and_square_brackets",
+        "X-Ignore-Fmt-Comments": "yes",
         "X-Fast-Or-Safe": "fast",
     }
 
