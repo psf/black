@@ -1650,6 +1650,18 @@ class StringSplitter(BaseStringSplitter, CustomSplitMapMixin):
                 "Line with trailing comma tuple needs to be wrapped in parens first."
             )
 
+        # Likewise, a bare expression statement that starts with a string followed
+        # by e.g. a method call or an operator can't be split outside of brackets:
+        # the leaves after the string would end up on a line of their own, which
+        # is invalid or non-equivalent code.
+        first_idx = 1 if is_empty_lpar(LL[0]) else 0
+        if (
+            not line.inside_brackets
+            and len(LL) > first_idx + 1
+            and LL[first_idx].type == token.STRING
+        ):
+            return TErr("Bare string expression can't be split outside of brackets.")
+
         is_valid_index = is_valid_index_factory(LL)
 
         idx = 0

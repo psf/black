@@ -17,6 +17,9 @@
 
 <!-- Changes that affect Black's preview style -->
 
+- Fix crash when `string_processing` splits a long string that starts a bare expression
+  statement and is followed by a method call or operator (#5809)
+
 ### Configuration
 
 <!-- Changes to how Black can be configured -->
