@@ -125,14 +125,14 @@ if (
 
 ```
 
-Backslashes and multiline strings are one of the two places in the Python grammar that
-break significant indentation. You never need backslashes, they are used to force the
-grammar to accept breaks that would otherwise be parse errors. That makes them confusing
-to look at and brittle to modify. This is why _Black_ always gets rid of them.
+Backslashes are one place in the Python grammar that break significant indentation, the
+only other being multiline strings. Backslashes are used to force the grammar to accept
+breaks that would otherwise be parse errors. That makes them confusing to look at and
+brittle to modify. Therefore, _Black_ always gets rid of them.
 
 If you're reaching for backslashes, that's a clear signal that you can do better if you
-slightly refactor your code. I hope some of the examples above show you that there are
-many ways in which you can do it.
+slightly refactor your code. Backslashes are never strictly neccessary, and the examples
+above show multiple ways you can avoid them.
 
 (labels/line-length)=
 
@@ -227,11 +227,10 @@ _Black_ will add trailing commas to expressions that are split by comma where ea
 element is on its own line. This includes function signatures.
 
 One exception to adding trailing commas is function signatures containing `*`, `*args`,
-or `**kwargs`. In this case a trailing comma is only safe to use on Python 3.6. _Black_
-will detect if your file is already 3.6+ only and use trailing commas in this situation.
-If you wonder how it knows, it looks for f-strings and existing use of trailing commas
-in function signatures that have stars in them. In other words, if you'd like a trailing
-comma in this situation and _Black_ didn't recognize it was safe to do so, put it there
+or `**kwargs`. In this case a trailing comma is only safe to use on Python 3.6+. _Black_
+will detect if your file is already 3.6+ (by looking for f-strings and existing uses of
+this format) and only use trailing commas if so. In other words, if you'd like a
+trailing comma here and _Black_ didn't recognize it was safe to do so, put it there
 manually and _Black_ will keep it.
 
 A pre-existing trailing comma informs _Black_ to always explode contents of the current
@@ -248,18 +247,18 @@ escapes than before.
 
 _Black_ also standardizes string prefixes. Prefix characters are made lowercase with the
 exception of [capital "R" prefixes](#rstrings-and-rstrings), unicode literal markers
-(`u`) are removed because they are meaningless in Python 3, and in the case of multiple
-characters "r" is put first as in spoken language: "raw f-string".
+(`u`) are removed because they are meaningless in Python 3, and "r" is put before other
+prefix characters as in spoken language: "raw f-string".
 
 Another area where Python allows multiple ways to format a string is escape sequences.
 For example, `"\uabcd"` and `"\uABCD"` evaluate to the same string. _Black_ normalizes
 such escape sequences to lowercase, but uses uppercase for `\N` named character escapes,
 such as `"\N{MEETEI MAYEK LETTER HUK}"`.
 
-The main reason to standardize on a single form of quotes is aesthetics. Having one kind
-of quotes everywhere reduces reader distraction. It will also enable a future version of
+Black standardizes on a single form of quotes for aesthetics. Having one kind of quotes
+everywhere reduces reader distraction. It will also enable a possible future version of
 _Black_ to merge consecutive string literals that ended up on the same line (see
-[#26](https://github.com/psf/black/issues/26) for details).
+[#4208](https://github.com/psf/black/issues/4208) for details).
 
 Why settle on double quotes? They anticipate apostrophes in English text. They match the
 docstring standard described in
@@ -507,14 +506,15 @@ AST of the target. There are three limited cases in which the AST does differ:
    statement, presence of wrapping parentheses or lack thereof changes the resulting AST
    but is semantically equivalent in the interpreter.
 
-1. _Black_ might move comments around, which includes type comments. Those are part of
-   the AST as of Python 3.8. While the tool implements a number of special cases for
-   those comments, there is no guarantee they will remain where they were in the source.
-   Note that this doesn't change runtime behavior of the source code.
+1. _Black_ might move comments around, which includes type comments. Type comments are
+   part of the AST as of Python 3.8. While the tool implements a number of special cases
+   for those comments, there is no guarantee they will remain where they were in the
+   source. Note that this doesn't change runtime behavior of the source code.
 
 To put things in perspective, the code equivalence check is a feature of _Black_ which
 other formatters don't implement at all. It is of crucial importance to us to ensure
-code behaves the way it did before it got reformatted. We treat this as a feature and
-there are no plans to relax this in the future. The exceptions enumerated above stem
+code behaves the way it did before it got reformatted. You may bypass this check if you
+wish by passing the `--fast` option. However, we treat the check as a feature and there
+are no plans to relax it by default in the future. The exceptions enumerated above stem
 from either user feedback or implementation details of the tool. In each case we made
 due diligence to ensure that the AST divergence is of no practical consequence.
