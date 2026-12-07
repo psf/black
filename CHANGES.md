@@ -26,8 +26,8 @@
 
 - Remove preview features from the `--enable-unstable-feature` help text and JSON
   schema, while still silently allowing them as no-ops on the CLI (#5818)
-- Treat exclusive `>` version specifiers in `requires-python` (e.g. `>3.7`) as
-  `>3.7.0` when inferring target versions (#5821)
+- Treat exclusive `>` version specifiers in `requires-python` (e.g. `>3.7`) as `>3.7.0`
+  when inferring target versions (#5821)
 
 ### Packaging
 
