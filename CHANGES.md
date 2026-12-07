@@ -25,6 +25,9 @@ The following changes were not in any previous stable release:
 
 <!-- Changes that affect Black's preview style -->
 
+- Don't wrap long dictionary values in parentheses if it introduces another level of
+  splitting (#5817)
+
 ### Configuration
 
 <!-- Changes to how Black can be configured -->

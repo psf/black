@@ -1549,8 +1549,15 @@ def _prefer_split_rhs_oop_over_rhs(
         and rhs.opening_bracket.parent.parent.type == syms.dictsetmaker
         and rhs.body.bracket_tracker.delimiters
     ):
-        # Unless the split is inside the key
-        return any(leaf.type == token.COLON for leaf in rhs_oop.tail.leaves)
+        return (
+            # Unless the split is inside the key
+            any(leaf.type == token.COLON for leaf in rhs_oop.tail.leaves)
+            # Or if it would need splitting with parens and not without
+            or (
+                is_line_short_enough(rhs_oop.body, mode=mode)
+                and not is_line_short_enough(rhs.body, mode=mode)
+            )
+        )
 
     # the split is right after `=`
     if not (len(rhs.head.leaves) >= 2 and rhs.head.leaves[-2].type == token.EQUAL):
