@@ -21,6 +21,9 @@
 
 <!-- Changes to how Black can be configured -->
 
+- Fix target version inference for compatible-release `requires-python` specifiers
+  like `~=3.11.0`, which previously inferred all later Python versions (#5468)
+
 ### Packaging
 
 <!-- Changes to how Black is packaged, such as dependency requirements -->
