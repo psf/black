@@ -56,7 +56,7 @@ If you want to match versions covered by Black's
   with:
     options: "--check --verbose"
     src: "./src"
-    version: "~= 26.0"
+    version: "~= 27.0"
 ```
 
 To read the version from the `pyproject.toml` file instead, set `use_pyproject` to
@@ -119,7 +119,6 @@ Here's an example configuration:
     options: "--check --verbose"
     src: "./src"
     jupyter: true
-    version: "21.5b1"
 ```
 
 ### Job summary and output file
