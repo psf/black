@@ -45,7 +45,7 @@
 
 - Report a configuration error if `project` is not a table when inferring the target
   version from `pyproject.toml` (#5812)
-- Report a configuration error if `project.requires-python` is not a string.
+- Report a configuration error if `project.requires-python` is not a string (#5820)
 
 ### _Blackd_
 
