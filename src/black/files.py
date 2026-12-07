@@ -224,7 +224,17 @@ def strip_specifier_set(specifier_set: SpecifierSet) -> SpecifierSet:
     for s in specifier_set:
         if "*" in str(s):
             specifiers.append(s)
-        elif s.operator in ["~=", "==", ">=", "==="]:
+        elif s.operator == "~=":
+            version = Version(s.version)
+            if len(version.release) > 2:
+                # ~=3.11.0 means >=3.11.0, ==3.11.*. Stripping the patch
+                # component to ~=3.11 would widen it to >=3.11, ==3.*,
+                # so keep the compatible-release bound instead.
+                specifiers.append(Specifier(f"=={version.major}.{version.minor}.*"))
+            else:
+                stripped = Specifier(f"~={version.major}.{version.minor}")
+                specifiers.append(stripped)
+        elif s.operator in ["==", ">=", "==="]:
             version = Version(s.version)
             stripped = Specifier(f"{s.operator}{version.major}.{version.minor}")
             specifiers.append(stripped)
