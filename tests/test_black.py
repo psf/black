@@ -4774,3 +4774,110 @@ def test_cache_stat_error_is_a_miss(tmp_path: Path) -> None:
     with patch.object(type(cache_file), "exists", side_effect=OSError("too long")):
         cache = black.Cache.read(DEFAULT_MODE, tmp_path)
     assert cache.file_data == {}
+
+
+def test_find_project_root_hg_directory(tmp_path: Path) -> None:
+    """A .hg directory marks the project root, like .git (files.py 99-101)."""
+    repo = tmp_path / "repo"
+    src = repo / "src"
+    src.mkdir(parents=True)
+    (repo / ".hg").mkdir()
+    src_file = src / "foo.py"
+    src_file.touch()
+    assert black.find_project_root((src_file,)) == (repo.resolve(), ".hg directory")
+
+
+def test_symlink_outside_root_is_reported(tmp_path: Path) -> None:
+    """A symlink outside the root is ignored and reported (files.py 300-305)."""
+    root = tmp_path / "root"
+    root.mkdir()
+    outside = tmp_path / "outside.py"
+    outside.write_text("x = 1\n", encoding="utf-8")
+    link = root / "link.py"
+    symlink_or_skip(link, outside)
+    report = MagicMock()
+    assert black.files.resolves_outside_root_or_cannot_stat(link, root, report) is True
+    report.path_ignored.assert_called_once_with(
+        link, f"is a symbolic link that points outside {root}"
+    )
+    assert black.files.resolves_outside_root_or_cannot_stat(link, root) is True
+
+
+def test_unresolvable_path_is_reported(tmp_path: Path) -> None:
+    """A path that cannot be resolved is ignored as unreadable (files.py 292-297)."""
+    report = MagicMock()
+    with patch.object(Path, "resolve", side_effect=OSError("cannot stat")):
+        assert (
+            black.files.resolves_outside_root_or_cannot_stat(
+                tmp_path / "f.py", tmp_path, report
+            )
+            is True
+        )
+    reason = report.path_ignored.call_args[0][1]
+    assert reason.startswith("cannot be read because")
+    with patch.object(Path, "resolve", side_effect=OSError("cannot stat")):
+        assert (
+            black.files.resolves_outside_root_or_cannot_stat(
+                tmp_path / "g.py", tmp_path
+            )
+            is True
+        )
+
+
+def test_ipynb_skipped_without_jupyter_deps(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A notebook is skipped without Jupyter dependencies (files.py 443-446)."""
+    monkeypatch.setattr(
+        "black.files.jupyter_dependencies_are_installed", lambda warn: False
+    )
+    notebook = tmp_path / "notebook.ipynb"
+    notebook.write_text("{}", encoding="utf-8")
+    report = MagicMock()
+    sources = list(
+        black.files.gen_python_files(
+            [tmp_path],
+            tmp_path,
+            include=DEFAULT_INCLUDE,
+            exclude=None,
+            extend_exclude=None,
+            force_exclude=None,
+            report=report,
+            gitignore_dict=None,
+            verbose=False,
+            quiet=False,
+        )
+    )
+    assert sources == []
+
+
+def test_force_exclude_skips_file(tmp_path: Path) -> None:
+    """A file matching --force-exclude is skipped and reported (files.py 412-415)."""
+    src = tmp_path / "skipme.py"
+    src.write_text("x = 1\n", encoding="utf-8")
+    report = MagicMock()
+    sources = list(
+        black.files.gen_python_files(
+            [tmp_path],
+            tmp_path,
+            include=DEFAULT_INCLUDE,
+            exclude=None,
+            extend_exclude=None,
+            force_exclude=re.compile(r"skipme"),
+            report=report,
+            gitignore_dict=None,
+            verbose=False,
+            quiet=False,
+        )
+    )
+    assert sources == []
+    report.path_ignored.assert_called_once_with(
+        src, "matches the --force-exclude regular expression"
+    )
+
+
+def test_write_github_outputs_unwritable_is_ignored(tmp_path: Path) -> None:
+    """An unwritable GitHub outputs file is silently skipped (report.py 136-137)."""
+    report = Report()
+    report.done(Path("f1"), black.Changed.NO)
+    report.write_github_outputs(tmp_path)
