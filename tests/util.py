@@ -249,6 +249,7 @@ def get_flags_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--skip-magic-trailing-comma", default=False, action="store_true"
     )
+    parser.add_argument("--ignore-fmt-comments", default=False, action="store_true")
     parser.add_argument("--preview", default=False, action="store_true")
     parser.add_argument("--unstable", default=False, action="store_true")
     parser.add_argument("--fast", default=False, action="store_true")
@@ -289,6 +290,7 @@ def parse_mode(flags_line: str) -> TestCaseArgs:
         magic_trailing_comma=not args.skip_magic_trailing_comma,
         preview=args.preview,
         unstable=args.unstable,
+        ignore_fmt_comments=args.ignore_fmt_comments,
     )
     if args.line_ranges:
         lines = parse_line_ranges(args.line_ranges)
