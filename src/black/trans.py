@@ -1059,10 +1059,19 @@ class StringParenStripper(StringTransformer, CustomSplitMapMixin):
                     and (
                         LL[string_idx - 2].type == token.EQUAL
                         or (
-                            LL[string_idx - 2].type in COMPARATORS
-                            # The trailer ends in a non-empty bracket, e.g. .format(x).
-                            and LL[next_idx - 1].type in CLOSING_BRACKETS
-                            and LL[next_idx - 2].type not in OPENING_BRACKETS
+                            (
+                                (
+                                    LL[string_idx - 2].type in COMPARATORS
+                                    # A non-empty trailer, e.g. .format(x).
+                                    and LL[next_idx - 1].type in CLOSING_BRACKETS
+                                    and LL[next_idx - 2].type not in OPENING_BRACKETS
+                                ) or (
+                                    next_idx == string_idx + 1
+                                    and is_valid_index(next_idx + 1)
+                                    and parent_type(LL[next_idx + 1])
+                                    in {syms.comparison, syms.comp_op}
+                                )
+                            )
                             # The string alone would exceed an indented line's width.
                             and (line.depth + 1) * 4 + str_width(LL[string_idx].value)
                             > self.line_length

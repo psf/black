@@ -753,3 +753,29 @@ def test_stdin_crlf_without_trailing_newline() -> None:
     )
     assert result.exit_code == 0
     assert result.stdout_bytes == contents.encode() + b"\r\n"
+
+
+def test_ipynb_diff_only_code_cells() -> None:
+    import json
+
+    from black.output import ipynb_diff
+
+    a = {
+        "cells": [
+            {"cell_type": "code", "source": ["x = 1\n"]},
+            {"cell_type": "markdown", "source": ["# Title\n"]},
+        ]
+    }
+    b = {
+        "cells": [
+            {"cell_type": "code", "source": ["x = 2\n"]},
+            {"cell_type": "markdown", "source": ["# Changed\n"]},
+        ]
+    }
+    result = ipynb_diff(json.dumps(a), json.dumps(b), "a.ipynb", "b.ipynb")
+    assert "-x = 1" in result
+    assert "+x = 2" in result
+    assert "a.ipynb:cell_0" in result
+    # markdown cells are not diffed
+    assert "Title" not in result
+    assert "Changed" not in result

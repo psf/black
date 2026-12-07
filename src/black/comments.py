@@ -106,12 +106,10 @@ def generate_comments(
 
 
 @lru_cache(maxsize=4096)
-def list_comments(prefix: str, *, is_endmarker: bool, mode: Mode) -> list[ProtoComment]:
-    """Return a list of :class:`ProtoComment` objects parsed from the given `prefix`."""
+def _list_comments_cached(
+    prefix: str, *, is_endmarker: bool, mode: Mode
+) -> list[ProtoComment]:
     result: list[ProtoComment] = []
-    if not prefix or "#" not in prefix:
-        return result
-
     consumed = 0
     nlines = 0
     ignored_lines = 0
@@ -156,6 +154,13 @@ def list_comments(prefix: str, *, is_endmarker: bool, mode: Mode) -> list[ProtoC
         form_feed = False
         nlines = 0
     return result
+
+
+def list_comments(prefix: str, *, is_endmarker: bool, mode: Mode) -> list[ProtoComment]:
+    """Return a list of :class:`ProtoComment` objects parsed from the given `prefix`."""
+    if not prefix or "#" not in prefix:
+        return []
+    return _list_comments_cached(prefix, is_endmarker=is_endmarker, mode=mode)
 
 
 def normalize_trailing_prefix(leaf: LN, total_consumed: int) -> None:
@@ -266,7 +271,15 @@ def _is_valid_standalone_fmt_comment(
     if comment.type == STANDALONE_COMMENT:
         # `# fmt: skip` applies to the code on its line, so on a line of its own
         # between statements it skips nothing, not the statement above either.
-        return not (is_fmt_skip and prev is not None and prev.type in WHITESPACE)
+        # Neither does it after a line that is already skipped.
+        return not (
+            is_fmt_skip
+            and prev is not None
+            and (
+                prev.type in WHITESPACE
+                or prev.fmt_pass_converted_first_leaf is not None
+            )
+        )
 
     if not prev:
         return True
@@ -318,7 +331,12 @@ def _handle_comment_only_fmt_block(
     start_pos = comment.consumed
     end_pos = fmt_on_comment.consumed
     content_between_and_fmt_on = original_prefix[start_pos:end_pos]
-    hidden_value = comment.value + "\n" + content_between_and_fmt_on
+    comment_value = comment.value
+    if _is_kept_as_text(leaf):
+        # Python keeps the comments of a nested f-string in the string, along with
+        # their trailing whitespace
+        comment_value = comment.original_line.lstrip()
+    hidden_value = comment_value + "\n" + content_between_and_fmt_on
 
     if hidden_value.endswith("\n"):
         hidden_value = hidden_value[:-1]
@@ -500,7 +518,13 @@ def _is_fmt_off_region_before_newline(leaf: Leaf) -> bool:
     if leaf.fmt_pass_converted_first_leaf is None:
         if not _is_in_fstring(leaf):
             return False
-    elif not contains_fmt_directive(leaf.value.partition("\n")[0], FMT_OFF):
+    elif not (
+        contains_fmt_directive(leaf.value.partition("\n")[0], FMT_OFF)
+        or (
+            _is_in_fstring(leaf)
+            and contains_fmt_directive(leaf.value.rpartition("\n")[2], FMT_SKIP)
+        )
+    ):
         return False
 
     node: LN | None = leaf
@@ -693,9 +717,12 @@ def _handle_regular_fmt_block(
 
     if not is_fmt_skip:
         fmt_off_prefix = ""
+        comment_value = comment.value
         if _is_kept_as_text(leaf):
-            # Python keeps the whitespace before the comment in the string
-            comment_start = comment.consumed - len(comment.original_line.lstrip()) - 1
+            # Python keeps the whitespace before the comment in the string. It also
+            # keeps the comments of a nested f-string, with their trailing whitespace.
+            comment_value = comment.original_line.lstrip()
+            comment_start = comment.consumed - len(comment_value) - 1
             standalone_comment_prefix = prefix[:comment_start]
         elif len(lines) > 0 and not any(
             line[0] <= comment_lineno <= line[1] for line in lines
@@ -705,11 +732,11 @@ def _handle_regular_fmt_block(
             if "\n" in fmt_off_prefix:
                 fmt_off_prefix = fmt_off_prefix.split("\n")[-1]
         standalone_comment_prefix += fmt_off_prefix
-        hidden_value = comment.value + "\n" + hidden_value
+        hidden_value = comment_value + "\n" + hidden_value
 
     if is_fmt_skip and not leaf_is_ignored:
         whitespace = comment.original_line.partition("#")[0]
-        hidden_value += whitespace + comment.value
+        hidden_value += "\n" * comment.newlines + whitespace + comment.value
 
     if hidden_value.endswith("\n"):
         # That happens when one of the `ignored_nodes` ended with a NEWLINE
@@ -1180,7 +1207,15 @@ def _generate_ignored_nodes_from_fmt_skip(
             for ignored in ignored_nodes
         )
         if not leaf_is_ignored:
-            leaf.prefix = leaf.prefix[comment.consumed :]
+            consumed = comment.consumed
+            # Keep the newline that ends the `# fmt: skip` line when a comment
+            # follows, so that comment stays on its own line.
+            if _is_in_fstring(leaf) or "#" in leaf.prefix[consumed:]:
+                if leaf.prefix[:consumed].endswith("\r\n"):
+                    consumed -= 2
+                elif leaf.prefix[:consumed].endswith(("\n", "\r")):
+                    consumed -= 1
+            leaf.prefix = leaf.prefix[consumed:]
 
         yield from ignored_nodes
 
