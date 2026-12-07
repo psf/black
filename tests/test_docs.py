@@ -17,36 +17,35 @@ DOCS_PATH = Path("docs/the_black_code_style/future_style.md")
 
 
 def check_feature_list(
-    lines: Sequence[str], expected_feature_names: set[str], label: str
+    lines: Sequence[str], expected_feature_names: list[str], label: str
 ) -> str | None:
-    start_index = lines.index(f"(labels/{label}-features)=\n")
+    start_index = lines.index(f"## {label} style\n")
     if start_index == -1:
         return (
-            f"Could not find the {label} features list in {DOCS_PATH}. Ensure the"
-            " preview-features label is present."
+            f"Could not find the {label} features section in {DOCS_PATH}. "
+            f'Ensure the "{label} style" heading is present.'
         )
-    num_blank_lines_seen = 0
-    seen_preview_feature_names = set()
+    errors = []
+    index = 0
     for line in islice(lines, start_index + 1, None):
-        if not line.strip():
-            num_blank_lines_seen += 1
-            if num_blank_lines_seen == 3:
-                break
+        if line.startswith("## "):
+            break
+        if not line.startswith("### "):
             continue
-        if line.startswith("- "):
-            match = re.search(r"^- `([a-z\d_]+)`", line)
-            if match:
-                seen_preview_feature_names.add(match.group(1))
 
-    if seen_preview_feature_names - expected_feature_names:
-        extra = ", ".join(sorted(seen_preview_feature_names - expected_feature_names))
-        return (
-            f"The following features should not be in the list of {label} features:"
-            f" {extra}. Please remove them from the {label}-features label in"
-            f" {DOCS_PATH}"
-        )
-    elif expected_feature_names - seen_preview_feature_names:
-        missing = ", ".join(sorted(expected_feature_names - seen_preview_feature_names))
+        match = re.search(r"^### `([a-z\d_]+)`$", line)
+        if not match:
+            continue
+        if expected_feature_names[index] != match.group(1):
+            return (
+                f"Expected {expected_feature_names[index]} feature, found"
+                f" {match.group(1)} feature. Please ensure the {label} features"
+                f" list is updated and sorted in {DOCS_PATH}"
+            )
+        index += 1
+
+    if index != len(expected_feature_names):
+        missing = ", ".join(expected_feature_names[index:])
         return (
             f"The following features are missing from the list of {label} features:"
             f" {missing}. Please document them under the {label}-features label in"
@@ -64,11 +63,11 @@ def test_feature_lists_are_up_to_date() -> None:
         future_style = f.readlines()
     preview_error = check_feature_list(
         future_style,
-        {feature.name for feature in set(Preview) - UNSTABLE_FEATURES},
-        "preview",
+        sorted(feature.name for feature in set(Preview) - UNSTABLE_FEATURES),
+        "Preview",
     )
     assert preview_error is None, preview_error
     unstable_error = check_feature_list(
-        future_style, {feature.name for feature in UNSTABLE_FEATURES}, "unstable"
+        future_style, sorted(feature.name for feature in UNSTABLE_FEATURES), "Unstable"
     )
     assert unstable_error is None, unstable_error
