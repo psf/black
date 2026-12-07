@@ -17,6 +17,7 @@ from black.nodes import (
     syms,
 )
 from blib2to3.pgen2.token import ASYNC, NEWLINE
+from black.mode import Mode
 
 
 def parse_line_ranges(line_ranges: Sequence[str]) -> list[tuple[int, int]]:
@@ -561,7 +562,7 @@ def _convert_node_to_standalone_comment(
     # _convert_unchanged_line_by_line, which manages the newlines itself.)
     # Remove the '\n', as STANDALONE_COMMENT will have '\n' appended when
     # generating the formatted code.
-    value = _str_with_standalone_comments(node, mode)[:-1]
+    value = _str_with_standalone_comments(node, mode=mode)[:-1]
     replacements.record(
         [node],
         Leaf(
@@ -592,7 +593,7 @@ def _convert_nodes_to_standalone_comment(
         return
     first_lineno = first.lineno
     prefix = replacements.take_prefix(first)
-    value = _str_with_standalone_comments(*nodes, mode)
+    value = _str_with_standalone_comments(*nodes, mode=mode)
     # The prefix comment on the NEWLINE leaf is the trailing comment of the statement.
     if newline.prefix:
         value += newline.prefix
