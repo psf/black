@@ -5,6 +5,7 @@ from collections.abc import Collection, Iterator, Sequence
 from dataclasses import dataclass
 
 from black.comments import FMT_SKIP, contains_fmt_directive
+from black.mode import Mode
 from black.nodes import (
     LN,
     STANDALONE_COMMENT,
@@ -17,7 +18,6 @@ from black.nodes import (
     syms,
 )
 from blib2to3.pgen2.token import ASYNC, NEWLINE
-from black.mode import Mode
 
 
 def parse_line_ranges(line_ranges: Sequence[str]) -> list[tuple[int, int]]:
