@@ -16,8 +16,8 @@
 - Skip Jupyter notebooks whose `kernelspec` declares a non-Python language when the
   optional `language_info` metadata is missing (#5832)
 - Fix `--line-ranges` miscalculating line numbers when files contain non-newline
-  separators (such as form feeds or Unicode line/paragraph separators) or CR-only line
-  endings (#5773)
+  separators (such as form feeds or Unicode line/paragraph separators), and when
+  `format_str` is called with `lines` on CR-only (`\r`) input (#5773)
 
 ### Preview style
 
