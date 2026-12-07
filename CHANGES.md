@@ -9,8 +9,88 @@
 
 <!-- Include any especially major or disruptive changes here -->
 
+### Stable style
+
+<!-- Changes that affect Black's stable style -->
+
+### Preview style
+
+<!-- Changes that affect Black's preview style -->
+
+- Don't wrap long dictionary values in parentheses if it introduces another level of
+  splitting (#5817)
+
+### Configuration
+
+<!-- Changes to how Black can be configured -->
+
+- Remove preview features from the `--enable-unstable-feature` help text and JSON
+  schema, while still silently allowing them as no-ops on the CLI (#5818)
+
+### Packaging
+
+<!-- Changes to how Black is packaged, such as dependency requirements -->
+
+### Parser
+
+<!-- Changes to the parser or to version autodetection -->
+
+### Performance
+
+<!-- Changes that improve Black's performance. -->
+
+### Output
+
+<!-- Changes to Black's terminal output and error messages -->
+
+- Report a configuration error if `project` is not a table when inferring the target
+  version from `pyproject.toml` (#5812)
+
+### _Blackd_
+
+<!-- Changes to Blackd -->
+
+- Preserve CRLF line endings in `blackd-format --diff` output on Windows (#5814)
+
+### Integrations
+
+<!-- For example, Docker, GitHub Actions, pre-commit, editors -->
+
+### Documentation
+
+<!-- Major changes to documentation and policies.
+     Small docs changes don't need a changelog entry. -->
+
+## Version 26.12.0
+
+### Highlights
+
+#### Please test the `--preview` style!
+
+Every year in December, the _Black_ team reviews the current code style and considers
+many suggested style changes for potential impementation in the next year. We want your
+feedback! Please try running `black --preview` on your codebases, and compare the
+changes with stable _Black_. Let us know your thoughts -- the good, the bad, and the
+ugly -- on Issue #5658.
+
+Later in December, we plan to release a 27.1a1 beta release that stabilize the subset of
+preview features we expect to stabilize in the January 27.1.0 release (hopefully most of
+them!). Once that comes out, we would appreciate any further feedback! Once a feature is
+stabilized, it's often very difficult to undo it, so we try very hard to get it right
+the first time.
+
+Also, if this is your first time hearing of the `--preview` option, we welcome feedback
+[on the issue tracker](https://github.com/psf/black) or
+[in the Discord](https://discord.gg/jN59RZ9gjd) year-round, not just in December!
+
+Thank you so much for your input!
+
+#### Other highlights
+
 - Drop runtime support for Python 3.10 (#5616)
 - Build Python 3.15 wheels (#5616)
+- Add `blackd-format`, a command-line client for blackd that only uses the standard
+  library and formats several files in parallel (#5690, #5778, #5771)
 
 ### Stable style
 
@@ -20,42 +100,43 @@
 - Fix `# fmt: skip` on a later one-line clause with a semicolon-separated body (such as
   `else: a; b  # fmt: skip`) swallowing earlier clauses of the same compound statement,
   which skipped formatting them, dedented `# fmt: off` blocks, or crashed (#5774)
+- Fix crash when `# fmt: skip` is on a one-line semicolon-separated block body (#5774,
+  #5674, #5588, #5675)
 - Fix crash when a comprehension, generator expression or lambda has `# type: ignore`
-  comments on more than one of its lines, like `for x in  # type: ignore` ...
-  `items  # type: ignore` (#5761)
+  comments on more than one of its lines (#5761)
 - Fix `--line-ranges` inserting extra blank lines into top-level `async def`,
   `async with`, and `async for` statements whose headers use `# fmt: skip` (#5703)
-- Fix `# fmt: skip` on a semicolon-separated body on its own line, such as `if x:` ...
-  `a; b  # fmt: skip`, joining the body to the header line or crashing (#5674)
+- Fix `# fmt: skip` inside f-string and t-string replacement fields dropping the
+  following newline and producing invalid code (#5728)
 - Fix crash for a `...` body under a `def`, `async def` or `class` header that is left
   unformatted by `# fmt: skip` or `--line-ranges` (#5671)
 - Remove the extra blank lines at the end of a file when the selected `--line-ranges`
   reaches its last line, matching a full-file run (#5654)
-- Fix `# fmt: skip` being ignored, or the comment being duplicated on every run, when
-  the same comment also contains `# fmt: off` or `# yapf: disable`, like
-  `# yapf: disable  # fmt: skip` (#5665)
+- Fix `# fmt: skip` being ignored when the same comment also contains `# fmt: off` or
+  `# yapf: disable`, like `# yapf: disable  # fmt: skip` (#5665)
 - Preserve trailing whitespace and tab expansion in multiline docstrings containing
   doctests so formatting no longer breaks their source or expected output (#5687)
-- Fix `# fmt: skip` on the last line of a multi-line conditional expression in a
-  collection, like `a` ... `if c else d,  # fmt: skip`, producing invalid code (#5647)
+- Fix `# fmt: skip` on the last line of a multi-line comprehension producing invalid
+  code (#5647)
 - Preserve trailing blank lines at EOF in unclosed `# fmt: off` blocks (#5634)
 - Fix crash when removing parentheses would combine two `# type: ignore` comments onto
   one line (#5686)
+- Fix crash on a walrus wrapped in redundant parentheses as a `with` item, such as
+  `with ((a := 1)):` (#5725)
+- Fix crash when a tuple used as a `with` item is wrapped in another pair of
+  parentheses, such as `with ((a, b)):` or `with (c, (a, b)):` (#5788)
 - Fix crash when `# fmt: skip` follows the closing bracket of a multi-line call or
   subscript that isn't the last element of a collection or argument list (#5522)
-- Normalize hex codes in unicode escape sequences in f-strings (#5526)
-- Fix crash when `# fmt: skip` is on several one-line clauses of a statement with
-  semicolon-separated bodies, like `if x: a; b  # fmt: skip` ...
-  `else: a; b  # fmt: skip` (#5675)
+- Normalize hex codes in unicode escape sequences in f-strings (#5526, #5756)
 - Fix `--stdin` output ending in `\r\r\n` instead of `\r\n` when the input uses CRLF
   line endings and does not end with a newline, e.g. a notebook piped to `black -`
   (#5559)
-- Fix `async def`, `async for` and `async with` statements being dropped from the output
-  when a comment-only `# fmt: off` / `# fmt: on` block comes right before them (#5678)
+- Fix block headers being dropped or merged into a comment when a comment-only
+  `# fmt: off` / `# fmt: on` block comes right before them (#5678, #5549)
 - Fix crash when `# fmt: skip` on an opening bracket is followed by more code after the
-  closing bracket, such as `x = [  # fmt: skip` ... `] + [3]` (#5538)
+  closing bracket (#5538, #5586, #5620)
 - Fix a parenthesized lambda being turned into a tuple when a standalone comment sits in
-  one of its parameter defaults (#5533)
+  its parameters (#5596, #5533)
 - Fix crash when `# fmt: skip` follows the closing parenthesis of a multi-line `from`
   import and another statement on the same line, such as `); import c  # fmt: skip`
   (#5584)
@@ -63,81 +144,65 @@
   subscript (`a[x,]`) used as a lambda parameter default (#5533)
 - Fix crash on bytes literals containing `\u`, `\U` or `\N{...}`, which are not escape
   sequences in bytes and were changed by the escape normalization (#5583)
-- Fix a parenthesized lambda being turned into a tuple when a standalone comment sits
-  between `lambda` and its parameters (#5596)
-- Fix crash on `# fmt: skip` after a one-line compound statement whose
-  semicolon-separated body starts with a bare name, such as `if x: a; b` (#5588)
 - Keep comments at the end of a `# fmt: off` region inside brackets unchanged, instead
   of moving a trailing comment to its own line or re-indenting them (#5585)
-- Fix crash when `# fmt: skip` is on an opening bracket and a conditional expression
-  continues after the closing bracket, such as `x = (  # fmt: skip` ... `) if c else d`
-  (#5586)
 - Fix unstable formatting when a comment-only `# fmt: off` / `# fmt: on` block comes
   right before an assignment to a tuple, like `a, b = c` (#5679)
-- Fix a compound statement header right after a comment-only `# fmt: off` / `# fmt: on`
-  block being merged into the `# fmt: on` comment when the header has `# fmt: skip` or
-  is outside the selected `--line-ranges` (#5549)
 - Fix crash when a compound statement header with `# fmt: skip` contains a bracket that
-  has its own `# fmt: skip` on the opening line (#5597, #5612, #5610)
+  has its own `# fmt: skip` on the opening line (#5597, #5612, #5610, #5633)
 - Fix unstable formatting of a call with an inline comment after an argument when its
   last argument is an implicitly concatenated string (#5587)
 - Keep the empty lines before a comment outside the requested `--line-ranges` instead of
   capping them (#5613)
-- Fix a `# fmt: skip` comment on a line of its own after a blank line skipping the
-  statement above it, which removed or added blank lines and could crash with "produced
-  different code on the second pass" (#5615)
+- Fix a `# fmt: skip` comment on a blank line skipping the statement above it (#5615)
 - Fix crash on an assignment whose target is split over lines inside redundant
-  parentheses and doesn't fit on one line with the value, such as `(a.b(c)` ...
-  `.d[e]) = f` (#5606, #5621, #5662)
-- Fix crash when `# fmt: skip` is on an opening bracket that starts an operand of a
-  longer expression after `with` or `yield` (#5620)
-- Fix crash on a method chain with multiple `# type: ignore` comments when another
-  comment sits between them, which put a `# type: ignore` after the other comment on one
-  line, where it no longer applies (#5618)
+  parentheses and doesn't fit on one line with the value (#5606, #5621, #5662)
 - Fix crash when a comment and a `# type: ignore` from the next line are joined onto one
-  line and ensure the `# type: ignore` comes first (#5625)
+  line and ensure the `# type: ignore` comes first (#5625, #5618)
 - Fix crash on consecutive statements that each have `# fmt: skip` on an opening bracket
   (#5626)
 - Fix a Jupyter notebook magic in an annotated assignment (for example
   `files: list[str] = !ls`) being replaced with the `get_ipython()` call that IPython
   runs it as (#5628)
-- Fix crash when a class header with `# fmt: skip` also has a `# fmt: skip` after its
-  last base or keyword argument, such as `B,  # fmt: skip` ... `):  # fmt: skip` (#5633)
-- Fix `--line-ranges` crashing with an internal error, or changing lines outside the
-  ranges, when an `if`, `for`, `while` or `try` statement has a clause with its body on
-  the same line, such as `else: return` (#5635)
+- Fix `--line-ranges` failing when an `if`, `for`, `while` or `try` statement has a
+  clause with its body on the same line, such as `else: return` (#5635)
 - Fix IPython help syntax after an object (`obj?`), wildcard searches (`np.*load*?`) and
   pasted `>>>` prompts being rewritten in Jupyter notebooks. Cells with IPython syntax
   that can't be put back as written are now left unchanged (#5630)
 - Fix crash when `# fmt: skip` is on the closing bracket of a `# fmt: off` region that
   ends in a comment (#5643)
 - Fix crash on an indented `# fmt: off` in the expression of an f-string field with `=`
-  or of a t-string field (#5653)
-- Keep a line holding only a backslash after a backslash continuation as written in
-  `# fmt: off` regions, `# fmt: skip` lines, lines outside `--line-ranges` and f-string
-  or t-string fields, instead of crashing or dropping it (#5681)
-- Keep a line holding only a backslash inside brackets after a blank or comment line as
-  written in `# fmt: off` regions, `# fmt: skip` lines and f-string or t-string fields,
-  instead of crashing or dropping it (#5760)
+  or of a t-string field (#5733, #5653)
+- Keep an ignored line holding only a backslash as written instead of crashing or
+  dropping it in certain cases (#5681, #5760)
 - Fix crash when a `# fmt: off` inside brackets comes right before the trailing comma or
   the rest of the last item (#5651)
-- Fix a Jupyter notebook failing to format when one of its cells can't be tokenized,
-  such as a cell with an unclosed bracket or a shell command like
-  `!find . -exec rm {} \;`. These cells are now left unchanged (#5652)
+- Fix a Jupyter notebook failing to format when one of its cells can't be tokenized, and
+  instead just skip the cell (#5652)
 - Fix `--line-ranges` producing invalid code when stacked decorators outside the
-  selected lines are indented with 2 spaces or tabs (#5672)
+  selected lines need reindentation (#5672)
 - Fix crash on a `# fmt: off` / `# fmt: on` block with only comments in an f-string or
   t-string field (#5701)
-- Fix crash when normalizing Unicode escape sequences inside t-string interpolation
-  expressions, such as `t"{'\xFF'}"` (#5756)
+- Fix a comment on its own line after a `# fmt: skip` line being moved onto that line
+  when it comes right before a closing bracket, which crashed for a `# type: ignore`
+  (#5792)
 - Fix Jupyter notebook cells crashing or being skipped when combining magics with
   ordinary `get_ipython()` method calls (#5749)
+- Don't normalize parens around splittable long string return types, due to a style
+  regression in 26.10.0 (#5805)
+- Preserve blank lines between imports and unselected statements when using
+  `--line-ranges`, and ensure a blank line is added between an unselected import and a
+  newly formatted statement (#5493, #5649)
+- Keep the parentheses around a walrus that is the only item in a set (for example
+  `{(x := f())}`) when targeting Python 3.9 or older (#5502)
 
 ### Preview style
 
-<!-- Changes that affect Black's preview style -->
+#### New preview styles
 
-- Enable more compact formatting of nested brackets in `--preview` (#5744)
+- Move more compact formatting of nested brackets
+  (`hug_parens_with_braces_and_square_brackets`) from `--unstable` to `--preview`
+  (#5744)
 - Split long standalone boolean expressions containing `and` or `or` across multiple
   lines (#5735)
 - Split long async function argument lists before parentheses in type parameter bounds
@@ -149,119 +214,110 @@
 - Keep the optional parentheses around an assignment's right-hand side when removing
   them would produce a first line longer than the line length and the expression
   contains standalone comments (#5638, #5657)
-- Keep an expression together wherever a standalone comment sits inside the surrounding
-  brackets (#5660)
-- Retain user-written parens around `in` clauses of comprehensions if they have
-  delimiters (#4881)
-- Fix crash when `# fmt: skip` is on the opening bracket of a collection used as a
-  binary operand and the expression is split at a short line length (#5609)
 - Remove redundant parentheses around simple top-level expressions (#5516)
-- Merge adjacent short raw string literals with matching prefixes and quotation marks
-  when using the unstable `string_processing` feature (#5515)
 - Format long binary operations between collection displays symmetrically when both
   operands fit on their own delimiter-split line (#5259)
 - Remove redundant parentheses in subscripts and indexing operators (#5496)
-- Fix unstable formatting when an unpacking target's redundant parentheses are split
-  across lines (#5563)
 - Remove redundant parentheses around lists and list comprehensions (#5431)
 - Remove redundant parentheses around operands in comparison expressions (#5539, #5631)
-- Avoid adding redundant parentheses around unsplittable strings when string processing
-  is enabled (#5544)
+- Put each string literal of a wrapped implicit string concatenation on its own line
+  when the literal ends with a newline (#5554)
+- Correctly indent `# fmt: off` comments inside brackets, such as function calls, and
+  fix a crash when one comes right before a lone name, number or string (#5643)
+- Add parentheses around one-item sequence patterns in `case` statements, such as
+  `case x,:` (#5673)
+- Keep parentheses around a walrus in a subscript (for example `x[(y := f())]`) when
+  targeting Python 3.9 or older (#5619)
+- Re-normalize parens around splittable long string return types, restoring regressed
+  behavior from 26.10.0 (#5805)
+
+#### Updates to preview styles
+
+- Keep an expression together wherever a standalone comment sits inside the surrounding
+  brackets (#5660)
+- Retain user-written parens around `in` clauses of comprehensions if they have
+  delimiters (#4881, #5726)
+- Fix crash when `# fmt: skip` is on the opening bracket of a collection used as a
+  binary operand and the expression is split at a short line length (#5609)
+- Fix unstable formatting when an unpacking target's redundant parentheses are split
+  across lines (#5563)
 - Fix unstable formatting of a call whose sole argument is a generator in redundant
   parentheses, e.g. with `--skip-magic-trailing-comma` (#5564)
+- Don't add or remove parens around long dict values unless they have delimiters (#5627,
+  #5710)
+- Remove redundant parentheses around a `yield` of a tuple, such as `(yield a, b)`
+  (#5646)
+- Fix crash when a dict value is a walrus wrapped in redundant parentheses, such as
+  `{1: ((a := 1))}` (#5727)
+
+#### Updates to unstable styles (`string_processing`)
+
+- Keep parentheses around long concatenated strings before comparison operators (#5787)
+- Merge adjacent short raw string literals with matching prefixes and quotation marks
+  (#5515)
+- Avoid adding redundant parentheses around unsplittable strings(#5544)
 - Don't remove the parentheses around an implicitly concatenated string in a function
   argument default value when they are needed to keep the line within the line length
   limit (#5558)
 - Don't remove the parentheses around an implicitly concatenated string with a trailer
   such as `.format(...)` used as a comparison operand when they are needed to keep the
-  line within the line length limit in the unstable `string_processing` feature (#5666)
-- Put each string literal of an implicit string concatenation on its own line inside the
-  surrounding brackets when the literal ends with a newline, instead of joining them
-  onto a single line (#5554)
+  line within the line length limit (#5666)
 - Split long strings after overloaded binary and augmented assignment operators,
-  including middle operands of operator chains, in the unstable `string_processing`
-  feature (#5562)
-- Fix the unstable `string_processing` feature crashing on strings in lists, tuples and
-  sets when the line length is very small or the code is deeply nested, by not wrapping
-  them in parentheses when the wrapped line would still be too long (#5521)
-- Don't add or remove parens around long dict values unless they have delimiters (#5627)
-- Fix crash when the key of a dict has an operator and its value needs its parentheses,
-  such as a tuple, walrus or `yield` (#5710)
-- Correctly indent `# fmt: off` comments inside brackets, such as function calls, and
-  fix a crash when one comes right before a lone name, number or string (#5643)
-- Remove redundant parentheses around a `yield` of a tuple, such as `(yield a, b)`
-  (#5646)
-- Add parentheses around one-item sequence patterns in `case` statements, such as
-  `case x,:` (#5673)
-- Keep parentheses around a walrus in a subscript (for example `x[(y := f())]`) when
-  targeting Python 3.9 or older (#5619)
-- Fix crash when a dict value is a walrus wrapped in redundant parentheses, such as
-  `{1: ((a := 1))}` (#5727)
-- Fix the unstable `string_processing` feature producing invalid code for t-strings. It
-  no longer splits a long t-string inside an interpolation, or merges t-strings when
-  that would mean escaping a quote in an interpolation (#5764)
+  including middle operands of operator chains (#5562)
+- Fix crash on strings in lists, tuples, and sets by not wrapping them in parentheses
+  when the wrapped line would still be too long (#5521)
+- Don't split a long t-string inside an interpolation, or merge t-strings when that
+  would mean escaping a quote in an interpolation (#5764)
 
 ### Configuration
 
-<!-- Changes to how Black can be configured -->
-
+- Report a clean configuration error instead of crashing with a traceback when
+  auto-discovering a malformed `pyproject.toml` (#5785)
 - Reject the `code` key in `pyproject.toml` with a clear error instead of letting it
   hijack the run, and drop it from the JSON schema (#5748)
+- Report invalid non-table `tool` values in a selected `pyproject.toml`, and skip them
+  when searching for a `[tool.black]` configuration (#5757)
 - Stop disregarding leading blank lines, which shifted the lines selected by
   `--line-ranges`, reported the wrong line number in parse errors, and removed form
   feeds on the first line (#5650)
-- Reject `--line-ranges` for a Jupyter notebook recognized by its `.ipynb` extension, as
-  with `--ipynb`, instead of formatting the whole notebook (#5711)
-- Enable the cache when using `--diff` to skip unmodified files and record unmodified
-  files as well-formatted (#5499)
+- Reject `--line-ranges` for Jupyter notebooks (#5711)
+- Enable the cache when using `--diff` (#5499)
 - Respect `--skip-source-first-line` when formatting code passed through stdin (#5580)
-- Emit a clear error instead of a confusing `OSError: AF_UNIX path too long` traceback
-  when running `--diff` in environments where the temporary directory path is too long
-  (#5513)
+- Emit a clear error when running `--diff` in environments where the temporary directory
+  path is too long (#5513)
 - Treat an unreadable cache file as a cache miss instead of failing the formatting run
   with a "cannot format" error (#5641)
-
 - Reject non-positive `--line-length` values on the command line and in `pyproject.toml`
   instead of silently formatting with them (#5664)
 
-### Packaging
-
-<!-- Changes to how Black is packaged, such as dependency requirements -->
-
 ### Parser
-
-<!-- Changes to the parser or to version autodetection -->
 
 - Fix parsing of unpacking in a generator expression passed as the only argument to a
   call, such as `sum(*x for x in y)` (PEP 798) (#5568)
 - Fix parsing of starred expressions in subscripts that use `or`, `and`, `not`, `if`,
   comparisons or `lambda`, such as `a[*b or c]` (#5768)
+- Fix parsing PEP 810 `lazy` imports after colons, semicolons, and backslash line
+  continuations (#5750)
 
 ### Performance
 
-<!-- Changes that improve Black's performance. -->
-
-- Format each Jupyter notebook cell once instead of twice, and skip the safety checks
-  for cells that are already formatted, making `--check` on formatted notebooks about 3x
-  faster (#5683)
+- Skip the safety checks for Jupyter notebook cells that are already formatted, making
+  `--check` on formatted notebooks about 3x faster (#5683)
 - Skip the regular expressions in string quote normalization when a string has no
   backslash and no quote character to escape (#5680)
+- Check whether each path is a directory once during file discovery, instead of once for
+  every directory level above it (#5724)
 
 ### Output
 
-<!-- Changes to Black's terminal output and error messages -->
-
 - Emit a warning when an explicitly supplied source directory is the filesystem root
   (#5637)
-
 - Write the content of a file passed through stdin that is excluded with
   `--force-exclude` back unchanged, retaining line endings and non-UTF-8 files (#5530)
 - Fix `--check` passing when formatting multiple files is interrupted with Ctrl+C or
   SIGTERM. The run is now reported as aborted and exits with code 1 (#5542)
 
 ### _Blackd_
-
-<!-- Changes to Blackd -->
 
 - Preserve non-ASCII source in the Python client when a custom `Content-Type` declares a
   non-UTF-8 charset (#5645)
@@ -271,26 +327,21 @@
   for a `X-Diff` request, instead of prepending it as raw text in front of the diff
   (#5573, #5732)
 - Fix blackd startup on Windows with more than 61 logical CPUs (#5667)
-- Add `blackd-format`, a command-line client for blackd that only uses the standard
-  library and formats several files in parallel (#5690, #5778, #5771)
 - Return an empty diff from `BlackDClient.format_code` with `diff=True` when the code is
   already formatted, instead of the unchanged source code (#5730)
 - Reject zero and negative `X-Line-Length` values in blackd with HTTP 400 (#5777)
 
 ### Integrations
 
-<!-- For example, Docker, GitHub Actions, pre-commit, editors -->
-
 - Fix the GitHub Action picking up `venv.py` from the local repository (#5611)
-- Stop including pip & build dependencies in Docker images (#5707)
+- Stop including pip & build dependencies in Docker images, nearly halving image size
+  (#5707)
 
 ### Documentation
 
-<!-- Major changes to documentation and policies.
-     Small docs changes don't need a changelog entry. -->
-
 - Expand the guide for introducing Black to an existing project with rollout and
   active-branch guidance (#5472)
+- Clarify when Black falls back to its user-level configuration (#5786)
 
 ## Version 26.10.1
 
@@ -320,12 +371,6 @@ has been registered as `GHSA-cg8m-r9f2-5wm2`; a CVE identifier is pending.
   the first two lines of a file (#5487)
 - Fix adding an extra trailing blank line inside a multi-line module docstring when its
   last line is near the line length limit (#5494)
-- Preserve blank lines between imports and unselected statements when using
-  `--line-ranges`, and ensure a blank line is added between an unselected import and a
-  newly formatted statement (#5493, #5649)
-- Keep the parentheses around a walrus that is the only item in a set (for example
-  `{(x := f())}`) when targeting Python 3.9 or older, since Python 3.8 and 3.9.0 can't
-  parse it without them (#5502)
 
 ### Preview style
 
