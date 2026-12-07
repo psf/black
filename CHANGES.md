@@ -22,7 +22,7 @@
 <!-- Changes to how Black can be configured -->
 
 - Fix target version inference for compatible-release `requires-python` specifiers
-  like `~=3.11.0`, which previously inferred all later Python versions (#5468)
+  like `~=3.11.0`, which previously inferred all later Python versions (#5815)
 
 ### Packaging
 
