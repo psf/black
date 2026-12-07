@@ -213,8 +213,6 @@ def get_cython_grammar() -> Grammar:
         order = sorted(_cython_numbers, key=_cython_numbers.__getitem__)
         grammar = generator.make_grammar(order)
         assert grammar.symbol2number == _cython_numbers
-        grammar.soft_keywords.clear()
-        grammar.soft_keywords.update(python_grammar_soft_keywords.soft_keywords)
         grammar.async_keywords = True
         grammar.version = (3, 10)
         _cython_grammar = grammar
