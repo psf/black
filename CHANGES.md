@@ -31,6 +31,8 @@ The following changes were not in any previous stable release:
 
 - BREAKING CHANGE: Strictly follow PEP 440 for target version inference from
   `requires-python`, affecting specifiers such as `>3.7`, `~=3.3.0`, and `!=3.3` (#5269)
+- Remove preview features from the `--enable-unstable-feature` help text and JSON
+  schema, while still silently allowing them as no-ops on the CLI (#5790)
 
 ### Packaging
 
