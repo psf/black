@@ -26,6 +26,9 @@
 
 - Remove preview features from the `--enable-unstable-feature` help text and JSON
   schema, while still silently allowing them as no-ops on the CLI (#5818)
+- Use the explicit `--config` file's directory as the project root when it supplies
+  settings and contains all sources, so anchored exclusions work for nested packages
+  (#5743)
 
 ### Packaging
 
