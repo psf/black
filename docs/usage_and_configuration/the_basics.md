@@ -212,7 +212,7 @@ $ echo $?
 1
 
 $ black test.py --check
-error: cannot format test.py: INTERNAL ERROR: Black 26.10.1 on Python (CPython) 3.13.7 produced code that is not equivalent to the source.  Please report a bug on https://github.com/psf/black/issues.  This diff might be helpful: /tmp/blk_kjdr1oog.log
+error: cannot format test.py: INTERNAL ERROR: Black 26.12.0 on Python (CPython) 3.13.7 produced code that is not equivalent to the source.  Please report a bug on https://github.com/psf/black/issues.  This diff might be helpful: /tmp/blk_kjdr1oog.log
 Oh no! 💥 💔 💥
 1 file would fail to reformat.
 $ echo $?
@@ -295,9 +295,9 @@ configuration file for consistent results across environments.
 
 ```console
 $ black --version
-black, 26.10.1 (compiled: yes)
+black, 26.12.0 (compiled: yes)
 Python (CPython) 3.13.7
-$ black --required-version 26.10.1 -c "format = 'this'"
+$ black --required-version 26.12.0 -c "format = 'this'"
 format = "this"
 $ black --required-version 31.5b2 -c "still = 'beta?!'"
 Oh no! 💥 💔 💥 The required version does not match the running version!
@@ -417,7 +417,7 @@ You can check the version of _Black_ you have installed using the `--version` fl
 
 ```console
 $ black --version
-black, 26.10.1 (compiled: yes)
+black, 26.12.0 (compiled: yes)
 Python (CPython) 3.13.7
 ```
 
@@ -524,9 +524,13 @@ from the current working directory. If you pass `--stdin-filename`, it starts fr
 file's directory instead.
 
 You can use a "global" configuration, stored in a specific location in your home
-directory. This will be used as a fallback configuration, that is, it will be used if
-and only if _Black_ doesn't find any configuration as mentioned above. Depending on your
-operating system, this configuration file should be stored as:
+directory. _Black_ only checks this fallback if there is no `pyproject.toml` at the
+detected project root. If the search stops at a Git or Mercurial root with a
+`pyproject.toml`, that file takes precedence even if it has no `[tool.black]` section.
+Use `--config` with the path to the global configuration file to select it explicitly in
+that case.
+
+Depending on your operating system, this configuration file should be stored as:
 
 - Windows: `~\.black`
 - Unix-like (Linux, macOS, etc.): `$XDG_CONFIG_HOME/black` (`~/.config/black` if the
@@ -559,7 +563,11 @@ section. The option keys are the same as long names of options on the command li
 Most command-line options can be configured in `[tool.black]` by using their long name
 without the leading `--` (for example, `--line-length` becomes `line-length`). Options
 that cannot be configured in `pyproject.toml` are called out explicitly in the option
-reference above.
+reference above. Prefer the hyphenated names shown in the option reference, even though
+_Black_ also accepts underscores in their place (for example, `line_length`). Use the
+appropriate TOML type for each value: for example, `line-length = 88` is an integer,
+`preview = true` is a boolean, and `target-version = ["py311"]` is an array of strings.
+Avoid quoting numbers or booleans, even if _Black_ currently accepts some quoted values.
 
 Note that you have to use single-quoted strings in TOML for regular expressions. It's
 the equivalent of r-strings in Python. Multiline strings are treated as verbose regular
