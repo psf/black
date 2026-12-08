@@ -262,8 +262,8 @@
 
 ### Development changes
 
-- Add regression coverage for root `.gitignore` rules when Black receives a
-  relative directory on the command line (#5734)
+- Add regression coverage for root `.gitignore` rules when Black receives a relative
+  directory on the command line (#5734)
 
 ## Version 26.10.1
 
