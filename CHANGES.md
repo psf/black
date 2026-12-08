@@ -13,8 +13,8 @@
 
 <!-- Changes that affect Black's stable style -->
 
-- Split only the brackets holding a magic trailing comma when more trailers follow
-  them, such as a call with a trailing comma followed by subscripts (#5825)
+- Split only the brackets holding a magic trailing comma when more trailers follow them,
+  such as a call with a trailing comma followed by subscripts (#5825)
 
 ### Preview style
 
