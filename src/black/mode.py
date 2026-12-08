@@ -281,7 +281,6 @@ class Preview(Enum):
     keep_dict_keys_with_operators = auto()
     keep_long_single_imports = auto()
     blank_line_after_stub_method = auto()
-    keep_commented_expressions_together = auto()
     avoid_parens_for_unbreakable_rhs_in_assignments = auto()
     parenthesize_expressions_with_comments = auto()
     keep_trailers_on_bracket_comment_overflow = auto()
