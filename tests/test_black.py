@@ -2462,6 +2462,73 @@ class BlackTestCase(BlackBaseTestCase):
         err = stderr.getvalue()
         assert "Ignoring user configuration" in err
 
+        @patch("black.files.find_user_pyproject_toml")
+            def test_find_pyproject_toml_falls_back_to_user_config(
+                        self, find_user_pyproject_toml: MagicMock
+            ) -> None:
+        # Regression test for https://github.com/psf/black/issues/4411: a
+                # project pyproject.toml without a [tool.black] section must not
+                        # shadow the user-level configuration.
+                        with TemporaryDirectory() as workspace:
+            root = Path(workspace)
+                                        project = root / "project"
+                                        project.mkdir()
+                                        (project / ".git").mkdir()
+                                        (project / "pyproject.toml").write_text(
+                                                            '[project]\nname = "x"\n', encoding="utf-8")
+                            )
+                                        (project / "a.py").write_text("x=1\n", encoding="utf-8")
+                                        user_config = root / "user-config"
+                                        user_config.write_text("[tool.black]\nline-length = 40\n", encoding="utf-8")
+                                        find_user_pyproject_toml.return_value = user_config
+
+                                        result = black.files.find_pyproject_toml((str(project / "a.py"),))
+                                        self.assertEqual(result, str(user_config))
+
+                                @patch("black.files.find_user_pyproject_toml")
+                                def test_find_pyproject_toml_project_config_takes_precedence(
+                                            self, find_user_pyproject_toml: MagicMock
+                                ) -> None:
+        with TemporaryDirectory() as workspace:
+            root = Path(workspace)
+                        project = root / "project"
+                        project.mkdir()
+                        (project / ".git").mkdir()
+                        project_config = project / "pyproject.toml"
+                        project_config.write_text(
+                                            "[tool.black]\nline-length = 88\n", encoding="utf-8")
+            )
+                        (project / "a.py").write_text("x=1\n", encoding="utf-8")
+                        user_config = root / "user-config"
+                        user_config.write_text("[tool.black]\nline-length = 40\n", encoding="utf-8")
+                        find_user_pyproject_toml.return_value = user_config
+
+                                        result = black.files.find_pyproject_toml((str(project / "a.py"),))
+                        self.assertEqual(result, str(project_config))
+
+                                @patch("black.files.find_user_pyproject_toml")
+                def test_find_pyproject_toml_without_tool_black_and_no_user_config(
+                            self, find_user_pyproject_toml: MagicMock
+                ) -> None:
+        # With no user configuration available, the project pyproject.toml
+                    # is still returned so that inferring the target version from its
+                            # requires-python metadata keeps working.
+                            with TemporaryDirectory() as workspace:
+            root = Path(workspace)
+                        project = root / "project"
+                        project.mkdir()
+                        (project / ".git").mkdir()
+                        project_config = project / "pyproject.toml"
+                        project_config.write_text(
+                                            '[project]\nname = "x"\nrequires-python = ">=3.11"\n',
+                                            encoding="utf-8",
+                        )
+                        (project / "a.py").write_text("x=1\n", encoding="utf-8")
+                        find_user_pyproject_toml.return_value = root / "does-not-exist"
+
+                                        result = black.files.find_pyproject_toml((str(project / "a.py"),))
+                        self.assertEqual(result, str(project_config))
+
     @patch(
         "black.files.find_user_pyproject_toml",
         black.files.find_user_pyproject_toml.__wrapped__,
