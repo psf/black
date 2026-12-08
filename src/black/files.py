@@ -114,27 +114,52 @@ def _find_project_root_cached(srcs: tuple[str, ...]) -> tuple[Path | None, str |
 def find_pyproject_toml(
     path_search_start: tuple[str, ...], stdin_filename: str | None = None
 ) -> str | None:
-    """Find the absolute filepath to a pyproject.toml if it exists"""
-    path_project_root, _ = find_project_root(path_search_start, stdin_filename)
-    if path_project_root is not None:
-        path_pyproject_toml = path_project_root / "pyproject.toml"
-        if path_pyproject_toml.is_file():
-            return str(path_pyproject_toml)
+        """Find the absolute filepath to a pyproject.toml if it exists.
+        
+            A project-level pyproject.toml only counts as Black configuration if it
+                    contains a [tool.black] section; otherwise the user-level configuration
+                            is consulted first (#4411). The project file is still returned as a                        
+                    last resort so that inferring the target version from its
+                        requires-python metadata keeps working when no user configuration
+                            exists.
+                                """
+        path_project_root, _ = find_project_root(path_search_start, stdin_filename)
+        path_pyproject_toml: Path | None = None
+        if path_project_root is not None:
+        candidate = path_project_root / "pyproject.toml"
+            if candidate.is_file():
+            path_pyproject_toml = candidate
+                            if _pyproject_toml_has_black_config(candidate):
+                return str(candidate)
 
     try:
         path_user_pyproject_toml = find_user_pyproject_toml()
-        return (
-            str(path_user_pyproject_toml)
-            if path_user_pyproject_toml.is_file()
-            else None
-        )
-    except (PermissionError, RuntimeError) as e:
+        if path_user_pyproject_toml.is_file():
+            return str(path_user_pyproject_toml)
+except (PermissionError, RuntimeError) as e:
         # We do not have access to the user-level config directory, so ignore it.
         err(f"Ignoring user configuration directory due to {e!r}")
-        return None
+
+    if path_pyproject_toml is not None:
+        return str(path_pyproject_toml)
+    return None
 
 
-@mypyc_attr(patchable=True)
+def _pyproject_toml_has_black_config(path: Path) -> bool:
+    """Return True if the pyproject.toml at `path` has a [tool.black] section.
+        An unreadable or malformed file counts as having configuration, so that
+            the existing error reporting for it is preserved instead of silently
+                falling back to another configuration file.
+                    """
+    try:
+        pyproject_toml = _load_toml(path)
+except (OSError, tomllib.TOMLDecodeError, UnicodeDecodeError):
+        return True
+    tool = pyproject_toml.get("tool", {})
+    return isinstance(tool, dict) and "black" in tool
+
+
+    @mypyc_attr(patchable=True)
 def parse_pyproject_toml(path_config: str) -> dict[str, Any]:
     """Parse a pyproject toml file, pulling out relevant parts for Black.
 
