@@ -252,9 +252,7 @@ def foo() -> (
 
 def foo() -> (
     # comment inside parenthesised new union return type
-    int
-    | str
-    | bytes
+    int | str | bytes
 ): ...
 
 
@@ -275,9 +273,7 @@ def foo(
 
 def foo(
     arg: (  # comment with non-return annotation
-        int
-        | range
-        | memoryview
+        int | range | memoryview
         # comment with non-return annotation
     ),
 ):
