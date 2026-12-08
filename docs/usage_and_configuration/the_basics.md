@@ -530,6 +530,7 @@ containing a `[tool.black]` section at the detected project root. If the
 configuration is used instead; the project file is only used on its own when no
 global configuration exists, so its `requires-python` metadata can still be used
 to infer the target version.
+
 Depending on your operating system, this configuration file should be stored as:
 
 - Windows: `~\.black`
