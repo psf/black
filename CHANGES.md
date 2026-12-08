@@ -260,6 +260,11 @@
 - Expand the guide for introducing Black to an existing project with rollout and
   active-branch guidance (#5472)
 
+### Development changes
+
+- Add regression coverage for root `.gitignore` rules when Black receives a
+  relative directory on the command line (#5734)
+
 ## Version 26.10.1
 
 ### Highlights
