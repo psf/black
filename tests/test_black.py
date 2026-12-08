@@ -2095,10 +2095,22 @@ class BlackTestCase(BlackBaseTestCase):
                 ],
             ),
             ("<3.6", [TargetVersion.PY33, TargetVersion.PY34, TargetVersion.PY35]),
-            (">3.7,<3.10", [TargetVersion.PY38, TargetVersion.PY39]),
+            (
+                ">3.7,<3.10",
+                [TargetVersion.PY37, TargetVersion.PY38, TargetVersion.PY39],
+            ),
+            (
+                ">3.7.0,<3.10",
+                [TargetVersion.PY37, TargetVersion.PY38, TargetVersion.PY39],
+            ),
+            (
+                ">3.7.5,<3.10",
+                [TargetVersion.PY37, TargetVersion.PY38, TargetVersion.PY39],
+            ),
             (
                 ">3.7,!=3.8,!=3.9",
                 [
+                    TargetVersion.PY37,
                     TargetVersion.PY310,
                     TargetVersion.PY311,
                     TargetVersion.PY312,
@@ -2163,7 +2175,7 @@ class BlackTestCase(BlackBaseTestCase):
             ("3.2", None),
             ("2.7.18", None),
             ("==2.7", None),
-            (">3.10,<3.11", None),
+            (">3.10,<3.11", [TargetVersion.PY310]),
         ]:
             test_toml = {"project": {"requires-python": version}}
             result = black.files.infer_target_version(test_toml)
