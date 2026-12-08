@@ -1938,8 +1938,7 @@ def delimiter_split(
 
     rhs: RHSResult | None = None
     if (
-        Preview.keep_commented_expressions_together in mode
-        and not comment_before_trailer
+        not comment_before_trailer
         and line.contains_standalone_comments()
         and delimiter_priority != COMMA_PRIORITY
     ):
