@@ -147,6 +147,7 @@ except (PermissionError, RuntimeError) as e:
 
 def _pyproject_toml_has_black_config(path: Path) -> bool:
     """Return True if the pyproject.toml at `path` has a [tool.black] section.
+    
         An unreadable or malformed file counts as having configuration, so that
             the existing error reporting for it is preserved instead of silently
                 falling back to another configuration file.
