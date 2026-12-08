@@ -13,6 +13,9 @@
 
 <!-- Changes that affect Black's stable style -->
 
+- Do not split expressions on delimiters inside brackets that contain a standalone
+  comment when the expression fits within the line length limit (#5826)
+
 ### Preview style
 
 <!-- Changes that affect Black's preview style -->
