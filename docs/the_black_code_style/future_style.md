@@ -76,10 +76,6 @@ Currently, the following features are included in the preview style:
 - `keep_long_single_imports`: Keep `from` imports with one imported name on a single
   line even when they exceed the line length, unless they have comments or a magic
   trailing comma.
-- `keep_commented_expressions_together`: Do not split expressions on delimiters (such as
-  binary operators, comparisons, or comprehensions) inside brackets that contain a
-  standalone comment if the expression fits within the line length limit.
-  ([see below](labels/keep-commented-expressions-together))
 - `avoid_parens_for_unbreakable_rhs_in_assignments`: Avoid adding unnecessary
   parentheses around unbreakable right-hand side expressions in assignments (such as
   annotated assignments or subscript targets) when the expression cannot fit within the
@@ -312,31 +308,6 @@ self.message_user(
         "verbose_name": capfirst(verbose_name),
     },
 )
-```
-
-(labels/keep-commented-expressions-together)=
-
-### Keep commented expressions together
-
-Black previously split expressions containing delimiters (such as binary operators,
-comparisons, or comprehensions) across multiple lines when a standalone comment sat
-inside the brackets around them (such as lists or function calls), even if the
-expression was well within the line length limit:
-
-```python
-# Before
-foobar = [
-    # comment
-    pathlib.Path("foo")
-    / "bar"
-    / "baz",
-]
-
-# After (with --preview)
-foobar = [
-    # comment
-    pathlib.Path("foo") / "bar" / "baz",
-]
 ```
 
 (labels/remove-redundant-unpacking-parentheses)=
