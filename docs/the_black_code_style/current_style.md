@@ -330,7 +330,6 @@ foobar = [
 ]
 ```
 
-
 ```python
 # For example, these won't be surrounded by whitespace
 a = x**y
