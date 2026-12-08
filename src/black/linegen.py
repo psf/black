@@ -1297,11 +1297,7 @@ def right_hand_split_with_omits(
                 else _over_length_only_due_to_subscript_comment(lines[0], mode)
             )
         ):
-            if (
-                Preview.fix_magic_trailing_comma_trailer_split in mode
-                and line.magic_trailing_comma
-                and lines[0].magic_trailing_comma
-            ):
+            if line.magic_trailing_comma and lines[0].magic_trailing_comma:
                 # The head still has to explode on its magic trailing comma, so
                 # splitting this trailer too is wasted. Prefer a later omit that
                 # splits on the magic trailing comma's own brackets.
