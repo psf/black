@@ -576,9 +576,7 @@ class LineGenerator(Visitor[Line]):
 
             # Only process prefix comments if there actually is a prefix with comments
             if leaf.prefix and any(
-                line.strip().startswith("#")
-                and not contains_fmt_directive(line.strip())
-                for line in leaf.prefix.split("\n")
+                line.strip().startswith("#") for line in leaf.prefix.split("\n")
             ):
                 for comment in generate_comments(leaf, mode=self.mode):
                     yield from self.line()

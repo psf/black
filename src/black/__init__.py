@@ -22,6 +22,7 @@ from re import Pattern
 from typing import Any, Final
 
 import click
+import pytokens
 from click.core import ParameterSource
 from mypy_extensions import mypyc_attr
 from pathspec import GitIgnoreSpec
@@ -30,7 +31,11 @@ from pathspec.patterns.gitignore import GitIgnorePatternError
 import black.cache as cache_module
 from _black_version import version as __version__
 from black.cache import Cache, get_cache_dir
-from black.comments import normalize_fmt_off
+from black.comments import (
+    comments_equivalent,
+    extract_comment_groups,
+    normalize_fmt_off,
+)
 from black.const import (
     DEFAULT_EXCLUDES,
     DEFAULT_INCLUDES,
@@ -1281,6 +1286,7 @@ def check_stability_and_equivalence(
                 f" {_version_mismatch_message(mode.target_versions)}"
             ) from None
         raise
+    assert_comments_equivalent(src_contents, dst_contents)
     assert_stable(src_contents, dst_contents, mode=mode, lines=lines)
 
 
@@ -1983,6 +1989,40 @@ def assert_equivalent(src: str, dst: str) -> None:
         raise ASTSafetyError(
             f"INTERNAL ERROR: {_black_info()} produced code that is not equivalent to"
             " the source.  Please report a bug on https://github.com/psf/black/issues."
+            f"  This diff might be helpful: {log}"
+        ) from None
+
+
+def assert_comments_equivalent(src: str, dst: str) -> None:
+    """Raise AssertionError if `src` and `dst` have different comments."""
+    if "#" not in src and "#" not in dst:
+        return
+
+    try:
+        src_groups = extract_comment_groups(src)
+    except pytokens.TokenizeError as exc:
+        raise SourceASTParseError(
+            f"cannot use --safe with this file; failed to tokenize source file: {exc}"
+        ) from exc
+
+    try:
+        dst_groups = extract_comment_groups(dst)
+    except pytokens.TokenizeError as exc:
+        log = dump_to_file("".join(traceback.format_tb(exc.__traceback__)), dst)
+        raise AssertionError(
+            f"INTERNAL ERROR: {_black_info()} produced invalid code: {exc}. "
+            "Please report a bug on https://github.com/psf/black/issues.  "
+            f"This invalid output might be helpful: {log}"
+        ) from None
+
+    if not comments_equivalent(src_groups, dst_groups):
+        src_comments = "\n".join(c for group in src_groups for c in group)
+        dst_comments = "\n".join(c for group in dst_groups for c in group)
+        log = dump_to_file(diff(src_comments, dst_comments, "src", "dst"))
+        raise AssertionError(
+            f"INTERNAL ERROR: {_black_info()} produced code with different comments"
+            " than the source.  Please report a bug on"
+            " https://github.com/psf/black/issues."
             f"  This diff might be helpful: {log}"
         ) from None
 

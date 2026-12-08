@@ -4,6 +4,9 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Final, Union
 
+import pytokens
+from pytokens import TokenType
+
 from black.mode import Mode, Preview
 from black.nodes import (
     CLOSING_BRACKETS,
@@ -14,6 +17,7 @@ from black.nodes import (
     container_of,
     first_leaf_of,
     is_type_comment_string,
+    is_type_ignore_comment_string,
     last_leaf,
     make_simple_prefix,
     preceding_leaf,
@@ -1287,3 +1291,75 @@ def contains_fmt_directive(
     ]
 
     return any(comment in directives for comment in semantic_comment_blocks)
+
+
+_DEFAULT_COMMENT_MODE: Final = Mode()
+_MERGED_COMMENT_RE: Final = re.compile(r" {2,}(?=#)")
+
+
+def extract_comment_groups(src: str) -> list[list[str]]:
+    """Extract normalized comment groups per comment token in `src`.
+
+    A single Python comment token may contain multiple comments merged onto
+    one line (separated by two or more spaces before `#`), so each token is
+    split on that separator and normalized via `make_comment`.
+    """
+    if "#" not in src:
+        return []
+
+    groups: list[list[str]] = []
+    for tok in pytokens.tokenize(src):
+        if tok.type is TokenType.comment:
+            raw = src[tok.start_index : tok.end_index]
+            groups.append([
+                make_comment(part, mode=_DEFAULT_COMMENT_MODE)
+                for part in _MERGED_COMMENT_RE.split(raw)
+            ])
+    return groups
+
+
+def comments_equivalent(
+    src_groups: list[list[str]], dst_groups: list[list[str]]
+) -> bool:
+    """Return whether `src_groups` and `dst_groups` represent equivalent comments."""
+    src_flat = [c for group in src_groups for c in group]
+    dst_flat = [c for group in dst_groups for c in group]
+    if src_flat == dst_flat:
+        return True
+
+    # `Line.__str__()` moves `# type: ignore` comments to the front when multiple
+    # comments end up merged onto a single line. Allow that exact per-line
+    # reordering when matching `src_groups` to each `dst_group`.
+    src_idx = 0
+    for dst_group in dst_groups:
+        needed = len(dst_group)
+        taken: list[list[str]] = []
+        collected = 0
+        while src_idx < len(src_groups) and collected < needed:
+            group = src_groups[src_idx]
+            taken.append(group)
+            collected += len(group)
+            src_idx += 1
+
+        if collected != needed:
+            return False
+
+        flattened = [c for group in taken for c in group]
+        if flattened == dst_group:
+            continue
+
+        if len(taken) > 1 and any(
+            is_type_ignore_comment_string(group[0], _DEFAULT_COMMENT_MODE)
+            for group in taken
+        ):
+            taken.sort(
+                key=lambda group: not is_type_ignore_comment_string(
+                    group[0], _DEFAULT_COMMENT_MODE
+                )
+            )
+            if [c for group in taken for c in group] == dst_group:
+                continue
+
+        return False
+
+    return src_idx == len(src_groups)
