@@ -1,5 +1,3 @@
-# flags: --preview --line-length=88
-
 # Regression test for https://github.com/psf/black/issues/4026
 # and https://github.com/psf/black/issues/3713
 # When a bracketed collection or call contains a standalone comment before
@@ -103,6 +101,18 @@ list_trailing_comment = [
     1 == 2,
     # comment
 ]
+
+# Regression test for https://github.com/psf/black/issues/3626
+# A keyword argument expression after standalone comments in a call must
+# not be split at its operator when it fits on one line.
+def task(self):
+    self.retry(
+        # 1 minute
+        # 2 minutes
+        # 4 minutes
+        # .. up to 2048 minutes (34h more or less)
+        countdown=60 * 2**self.request.retries
+    )
 
 # output
 
@@ -216,3 +226,16 @@ list_trailing_comment = [
     1 == 2,
     # comment
 ]
+
+
+# Regression test for https://github.com/psf/black/issues/3626
+# A keyword argument expression after standalone comments in a call must
+# not be split at its operator when it fits on one line.
+def task(self):
+    self.retry(
+        # 1 minute
+        # 2 minutes
+        # 4 minutes
+        # .. up to 2048 minutes (34h more or less)
+        countdown=60 * 2**self.request.retries
+    )
