@@ -319,6 +319,18 @@ powers, an operand is considered simple if it's only a NAME, numeric CONSTANT, o
 attribute access (chained attribute access is allowed), with or without a preceding
 unary operator.
 
+When a standalone comment sits inside the brackets around an expression, _Black_ does
+not split that expression on its delimiters (such as binary operators, comparisons, or
+comprehensions) if the expression fits within the line length limit:
+
+```python
+foobar = [
+    # comment
+    pathlib.Path("foo") / "bar" / "baz",
+]
+```
+
+
 ```python
 # For example, these won't be surrounded by whitespace
 a = x**y
