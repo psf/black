@@ -115,10 +115,10 @@ def find_pyproject_toml(
     path_search_start: tuple[str, ...], stdin_filename: str | None = None
 ) -> str | None:
         """Find the absolute filepath to a pyproject.toml if it exists.
-        
+
             A project-level pyproject.toml only counts as Black configuration if it
                     contains a [tool.black] section; otherwise the user-level configuration
-                            is consulted first (#4411). The project file is still returned as a                        
+                            is consulted first (#4411). The project file is still returned as a
                     last resort so that inferring the target version from its
                         requires-python metadata keeps working when no user configuration
                             exists.
@@ -147,7 +147,7 @@ except (PermissionError, RuntimeError) as e:
 
 def _pyproject_toml_has_black_config(path: Path) -> bool:
     """Return True if the pyproject.toml at `path` has a [tool.black] section.
-    
+
         An unreadable or malformed file counts as having configuration, so that
             the existing error reporting for it is preserved instead of silently
                 falling back to another configuration file.

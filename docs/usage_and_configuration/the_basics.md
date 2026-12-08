@@ -524,12 +524,11 @@ from the current working directory. If you pass `--stdin-filename`, it starts fr
 file's directory instead.
 
 You can use a "global" configuration, stored in a specific location in your home
-directory. _Black_ only checks this fallback if there is no `pyproject.toml`
-containing a `[tool.black]` section at the detected project root. If the
-`pyproject.toml` at the project root has no `[tool.black]` section, the global
-configuration is used instead; the project file is only used on its own when no
-global configuration exists, so its `requires-python` metadata can still be used
-to infer the target version.
+directory. _Black_ only checks this fallback if there is no `pyproject.toml` containing
+a `[tool.black]` section at the detected project root. If the `pyproject.toml` at the
+project root has no `[tool.black]` section, the global configuration is used instead;
+the project file is only used on its own when no global configuration exists, so its
+`requires-python` metadata can still be used to infer the target version.
 
 Depending on your operating system, this configuration file should be stored as:
 

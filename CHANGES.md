@@ -24,8 +24,8 @@
 
 <!-- Changes to how Black can be configured -->
 
-- Fall back to the user-level configuration when the project's `pyproject.toml`
-  has no `[tool.black]` section (#5827)
+- Fall back to the user-level configuration when the project's `pyproject.toml` has no
+  `[tool.black]` section (#5827)
 
 - Remove preview features from the `--enable-unstable-feature` help text and JSON
   schema, while still silently allowing them as no-ops on the CLI (#5818)
