@@ -165,7 +165,8 @@ def infer_target_version(
     Supports the PyPA standard format (PEP 621):
     https://packaging.python.org/en/latest/specifications/declaring-project-metadata/#requires-python
 
-    If the target version cannot be inferred, returns None.
+    If the target version cannot be inferred, returns None. Raises ValueError if the
+    `project` key is not a table.
     """
     project_metadata = pyproject_toml.get("project", {})
     if not isinstance(project_metadata, dict):
