@@ -46,9 +46,7 @@ zero(
 
 func1(arg1).func2(
     arg2,
-).func3(arg3).func4(
-    arg4,
-).func5(arg5)
+).func3(arg3).func4(arg4,).func5(arg5)
 
 # Inner one-element tuple shouldn't explode
 func1(arg1).func2(arg1, (one_tuple,)).func3(arg3)
@@ -58,9 +56,7 @@ func1(arg1).func2(arg1, (one_tuple,)).func3(arg3)
     b,
     c,
     d,
-) = func1(
-    arg1
-) and func2(arg2)
+) = func1(arg1) and func2(arg2)
 
 
 # Example from https://github.com/psf/black/issues/3229
