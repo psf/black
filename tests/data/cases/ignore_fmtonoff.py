@@ -94,7 +94,7 @@ def function_signature_stress_test(
     text: str = "default",
     *,
     debug: bool = False,
-    **kwargs,
+    **kwargs
 ) -> str:
     return text[number:-1]
 
