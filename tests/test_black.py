@@ -2475,7 +2475,7 @@ class BlackTestCase(BlackBaseTestCase):
                                         project.mkdir()
                                         (project / ".git").mkdir()
                                         (project / "pyproject.toml").write_text(
-                                                            '[project]\nname = "x"\n', encoding="utf-8")
+                                                            '[project]\nname = "x"\n', encoding="utf-8"
                             )
                                         (project / "a.py").write_text("x=1\n", encoding="utf-8")
                                         user_config = root / "user-config"
@@ -2496,7 +2496,7 @@ class BlackTestCase(BlackBaseTestCase):
                         (project / ".git").mkdir()
                         project_config = project / "pyproject.toml"
                         project_config.write_text(
-                                            "[tool.black]\nline-length = 88\n", encoding="utf-8")
+                                            "[tool.black]\nline-length = 88\n", encoding="utf-8"
             )
                         (project / "a.py").write_text("x=1\n", encoding="utf-8")
                         user_config = root / "user-config"
