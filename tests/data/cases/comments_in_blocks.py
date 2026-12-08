@@ -78,8 +78,7 @@ def get_subtree_proof_nodes(
         # remove the bits that are not common to other group members, then
         # we convert it to a tree path that all elements from this group
         # have in common.
-        chunk_index
-        for chunk_index, bits_to_truncate
+        chunk_index for chunk_index, bits_to_truncate
         # Each group will contain an even "power-of-two" number of# elements.
         # This tells us how many tailing bits each element has# which need to
         # be truncated to get the group's common prefix.
