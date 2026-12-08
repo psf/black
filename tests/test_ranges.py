@@ -328,3 +328,22 @@ def test_sanitize(
     3.   arg2, arg3):
     4.   pass"""
     assert sanitized == sanitized_lines(lines, source_no_trailing_nl)
+
+
+@pytest.mark.parametrize("lines_str", [["a-b"], ["1.5-3"], ["1-b"]])
+def test_parse_line_ranges_non_integer(lines_str: list[str]) -> None:
+    with pytest.raises(ValueError, match="expect integer ranges"):
+        parse_line_ranges(lines_str)
+
+
+def test_sanitized_lines_empty_source() -> None:
+    assert sanitized_lines([(1, 2)], "") == []
+
+
+def test_equal_length_edit_outside_range_uses_diff() -> None:
+    # Same line count, but the edit is outside the requested ranges, so the
+    # equal-length fast path does not apply and the ranges are mapped through
+    # the diff instead.
+    original = "x = 1\ny = 2\nz = 3\n"
+    modified = "x = 10\ny = 2\nz = 3\n"
+    assert adjusted_lines([(2, 2), (3, 3)], original, modified) == [(2, 2), (3, 3)]
