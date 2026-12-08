@@ -26,6 +26,8 @@
 
 - Remove preview features from the `--enable-unstable-feature` help text and JSON
   schema, while still silently allowing them as no-ops on the CLI (#5818)
+- Add `--show-files` to print the files Black would format, after applying the inclusion
+  and exclusion rules, without formatting them (#5714)
 
 ### Packaging
 
