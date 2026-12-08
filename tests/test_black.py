@@ -4726,6 +4726,153 @@ class TestASTSafety(BlackBaseTestCase):
             assert "INTERNAL ERROR" not in str(exc_info.value)
 
 
+class TestCommentSafety(BlackBaseTestCase):
+    def check_comment_equivalence(
+        self, source: str, dest: str, *, should_fail: bool = False
+    ) -> None:
+        source = textwrap.dedent(source)
+        dest = textwrap.dedent(dest)
+        if should_fail:
+            with self.assertRaises(AssertionError):
+                black.assert_comments_equivalent(source, dest)
+        else:
+            black.assert_comments_equivalent(source, dest)
+
+    def test_comment_equivalence_basic(self) -> None:
+        self.check_comment_equivalence("x = 1", "x = 1")
+        self.check_comment_equivalence('x = "# not a comment"', 'x = "# not a comment"')
+        self.check_comment_equivalence("hi  #comment   ", "hi  # comment")
+        self.check_comment_equivalence("hi  #   comment", "hi  #   comment")
+        self.check_comment_equivalence("hi  # comment", "hi", should_fail=True)
+        self.check_comment_equivalence("hi", "hi  # extra", should_fail=True)
+        self.check_comment_equivalence("hi  # foo", "hi  # bar", should_fail=True)
+        self.check_comment_equivalence("hi  ## foo", "hi  # foo", should_fail=True)
+
+    def test_comment_equivalence_order_and_merging(self) -> None:
+        self.check_comment_equivalence(
+            """
+            x = (
+                a  # first
+                + b  # second
+            )
+            """,
+            "x = a + b  # first  # second",
+        )
+        self.check_comment_equivalence(
+            """
+            x = 1  # first
+            y = 2  # second
+            """,
+            """
+            x = 1  # second
+            y = 2  # first
+            """,
+            should_fail=True,
+        )
+
+    def test_comment_equivalence_type_comments(self) -> None:
+        self.check_comment_equivalence("x = 1  #type:int", "x = 1  # type: int")
+        self.check_comment_equivalence(
+            "x = 1  #  type:  list[int]", "x = 1  # type: list[int]"
+        )
+        self.check_comment_equivalence(
+            """
+            default=(  # keep in sync
+                FOO  # type: ignore[arg-type]
+            )
+            """,
+            "default = FOO  # type: ignore[arg-type]  # keep in sync",
+        )
+        self.check_comment_equivalence(
+            """
+            default=(  # keep in sync
+                FOO  # type: ignore[arg-type]  # reason
+            )
+            """,
+            "default = FOO  # type: ignore[arg-type]  # reason  # keep in sync",
+        )
+        self.check_comment_equivalence(
+            """
+            x = 1  # keep in sync
+            y = 2  # type: ignore[arg-type]
+            """,
+            """
+            x = 1  # type: ignore[arg-type]
+            y = 2  # keep in sync
+            """,
+            should_fail=True,
+        )
+
+    def test_comment_equivalence_fstring_and_tstring(self) -> None:
+        self.check_comment_equivalence('x = f"{val:#x}"', 'x = f"{val:#x}"')
+        self.check_comment_equivalence(
+            """
+            x = f"{
+                a  # comment
+            }"
+            """,
+            'x = f"{a  # comment\n}"',
+        )
+        self.check_comment_equivalence(
+            """
+            x = f"{
+                a  # comment
+            }"
+            """,
+            'x = f"{a}"',
+            should_fail=True,
+        )
+        self.check_comment_equivalence(
+            """
+            x = t"{
+                a  # comment
+            }"
+            """,
+            'x = t"{a}"',
+            should_fail=True,
+        )
+
+    def test_comment_equivalence_invalid_dst_syntax(self) -> None:
+        with self.assertRaises(AssertionError) as ctx:
+            black.assert_comments_equivalent(
+                "x = 1  # comment\n",
+                'x = "unterminated\n',
+            )
+        assert "INTERNAL ERROR" in str(ctx.exception)
+
+    @pytest.mark.incompatible_with_mypyc
+    def test_comment_safety_respects_fast_and_safe(self) -> None:
+        code = "x = (1)"
+        formatted = black.format_str(code, mode=DEFAULT_MODE)
+        with patch.object(
+            black,
+            "assert_comments_equivalent",
+            side_effect=AssertionError("comment mismatch"),
+        ):
+            safe_result = BlackRunner().invoke(black.main, ["--safe", "--code", code])
+            assert safe_result.exit_code == 123
+            assert "comment mismatch" in safe_result.output
+
+            fast_result = BlackRunner().invoke(black.main, ["--fast", "--code", code])
+            assert fast_result.exit_code == 0
+            assert fast_result.output == formatted
+
+    @pytest.mark.incompatible_with_mypyc
+    def test_target_version_exceeds_runtime_does_not_mask_comment_error(self) -> None:
+        max_target = max(TargetVersion, key=lambda tv: tv.value)
+        if sys.version_info[1] >= max_target.value:
+            pytest.skip("no target version higher than runtime available")
+        future_target = TargetVersion[f"PY3{sys.version_info[1] + 1}"]
+        mode = Mode(target_versions={future_target})
+        with patch.object(
+            black,
+            "assert_comments_equivalent",
+            side_effect=AssertionError("comment mismatch"),
+        ):
+            with pytest.raises(AssertionError, match="comment mismatch"):
+                black.check_stability_and_equivalence("x = 1\n", "x = 1\n", mode=mode)
+
+
 try:
     with open(black.__file__, encoding="utf-8") as _bf:
         black_source_lines = _bf.readlines()

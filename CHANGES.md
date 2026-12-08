@@ -13,6 +13,9 @@
 
 <!-- Changes that affect Black's stable style -->
 
+- Verify comment equivalence during `--safe` checks and fix `# fmt: on` being dropped
+  before comment-only `# fmt: off`/`# fmt: on` blocks (#5824)
+
 ### Preview style
 
 <!-- Changes that affect Black's preview style -->

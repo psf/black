@@ -381,7 +381,7 @@ def on_and_off_with_comment_only_blocks():
     and_=indeed . it  is  not  formatted
     because . the . handling . inside . generate_ignored_nodes()
     now . considers . multiple . fmt . directives . within . one . prefix
-
+    # fmt: on
     # fmt: off
             #should not be formatted
     # fmt: on

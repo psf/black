@@ -180,6 +180,7 @@ def _assert_format_inner(
         # when checking modern code on older versions.
         if minimum_version is None or sys.version_info >= minimum_version:
             black.assert_equivalent(source, actual)
+        black.assert_comments_equivalent(source, actual)
         black.assert_stable(source, actual, mode=mode, lines=lines)
 
 

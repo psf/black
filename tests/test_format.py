@@ -93,6 +93,7 @@ def test_fmt_off_without_fmt_on_before_single_item() -> None:
     actual = black.format_str(source, mode=args.mode)
     assert actual == expected
     black.assert_equivalent(source, actual)
+    black.assert_comments_equivalent(source, actual)
     black.assert_stable(source, actual, mode=args.mode)
 
 
