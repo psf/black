@@ -29,6 +29,7 @@ each time a new token is found."""
 
 import sys
 from collections.abc import Iterator
+from typing import Final
 
 from blib2to3.pgen2.grammar import Grammar
 from blib2to3.pgen2.token import (
@@ -101,8 +102,16 @@ TOKEN_TYPE_MAP = {
 }
 
 
-OPENING_BRACKETS = {TokenType.lparen, TokenType.lbracket, TokenType.lbrace}
-CLOSING_BRACKETS = {TokenType.rparen, TokenType.rbracket, TokenType.rbrace}
+OPENING_BRACKETS: Final = {TokenType.lparen, TokenType.lbracket, TokenType.lbrace}
+CLOSING_BRACKETS: Final = {TokenType.rparen, TokenType.rbracket, TokenType.rbrace}
+_STMT_START_TOKENS: Final = {
+    TokenType.indent,
+    TokenType.dedent,
+    TokenType.newline,
+    TokenType.semicolon,
+    TokenType.colon,
+}
+_STMT_KEEP_TOKENS: Final = {TokenType.comment, TokenType.nl}
 
 
 class TokenError(Exception): ...
@@ -161,118 +170,167 @@ def transform_whitespace(
 
 def tokenize(source: str, grammar: Grammar | None = None) -> Iterator[TokenInfo]:
     lines = source.split("\n")
-    lines += [""]  # For newline tokens in files that don't end in a newline
+    lines.append("")  # For newline tokens in files that don't end in a newline
     line, column = 1, 0
 
     prev_token: pytokens.Token | None = None
     lazy_stashed: LazyStash | None = None
+    lazy_stashed_nls: list[TokenInfo] = []
     stmt_start = True
     bracket_depth = 0
 
-    def emit_stashed_lazy(*, as_keyword: bool) -> Iterator[TokenInfo]:
-        nonlocal lazy_stashed
-        if lazy_stashed is None:
-            return
-
-        stashed_token, stashed_str, stashed_line = lazy_stashed
-        yield (
-            LAZY if as_keyword else NAME,
-            stashed_str,
-            (stashed_token.start_line, stashed_token.start_col),
-            (stashed_token.end_line, stashed_token.end_col),
-            stashed_line,
-        )
-        lazy_stashed = None
+    tt_whitespace = TokenType.whitespace
+    tt_newline = TokenType.newline
+    tt_identifier = TokenType.identifier
+    tt_op = TokenType.op
+    tt_nl = TokenType.nl
 
     try:
         for token in pytokens.tokenize(source):
-            token = transform_whitespace(token, source, prev_token, bracket_depth > 0)
-            if token.type in OPENING_BRACKETS:
-                bracket_depth += 1
-            elif token.type in CLOSING_BRACKETS:
-                bracket_depth -= 1
+            ttype = token.type
+            if ttype is tt_whitespace:
+                token = transform_whitespace(
+                    token, source, prev_token, bracket_depth > 0
+                )
+                ttype = token.type
+                if ttype is tt_whitespace:
+                    line, column = token.start_line, token.start_col
+                    continue
 
             line, column = token.start_line, token.start_col
-            if token.type == TokenType.whitespace:
-                continue
-
             token_str = source[token.start_index : token.end_index]
 
-            if token.type == TokenType.newline and token_str == "":
+            if ttype is tt_identifier:
+                source_line = lines[line - 1]
+                if lazy_stashed is not None:
+                    stashed_token, stashed_str, stashed_line = lazy_stashed
+                    yield (
+                        LAZY if token_str in ("import", "from") else NAME,
+                        stashed_str,
+                        (stashed_token.start_line, stashed_token.start_col),
+                        (stashed_token.end_line, stashed_token.end_col),
+                        stashed_line,
+                    )
+                    if lazy_stashed_nls:
+                        yield from lazy_stashed_nls
+                        lazy_stashed_nls.clear()
+                    lazy_stashed = None
+
+                if stmt_start and token_str == "lazy":
+                    lazy_stashed = (token, token_str, source_line)
+                    prev_token = token
+                    stmt_start = False
+                    continue
+
+                if token_str == "async":
+                    yield (
+                        ASYNC,
+                        token_str,
+                        (line, column),
+                        (token.end_line, token.end_col),
+                        source_line,
+                    )
+                elif token_str == "await":
+                    yield (
+                        AWAIT,
+                        token_str,
+                        (line, column),
+                        (token.end_line, token.end_col),
+                        source_line,
+                    )
+                else:
+                    yield (
+                        NAME,
+                        token_str,
+                        (line, column),
+                        (token.end_line, token.end_col),
+                        source_line,
+                    )
+                prev_token = token
+                stmt_start = False
+                continue
+
+            if ttype in OPENING_BRACKETS:
+                bracket_depth += 1
+            elif ttype in CLOSING_BRACKETS:
+                bracket_depth -= 1
+            elif ttype is tt_newline and token_str == "":
                 # Black doesn't yield empty newline tokens at the end of a file
                 # if there's no newline at the end of a file.
                 prev_token = token
                 continue
 
-            source_line = lines[token.start_line - 1]
-
-            if lazy_stashed is not None and not (
-                token.type == TokenType.identifier and token_str in ("import", "from")
-            ):
-                yield from emit_stashed_lazy(as_keyword=False)
-
-            if (
-                token.type == TokenType.identifier
-                and token_str == "lazy"
-                and stmt_start
-            ):
-                lazy_stashed = (token, token_str, source_line)
-                prev_token = token
-                stmt_start = False
-                continue
+            source_line = lines[line - 1]
 
             if lazy_stashed is not None:
-                yield from emit_stashed_lazy(as_keyword=True)
-
-            if token.type == TokenType.identifier and token_str in ("async", "await"):
-                # Black uses `async` and `await` token types just for those two keywords
-                yield (
-                    ASYNC if token_str == "async" else AWAIT,
-                    token_str,
-                    (token.start_line, token.start_col),
-                    (token.end_line, token.end_col),
-                    source_line,
-                )
-            elif token.type == TokenType.op and token_str == "...":
-                # Black doesn't have an ellipsis token yet, yield 3 DOTs instead
-                assert token.start_line == token.end_line
-                assert token.end_col == token.start_col + 3
-
-                token_str = "."
-                for start_col in range(token.start_col, token.start_col + 3):
-                    end_col = start_col + 1
-                    yield (
-                        TOKEN_TYPE_MAP[token.type],
+                if ttype is tt_nl and token_str.startswith("\\"):
+                    lazy_stashed_nls.append((
+                        NL,
                         token_str,
-                        (token.start_line, start_col),
-                        (token.end_line, end_col),
+                        (line, column),
+                        (token.end_line, token.end_col),
+                        source_line,
+                    ))
+                    prev_token = token
+                    continue
+                stashed_token, stashed_str, stashed_line = lazy_stashed
+                yield (
+                    NAME,
+                    stashed_str,
+                    (stashed_token.start_line, stashed_token.start_col),
+                    (stashed_token.end_line, stashed_token.end_col),
+                    stashed_line,
+                )
+                if lazy_stashed_nls:
+                    yield from lazy_stashed_nls
+                    lazy_stashed_nls.clear()
+                lazy_stashed = None
+
+            if ttype is tt_op and token_str == "...":
+                # Black doesn't have an ellipsis token yet, yield 3 DOTs instead
+                assert line == token.end_line
+                assert token.end_col == column + 3
+
+                for start_col in range(column, column + 3):
+                    yield (
+                        OP,
+                        ".",
+                        (line, start_col),
+                        (token.end_line, start_col + 1),
                         source_line,
                     )
             else:
-                token_type = TOKEN_TYPE_MAP.get(token.type)
+                token_type = TOKEN_TYPE_MAP.get(ttype)
                 if token_type is None:
-                    raise ValueError(f"Unknown token type: {token.type!r}")
+                    raise ValueError(f"Unknown token type: {ttype!r}")
                 yield (
-                    TOKEN_TYPE_MAP[token.type],
+                    token_type,
                     token_str,
-                    (token.start_line, token.start_col),
+                    (line, column),
                     (token.end_line, token.end_col),
                     source_line,
                 )
             prev_token = token
 
-            if token.type in {
-                TokenType.indent,
-                TokenType.dedent,
-                TokenType.newline,
-                TokenType.semicolon,
-                TokenType.colon,
-            }:
+            if ttype in _STMT_START_TOKENS or (
+                ttype is tt_op and token_str in (";", ":")
+            ):
                 stmt_start = True
-            elif token.type not in {TokenType.comment, TokenType.nl}:
+            elif ttype not in _STMT_KEEP_TOKENS:
                 stmt_start = False
 
-        yield from emit_stashed_lazy(as_keyword=False)
+        if lazy_stashed is not None:
+            stashed_token, stashed_str, stashed_line = lazy_stashed
+            yield (
+                NAME,
+                stashed_str,
+                (stashed_token.start_line, stashed_token.start_col),
+                (stashed_token.end_line, stashed_token.end_col),
+                stashed_line,
+            )
+            if lazy_stashed_nls:
+                yield from lazy_stashed_nls
+                lazy_stashed_nls.clear()
 
     except pytokens.UnexpectedEOF:
         raise TokenError("Unexpected EOF in multi-line statement", (line, column))

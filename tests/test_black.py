@@ -1942,17 +1942,19 @@ class BlackTestCase(BlackBaseTestCase):
         self.assertEqual(config["exclude"], r"\.pyi?$")
         self.assertEqual(config["include"], r"\.py?$")
 
-    def test_cli_rejects_non_table_black_config(self) -> None:
-        for value in ('["--line-length", "88"]', '"line-length = 88"', "88", "false"):
+    def test_cli_rejects_non_table_config(self) -> None:
+        values = ('["--line-length", "88"]', '"line-length = 88"', "88", "false")
+        configs = [(f"[tool]\nblack = {value}\n", "tool.black") for value in values]
+        configs.append(("tool = 42\n", "tool"))
+        configs.append(("project = 42\n\n[tool.black]\nline-length = 88\n", "project"))
+        for contents, key in configs:
             for explicit_config in (True, False):
-                with self.subTest(value=value, explicit_config=explicit_config):
+                with self.subTest(contents=contents, explicit_config=explicit_config):
                     with TemporaryDirectory() as workspace:
                         root = Path(workspace)
                         (root / ".git").mkdir()
                         config = root / "pyproject.toml"
-                        config.write_text(
-                            f"[tool]\nblack = {value}\n", encoding="utf-8"
-                        )
+                        config.write_text(contents, encoding="utf-8")
                         source = root / "example.py"
                         source.write_text("x=1\n", encoding="utf-8")
                         args = [str(source)]
@@ -1965,8 +1967,79 @@ class BlackTestCase(BlackBaseTestCase):
 
                         assert result.exit_code == 1
                         assert "Error reading configuration file" in result.stderr
-                        assert "Config key tool.black must be a table" in result.stderr
+                        assert f"Config key {key} must be a table" in result.stderr
                         assert source.read_text(encoding="utf-8") == "x=1\n"
+
+    def test_cli_skips_non_table_tool_during_config_discovery(self) -> None:
+        with TemporaryDirectory() as workspace, change_directory(Path(workspace)):
+            Path("pyproject.toml").write_text(
+                "[tool.black]\nskip-string-normalization = true\n", encoding="utf-8"
+            )
+            child = Path("child")
+            child.mkdir()
+            (child / "pyproject.toml").write_text('tool = "black"\n', encoding="utf-8")
+            source = child / "example.py"
+            source.write_text("value='hello'\n", encoding="utf-8")
+
+            result = BlackRunner().invoke(
+                black.main, [str(source)], catch_exceptions=False
+            )
+
+            assert result.exit_code == 0
+            assert source.read_text(encoding="utf-8") == "value = 'hello'\n"
+
+    def test_cli_rejects_malformed_pyproject_toml_without_traceback(self) -> None:
+        cases: list[tuple[str, bytes]] = [
+            ("malformed_black", b"[tool.black\nline-length = 88\n"),
+            ("malformed_project", b'[project\nname = "example"\n'),
+            ("invalid_utf8", b"# \xff\n"),
+        ]
+        for label, content in cases:
+            for explicit_config in (False, True):
+                with (
+                    self.subTest(label=label, explicit_config=explicit_config),
+                    TemporaryDirectory() as workspace,
+                ):
+                    root = Path(workspace)
+                    config = root / "pyproject.toml"
+                    config.write_bytes(content)
+                    source = root / "example.py"
+                    source.write_text("x=1\n", encoding="utf-8")
+                    args = ["--check", str(source)]
+                    if explicit_config:
+                        args = ["--config", str(config), *args]
+
+                    result = BlackRunner().invoke(
+                        black.main, args, catch_exceptions=False
+                    )
+
+                    assert result.exit_code == 1
+                    assert "Error reading configuration file:" in result.stderr
+                    assert "Traceback" not in result.stderr
+                    assert source.read_text(encoding="utf-8") == "x=1\n"
+
+    def test_cli_with_explicit_valid_config_ignores_malformed_project_toml(
+        self,
+    ) -> None:
+        with TemporaryDirectory() as workspace:
+            root = Path(workspace)
+            (root / "pyproject.toml").write_text(
+                "[tool.black\nline-length = 88\n", encoding="utf-8"
+            )
+            valid_config = root / "valid.toml"
+            valid_config.write_text(
+                "[tool.black]\nline-length = 88\n", encoding="utf-8"
+            )
+            source = root / "example.py"
+            source.write_text("x = 1\n", encoding="utf-8")
+
+            result = BlackRunner().invoke(
+                black.main,
+                ["--config", str(valid_config), "--check", str(source)],
+                catch_exceptions=False,
+            )
+
+            assert result.exit_code == 0
 
     def test_spellcheck_pyproject_toml(self) -> None:
         test_toml_file = THIS_DIR / "data" / "incorrect_spelling.toml"
@@ -4683,3 +4756,21 @@ def tracefunc(
     if "black/__init__.py" in filename:
         print(f"{' ' * stack}{lineno}:{funcname}")
     return tracefunc
+
+
+def test_supports_feature_requires_target_version() -> None:
+    from black.mode import Feature, supports_feature
+
+    with pytest.raises(ValueError, match="At least one target Python version"):
+        supports_feature(set(), Feature.TRAILING_COMMA_IN_CALL)
+
+
+def test_cache_stat_error_is_a_miss(tmp_path: Path) -> None:
+    """An OSError when checking the cache file (e.g. file name too long,
+    see #4172 and #4174) must be a cache miss, not a formatting failure."""
+    from unittest.mock import patch
+
+    cache_file = get_cache_file(DEFAULT_MODE, tmp_path)
+    with patch.object(type(cache_file), "exists", side_effect=OSError("too long")):
+        cache = black.Cache.read(DEFAULT_MODE, tmp_path)
+    assert cache.file_data == {}
