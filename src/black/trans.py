@@ -757,9 +757,9 @@ class StringMerger(StringTransformer, CustomSplitMapMixin):
         temp_string = S_leaf.value[len(prefix) + 1 : -1]
         for has_prefix in prefix_tracker:
             mark_idx = temp_string.find(BREAK_MARK)
-            assert (
-                mark_idx >= 0
-            ), "Logic error while filling the custom string breakpoint cache."
+            assert mark_idx >= 0, (
+                "Logic error while filling the custom string breakpoint cache."
+            )
 
             temp_string = temp_string[mark_idx + len(BREAK_MARK) :]
             breakpoint_idx = mark_idx + (len(prefix) if has_prefix else 0) + 1

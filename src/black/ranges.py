@@ -350,9 +350,9 @@ class _TopLevelStatementsVisitor(Visitor[None]):
         newline_leaf = last_leaf(node)
         if not newline_leaf:
             return
-        assert (
-            newline_leaf.type == NEWLINE
-        ), f"Unexpectedly found leaf.type={newline_leaf.type}"
+        assert newline_leaf.type == NEWLINE, (
+            f"Unexpectedly found leaf.type={newline_leaf.type}"
+        )
         # We need to find the furthest ancestor with the NEWLINE as the last
         # leaf, since a `suite` can simply be a `simple_stmt` when it puts
         # its body on the same line. Example: `if cond: pass`.

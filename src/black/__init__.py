@@ -884,9 +884,8 @@ def get_sources(
     """Compute the set of files to be formatted."""
     sources: set[Path] = set()
 
-    assert (
-        root is None or root.is_absolute()
-    ), f"INTERNAL ERROR: `root` must be absolute but is {root}"
+    error = f"INTERNAL ERROR: `root` must be absolute but is {root}"
+    assert root is None or root.is_absolute(), error
     using_default_exclude = exclude is None
     exclude = re_compile_maybe_verbose(DEFAULT_EXCLUDES) if exclude is None else exclude
     gitignore: dict[Path, GitIgnoreSpec] | None = None

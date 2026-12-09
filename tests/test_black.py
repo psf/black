@@ -1706,9 +1706,9 @@ class BlackTestCase(BlackBaseTestCase):
                     )
                 except io.UnsupportedOperation:
                     pass  # StringIO does not support detach
-                assert (
-                    output.getvalue() == expected
-                ), f"incorrect formatting of {repr(content)}"
+                assert output.getvalue() == expected, (
+                    f"incorrect formatting of {repr(content)}"
+                )
 
     def test_format_stdin_to_stdout_without_buffer(self) -> None:
         # Text streams aren't required to expose `.buffer` (e.g. ipykernel's
@@ -2557,9 +2557,9 @@ class BlackTestCase(BlackBaseTestCase):
         result: click.testing.Result, expected_value: str, expected_exit_code: int
     ) -> None:
         """Helper method to test the value and exit code of a click Result."""
-        assert (
-            result.stdout == expected_value
-        ), "The output did not match the expected value."
+        assert result.stdout == expected_value, (
+            "The output did not match the expected value."
+        )
         assert result.exit_code == expected_exit_code, "The exit code is incorrect."
 
     def test_code_option(self) -> None:
@@ -2662,9 +2662,9 @@ class BlackTestCase(BlackBaseTestCase):
                 BlackRunner().invoke(black.main, args)
                 pyproject_path = Path(Path.cwd(), "pyproject.toml").resolve()
 
-            assert (
-                len(parse.mock_calls) >= 1
-            ), "Expected config parse to be called with the current directory."
+            assert len(parse.mock_calls) >= 1, (
+                "Expected config parse to be called with the current directory."
+            )
 
             _, call_args, _ = parse.mock_calls[0]
             assert (
@@ -2682,9 +2682,9 @@ class BlackTestCase(BlackBaseTestCase):
                 BlackRunner().invoke(black.main, args)
 
                 pyproject_path = Path(Path().cwd().parent, "pyproject.toml").resolve()
-                assert (
-                    len(parse.mock_calls) >= 1
-                ), "Expected config parse to be called with the current directory."
+                assert len(parse.mock_calls) >= 1, (
+                    "Expected config parse to be called with the current directory."
+                )
 
                 _, call_args, _ = parse.mock_calls[0]
                 assert (
