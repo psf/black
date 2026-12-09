@@ -2943,6 +2943,24 @@ class BlackTestCase(BlackBaseTestCase):
             == "x = [1, 2]\ny = 2\n"
         )
 
+    def test_line_ranges_keep_unselected_trailing_blank_lines_partial(self) -> None:
+        # Selecting some of the trailing blank lines removes only those.
+        source = "x  =  1\n\n\n"
+        for lines in ([(2, 2)], [(3, 3)]):
+            assert (
+                black.format_str(source, mode=black.FileMode(), lines=lines)
+                == "x  =  1\n\n"
+            )
+        assert (
+            black.format_str("x  =  1\n\n\n\n", mode=black.FileMode(), lines=[(2, 3)])
+            == "x  =  1\n\n"
+        )
+        source = "x = [\n    1, 2\n]\ny  =  2\n\n\n"
+        assert (
+            black.format_str(source, mode=black.FileMode(), lines=[(5, 5)])
+            == "x = [\n    1, 2\n]\ny  =  2\n\n"
+        )
+
     def test_line_ranges_with_multiple_sources(self) -> None:
         with TemporaryDirectory() as workspace:
             test1_file = Path(workspace) / "test1.py"
