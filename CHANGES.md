@@ -20,6 +20,8 @@
 
 <!-- Changes that affect Black's preview style -->
 
+- In the preview bracket-hugging style, pair nested brackets even when the inner
+  contents fit on one line but the complete expression does not (#5718)
 - Don't wrap long dictionary values in parentheses if it introduces another level of
   splitting (#5817)
 
