@@ -1,3 +1,4 @@
+import json
 import pathlib
 import re
 from contextlib import AbstractContextManager
@@ -585,6 +586,43 @@ def test_non_python_notebook() -> None:
 
     with pytest.raises(NothingChanged):
         format_file_contents(content, fast=True, mode=JUPYTER_MODE)
+
+
+def _notebook_with_metadata(metadata: dict[str, object]) -> str:
+    cell: dict[str, object] = {
+        "cell_type": "code",
+        "execution_count": None,
+        "metadata": {},
+        "outputs": [],
+        "source": ["x=1"],
+    }
+    return json.dumps(
+        {"cells": [cell], "metadata": metadata, "nbformat": 4, "nbformat_minor": 5}
+    )
+
+
+def test_non_python_notebook_from_kernelspec() -> None:
+    # `language_info` is optional; without it, the kernelspec still says the
+    # notebook is not Python.
+    content = _notebook_with_metadata(
+        {"kernelspec": {"display_name": "R", "language": "R", "name": "ir"}}
+    )
+
+    with pytest.raises(NothingChanged):
+        format_file_contents(content, fast=True, mode=JUPYTER_MODE)
+
+
+def test_python_notebook_from_kernelspec() -> None:
+    content = _notebook_with_metadata({
+        "kernelspec": {
+            "display_name": "Python 3",
+            "language": "python",
+            "name": "python3",
+        }
+    })
+
+    result = format_file_contents(content, fast=True, mode=JUPYTER_MODE)
+    assert '"x = 1"' in result
 
 
 def test_empty_string() -> None:

@@ -13,6 +13,9 @@
 
 <!-- Changes that affect Black's stable style -->
 
+- Skip Jupyter notebooks whose `kernelspec` declares a non-Python language when the
+  optional `language_info` metadata is missing (#5832)
+
 ### Preview style
 
 <!-- Changes that affect Black's preview style -->

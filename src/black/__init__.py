@@ -1365,7 +1365,12 @@ def validate_metadata(nb: MutableMapping[str, Any]) -> None:
     https://nbformat.readthedocs.io/en/stable/format_description.html. So
     if a notebook has empty metadata, we will try to parse it anyway.
     """
-    language = nb.get("metadata", {}).get("language_info", {}).get("name", None)
+    metadata = nb.get("metadata", {})
+    language = metadata.get("language_info", {}).get("name", None)
+    if language is None:
+        # `language_info` is only written once a kernel has run, so fall back to
+        # the kernel's declared language.
+        language = metadata.get("kernelspec", {}).get("language", None)
     if language is not None and language != "python":
         raise NothingChanged from None
 
