@@ -46,7 +46,7 @@
 - Report a configuration error if `project` is not a table when inferring the target
   version from `pyproject.toml` (#5812)
 - Print a note to stderr when formatting a single file takes longer than 10 seconds, so
-  a slow run doesn't look like a hang (#3627)
+  a slow run doesn't look like a hang (#5838)
 
 ### _Blackd_
 
