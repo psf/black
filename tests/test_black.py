@@ -2928,6 +2928,21 @@ class BlackTestCase(BlackBaseTestCase):
             == "x = 1\n"
         )
 
+    def test_line_ranges_keep_unselected_trailing_blank_lines_after_shrink(
+        self,
+    ) -> None:
+        # Collapsing the selected statement shortens the file, which must not
+        # cost the unselected blank lines at its end.
+        source = "x = [\n    1, 2\n]\ny  =  2\n\n\n"
+        assert (
+            black.format_str(source, mode=black.FileMode(), lines=[(1, 3)])
+            == "x = [1, 2]\ny  =  2\n\n\n"
+        )
+        assert (
+            black.format_str(source, mode=black.FileMode(), lines=[(1, 6)])
+            == "x = [1, 2]\ny = 2\n"
+        )
+
     def test_line_ranges_with_multiple_sources(self) -> None:
         with TemporaryDirectory() as workspace:
             test1_file = Path(workspace) / "test1.py"

@@ -1514,18 +1514,32 @@ def _restore_unselected_trailing_blank_lines(
     """Restore trailing whitespace-only lines outside requested line ranges."""
     src_lines = src_contents.splitlines(keepends=True)
     dst_lines = dst_contents.splitlines(keepends=True)
-    if len(dst_lines) >= len(src_lines):
+    # Compare the trailing blank lines rather than the line counts: formatting
+    # a selected statement can also change how many lines come before them.
+    missing = _count_trailing_blank_lines(src_lines) - _count_trailing_blank_lines(
+        dst_lines
+    )
+    if missing <= 0:
         return dst_contents
 
-    suffix = src_lines[len(dst_lines) :]
-    first_suffix_line = len(dst_lines) + 1
-    if all(
-        not line.strip()
-        and not any(start <= line_number <= end for start, end in lines)
-        for line_number, line in enumerate(suffix, start=first_suffix_line)
+    suffix = src_lines[-missing:]
+    first_suffix_line = len(src_lines) - missing + 1
+    if not any(
+        start <= line_number <= end
+        for line_number in range(first_suffix_line, len(src_lines) + 1)
+        for start, end in lines
     ):
         return dst_contents + "".join(suffix)
     return dst_contents
+
+
+def _count_trailing_blank_lines(lines: list[str]) -> int:
+    count = 0
+    for line in reversed(lines):
+        if line.strip():
+            break
+        count += 1
+    return count
 
 
 def _format_str_once(

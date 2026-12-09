@@ -15,6 +15,8 @@
 
 - Skip Jupyter notebooks whose `kernelspec` declares a non-Python language when the
   optional `language_info` metadata is missing (#5832)
+- Fix `--line-ranges` dropping unselected blank lines at the end of a file when
+  formatting the selected lines shortens the file (#5831)
 
 ### Preview style
 
