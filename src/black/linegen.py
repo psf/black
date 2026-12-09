@@ -1501,6 +1501,14 @@ def _maybe_split_omitting_optional_parens(
                     and rhs.opening_bracket.parent.parent
                     and rhs.opening_bracket.parent.parent.type == syms.case_block
                 )
+                and not (
+                    Preview.wrap_long_assert_messages_in_parens in mode
+                    and _is_assert_message_split(rhs)
+                    and (
+                        bool(rhs.body.bracket_tracker.delimiters)
+                        or any(leaf.type in BRACKETS for leaf in rhs.body.leaves)
+                    )
+                )
             ):
                 raise CannotSplit(
                     "Splitting failed, body is still too long and can't be split."
@@ -1558,6 +1566,12 @@ def _prefer_split_rhs_oop_over_rhs(
                 and not is_line_short_enough(rhs.body, mode=mode)
             )
         )
+
+    if (
+        Preview.wrap_long_assert_messages_in_parens in mode
+        and _is_assert_message_split(rhs)
+    ):
+        return _prefer_split_rhs_oop_over_rhs_for_assert(rhs_oop, rhs, mode)
 
     # the split is right after `=`
     if not (len(rhs.head.leaves) >= 2 and rhs.head.leaves[-2].type == token.EQUAL):
@@ -1618,6 +1632,56 @@ def _prefer_split_rhs_oop_over_rhs(
             and is_line_short_enough(rhs_oop.head, mode=mode)
         )
     )
+
+
+def _is_assert_message_split(rhs: RHSResult) -> bool:
+    """Return True if `rhs` splits the optional parentheses around an assert message."""
+    return (
+        rhs.opening_bracket.parent is not None
+        and rhs.opening_bracket.parent.parent is not None
+        and rhs.opening_bracket.parent.parent.type == syms.assert_stmt
+        and len(rhs.head.leaves) >= 3
+        and rhs.head.leaves[-2].type == token.COMMA
+    )
+
+
+def _prefer_split_rhs_oop_over_rhs_for_assert(
+    rhs_oop: RHSResult, rhs: RHSResult, mode: Mode
+) -> bool:
+    """Return whether splitting `assert` without message parens is preferred."""
+    # If the condition itself exceeds line length (with space for `(`) or has a
+    # magic trailing comma, we must split the condition.
+    if (
+        not is_line_short_enough(
+            rhs.head, mode=replace(mode, line_length=mode.line_length - 1)
+        )
+        or rhs.head.magic_trailing_comma is not None
+    ):
+        return True
+
+    comma = rhs.head.leaves[-2]
+    # If rhs_oop splits inside the message (after `,`), keep it unparenthesized
+    # only when that head line fits on a single line.
+    if any(leaf is comma for leaf in rhs_oop.head.leaves):
+        return is_line_short_enough(rhs_oop.head, mode=mode)
+
+    # Multiline strings in the message need outer parens rather than splitting cond.
+    if rhs.body.contains_multiline_strings():
+        return False
+
+    # Otherwise rhs_oop would split the condition. Only do so if the condition
+    # has internal brackets to split cleanly and is longer than the message.
+    if not any(leaf.type in BRACKETS for leaf in rhs_oop.body.leaves):
+        return False
+
+    cond_length = sum(
+        leaf_length
+        for _index, _leaf, leaf_length in rhs_oop.body.enumerate_with_length()
+    )
+    msg_length = sum(
+        leaf_length for _index, _leaf, leaf_length in rhs.body.enumerate_with_length()
+    )
+    return cond_length > msg_length
 
 
 def bracket_split_succeeded_or_raise(head: Line, body: Line, tail: Line) -> None:

@@ -17,6 +17,8 @@
 
 <!-- Changes that affect Black's preview style -->
 
+- Wrap long `assert` messages in parentheses after the comma instead of splitting a
+  short or unparenthesized condition (`wrap_long_assert_messages_in_parens`) (#5835)
 - Don't wrap long dictionary values in parentheses if it introduces another level of
   splitting (#5817)
 
