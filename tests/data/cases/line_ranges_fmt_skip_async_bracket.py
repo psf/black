@@ -1,4 +1,4 @@
-# flags: --line-ranges=29-29
+# flags: --line-ranges=44-44
 # NOTE: If you need to modify this file, pay special attention to the --line-ranges=
 # flag above as it's formatting specifically these lines.
 
@@ -24,13 +24,28 @@ async def negated():
         ctx
     ) or b as c:
         pass
+
+
+async def comma_items():
+    async with a, (  # fmt: skip
+        b
+    ) as c:
+        x  =  1
+
+
+async def for_list():
+    async for x in [  # fmt: skip
+        1,
+        2,
+    ]:
+        y  =  2
 
 
 z  =  3
 
 # output
 
-# flags: --line-ranges=29-29
+# flags: --line-ranges=44-44
 # NOTE: If you need to modify this file, pay special attention to the --line-ranges=
 # flag above as it's formatting specifically these lines.
 
@@ -56,6 +71,21 @@ async def negated():
         ctx
     ) or b as c:
         pass
+
+
+async def comma_items():
+    async with a, (  # fmt: skip
+        b
+    ) as c:
+        x  =  1
+
+
+async def for_list():
+    async for x in [  # fmt: skip
+        1,
+        2,
+    ]:
+        y  =  2
 
 
 z = 3
