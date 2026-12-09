@@ -2,6 +2,66 @@
 
 ## Unreleased
 
+### Highlights
+
+<!-- Include any especially major or disruptive changes here -->
+
+Introduces the 2027 stable style (#5790), stabilizing the following changes:
+-
+
+The following changes were not in any previous stable release:
+
+- Bump build dependency `wcwidth` to `0.9.6` with improved string length data, including
+  Unicode 18 support (#5737)
+
+### Stable style
+
+<!-- Changes that affect Black's stable style -->
+
+### Preview style
+
+<!-- Changes that affect Black's preview style -->
+
+### Configuration
+
+<!-- Changes to how Black can be configured -->
+
+- Strictly follow PEP 440 for target version inference from `requires-python`, affecting
+  specifiers such as `>3.7`, `~=3.3.0`, and `!=3.3` (#5269)
+
+### Packaging
+
+<!-- Changes to how Black is packaged, such as dependency requirements -->
+
+### Parser
+
+<!-- Changes to the parser or to version autodetection -->
+
+### Performance
+
+<!-- Changes that improve Black's performance. -->
+
+### Output
+
+<!-- Changes to Black's terminal output and error messages -->
+
+### _Blackd_
+
+<!-- Changes to Blackd -->
+
+- `BlackDClient` now defaults to `http://localhost:45484`, the default port of the
+  `blackd` server itself, instead of `http://localhost:9090` which `blackd` only listens
+  on when it is passed `--bind-port 9090` (#5576)
+
+### Integrations
+
+<!-- For example, Docker, GitHub Actions, pre-commit, editors -->
+
+### Documentation
+
+<!-- Major changes to documentation and policies.
+     Small docs changes don't need a changelog entry. -->
+
 <!-- PR authors:
      Please include the PR number in the changelog entry, not the issue number -->
 
