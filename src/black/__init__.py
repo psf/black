@@ -1514,18 +1514,35 @@ def _restore_unselected_trailing_blank_lines(
     """Restore trailing whitespace-only lines outside requested line ranges."""
     src_lines = src_contents.splitlines(keepends=True)
     dst_lines = dst_contents.splitlines(keepends=True)
-    if len(dst_lines) >= len(src_lines):
+    # Keep every trailing blank line outside the requested ranges. Compare
+    # counts rather than positions: formatting a selected statement can also
+    # change how many lines come before them.
+    src_trailing = _count_trailing_blank_lines(src_lines)
+    dst_trailing = _count_trailing_blank_lines(dst_lines)
+    if not dst_contents.strip():
+        # A whitespace-only file is formatted to at most a single newline, which
+        # stands for its first line rather than for a trailing blank line.
+        src_trailing = min(src_trailing, len(src_lines) - 1)
+        dst_trailing = 0
+    first_blank_line = len(src_lines) - src_trailing + 1
+    unselected = [
+        src_lines[line_number - 1]
+        for line_number in range(first_blank_line, len(src_lines) + 1)
+        if not any(start <= line_number <= end for start, end in lines)
+    ]
+    missing = len(unselected) - dst_trailing
+    if missing <= 0:
         return dst_contents
+    return dst_contents + "".join(unselected[-missing:])
 
-    suffix = src_lines[len(dst_lines) :]
-    first_suffix_line = len(dst_lines) + 1
-    if all(
-        not line.strip()
-        and not any(start <= line_number <= end for start, end in lines)
-        for line_number, line in enumerate(suffix, start=first_suffix_line)
-    ):
-        return dst_contents + "".join(suffix)
-    return dst_contents
+
+def _count_trailing_blank_lines(lines: list[str]) -> int:
+    count = 0
+    for line in reversed(lines):
+        if line.strip():
+            break
+        count += 1
+    return count
 
 
 def _format_str_once(
