@@ -446,7 +446,7 @@ def _convert_unchanged_line_by_line(node: Node, lines_set: frozenset[int]) -> No
                 parent_sibling is None
                 and grandparent is not None
                 and grandparent.prev_sibling is not None
-                and grandparent.prev_sibling.type == ASYNC
+                and grandparent.prev_sibling.type in {ASYNC, STANDALONE_COMMENT}
             ):
                 nodes_to_ignore.insert(0, grandparent.prev_sibling)
             if not _get_line_range(nodes_to_ignore).intersection(lines_set):
