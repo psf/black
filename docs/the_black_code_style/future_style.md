@@ -112,8 +112,8 @@ Currently, the following features are included in the preview style:
   expressions across multiple lines.
 - `wrap_long_string_return_type`: Wrap long string return types in parentheses. Restores
   behavior that was regressed in 26.10.0.
-- `wrap_long_assert_messages_in_parens`: Wrap long `assert` messages in parentheses after
-  the comma instead of splitting a short or unparenthesized condition.
+- `wrap_long_assert_messages_in_parens`: Wrap long `assert` messages in parentheses
+  after the comma instead of splitting a short or unparenthesized condition.
 
 (labels/remove-redundant-top-level-parentheses)=
 
