@@ -20,6 +20,8 @@
 
 <!-- Changes that affect Black's preview style -->
 
+- Keep hugging parentheses around a collection argument consistently when the collection
+  contains a magic trailing comma (#5837)
 - Don't wrap long dictionary values in parentheses if it introduces another level of
   splitting (#5817)
 

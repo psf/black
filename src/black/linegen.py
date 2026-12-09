@@ -1401,8 +1401,11 @@ def _first_right_hand_split(
                     len(str(leaf))
                     for leaf in hugged_opening_leaves + hugged_closing_leaves
                 )
-                if is_line_short_enough(
-                    inner_body, mode=replace(line.mode, line_length=line_length)
+                if (
+                    is_line_short_enough(
+                        inner_body, mode=replace(line.mode, line_length=line_length)
+                    )
+                    and not inner_body.contains_magic_trailing_comma()
                 ):
                     # Do not hug if it fits on a single line.
                     should_hug = False
