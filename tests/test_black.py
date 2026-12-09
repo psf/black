@@ -15,7 +15,6 @@ import signal
 import subprocess
 import sys
 import textwrap
-import time
 import types
 from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import Executor, Future, ThreadPoolExecutor
@@ -1586,7 +1585,12 @@ class BlackTestCase(BlackBaseTestCase):
                 report=report,
             )
             fsts.assert_called_once_with(
-                fast=True, write_back=black.WriteBack.YES, mode=DEFAULT_MODE, lines=()
+                fast=True,
+                write_back=black.WriteBack.YES,
+                mode=DEFAULT_MODE,
+                lines=(),
+                quiet=report.quiet,
+                src_name=p,
             )
             # __BLACK_STDIN_FILENAME__ should have been stripped
             report.done.assert_called_with(expected, black.Changed.YES)
@@ -1613,6 +1617,8 @@ class BlackTestCase(BlackBaseTestCase):
                 write_back=black.WriteBack.YES,
                 mode=replace(DEFAULT_MODE, is_pyi=True),
                 lines=(),
+                quiet=report.quiet,
+                src_name=p,
             )
             # __BLACK_STDIN_FILENAME__ should have been stripped
             report.done.assert_called_with(expected, black.Changed.YES)
@@ -1639,6 +1645,8 @@ class BlackTestCase(BlackBaseTestCase):
                 write_back=black.WriteBack.YES,
                 mode=replace(DEFAULT_MODE, is_ipynb=True),
                 lines=(),
+                quiet=report.quiet,
+                src_name=p,
             )
             # __BLACK_STDIN_FILENAME__ should have been stripped
             report.done.assert_called_with(expected, black.Changed.YES)
@@ -4778,17 +4786,70 @@ def test_cache_stat_error_is_a_miss(tmp_path: Path) -> None:
 
 
 def test_slow_format_warner_warns(capsys: pytest.CaptureFixture[str]) -> None:
-    """A file that takes very long to format gets a note instead of looking hung."""
-    with black._SlowFormatWarner(Path("slow.py"), timeout=0.01):
-        time.sleep(0.5)
+    warner = black._SlowFormatWarner(Path("slow.py"))
+    warner._warn()
     err = capsys.readouterr().err
     assert "slow.py" in err
     assert "still working" in err
 
 
-def test_slow_format_warner_silent_when_fast(
-    capsys: pytest.CaptureFixture[str],
+def test_slow_format_warner_cancels_timer() -> None:
+    with patch("black.threading.Timer") as timer:
+        with black._SlowFormatWarner(Path("fast.py")):
+            timer.return_value.start.assert_called_once()
+        timer.return_value.cancel.assert_called_once()
+
+
+@pytest.mark.parametrize("quiet", [False, True])
+@pytest.mark.parametrize("source", ["file", "stdin", "named_stdin", "code"])
+def test_slow_warning_paths(
+    quiet: bool, source: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    with black._SlowFormatWarner(Path("fast.py"), timeout=60):
-        pass
-    assert capsys.readouterr().err == ""
+    report = black.Report(quiet=quiet)
+    src = tmp_path / "slow.py"
+    src.write_text("x=1\n", encoding="utf-8")
+
+    def run_timer(timeout: float, callback: Callable[[], None]) -> MagicMock:
+        timer = MagicMock()
+        timer.start.side_effect = callback
+        return timer
+
+    with (
+        patch("black.SLOW_FORMAT_MIN_SIZE", 0),
+        patch("black.threading.Timer", side_effect=run_timer) as timer,
+    ):
+        if source == "file":
+            black.reformat_one(
+                src, True, black.WriteBack.NO, DEFAULT_MODE, report, no_cache=True
+            )
+        elif source == "code":
+            black.reformat_code("x=1\n", True, black.WriteBack.NO, DEFAULT_MODE, report)
+        else:
+            name = "-" if source == "stdin" else f"{black.STDIN_PLACEHOLDER}slow.py"
+            with patch("sys.stdin", io.TextIOWrapper(BytesIO(b"x=1\n"))):
+                black.reformat_one(
+                    Path(name), True, black.WriteBack.NO, DEFAULT_MODE, report
+                )
+
+    err = capsys.readouterr().err
+    if quiet:
+        timer.assert_not_called()
+        assert "still working" not in err
+    else:
+        timer.assert_called_once()
+        assert "still working" in err
+        assert {
+            "file": str(src),
+            "stdin": "-",
+            "named_stdin": "slow.py",
+            "code": "<string>",
+        }[source] in err
+
+
+def test_small_input_does_not_start_timer(tmp_path: Path) -> None:
+    src = tmp_path / "small.py"
+    src.write_text("x=1\n", encoding="utf-8")
+    with patch("black.threading.Timer") as timer:
+        black.format_file_in_place(src, fast=True, mode=DEFAULT_MODE)
+        black.format_stdin_to_stdout(fast=True, content="x=1\n", mode=DEFAULT_MODE)
+    timer.assert_not_called()

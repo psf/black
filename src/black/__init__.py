@@ -5,7 +5,6 @@ import platform
 import re
 import sys
 import threading
-import time
 import tokenize
 import traceback
 from collections.abc import (
@@ -97,6 +96,8 @@ COMPILED = Path(__file__).suffix in (".pyd", ".so")
 # After this many seconds of formatting a single file, print a note so a slow
 # (but not hung) run doesn't look like a hang. See issue #3627.
 SLOW_FORMAT_WARNING_SECONDS: Final = 10.0
+# Avoid starting a thread for the vast majority of normally sized inputs.
+SLOW_FORMAT_MIN_SIZE: Final = 64 * 1024
 
 # types
 FileContent = str
@@ -1002,7 +1003,13 @@ def reformat_code(
     try:
         changed = Changed.NO
         if format_stdin_to_stdout(
-            content=content, fast=fast, write_back=write_back, mode=mode, lines=lines
+            content=content,
+            fast=fast,
+            write_back=write_back,
+            mode=mode,
+            lines=lines,
+            quiet=report.quiet,
+            src_name="<string>",
         ):
             changed = Changed.YES
         report.done(path, changed)
@@ -1050,7 +1057,12 @@ def reformat_one(
             elif src.suffix == ".ipynb":
                 mode = replace(mode, is_ipynb=True)
             if format_stdin_to_stdout(
-                fast=fast, write_back=write_back, mode=mode, lines=lines
+                fast=fast,
+                write_back=write_back,
+                mode=mode,
+                lines=lines,
+                quiet=report.quiet,
+                src_name=str(src),
             ):
                 changed = Changed.YES
         else:
@@ -1064,7 +1076,12 @@ def reformat_one(
                 if not cache.is_changed(src):
                     changed = Changed.CACHED
             if changed is not Changed.CACHED and format_file_in_place(
-                src, fast=fast, write_back=write_back, mode=mode, lines=lines
+                src,
+                fast=fast,
+                write_back=write_back,
+                mode=mode,
+                lines=lines,
+                quiet=report.quiet,
             ):
                 changed = Changed.YES
             can_cache_unmodified = (
@@ -1100,11 +1117,9 @@ class _SlowFormatWarner:
     def __init__(self, src: Path, timeout: float = SLOW_FORMAT_WARNING_SECONDS) -> None:
         self.src = src
         self.timeout = timeout
-        self._started = 0.0
         self._timer: threading.Timer | None = None
 
     def __enter__(self) -> "_SlowFormatWarner":
-        self._started = time.monotonic()
         self._timer = threading.Timer(self.timeout, self._warn)
         self._timer.daemon = True
         self._timer.start()
@@ -1115,10 +1130,8 @@ class _SlowFormatWarner:
             self._timer.cancel()
 
     def _warn(self) -> None:
-        elapsed = time.monotonic() - self._started
         out(
-            f"note: formatting {self.src} is taking a while ({elapsed:.0f}s so far);"
-            " Black is still working...",
+            f"note: formatting {self.src} is taking a while; Black is still working...",
             fg="yellow",
         )
 
@@ -1129,6 +1142,7 @@ def format_file_in_place(
     mode: Mode,
     write_back: WriteBack = WriteBack.NO,
     lock: Any = None,  # multiprocessing.Manager().Lock() is some crazy proxy
+    quiet: bool = False,
     *,
     lines: Collection[tuple[int, int]] = (),
 ) -> bool:
@@ -1150,7 +1164,11 @@ def format_file_in_place(
             header = buf.readline()
         src_contents, encoding, newline = decode_bytes(buf.read(), mode)
     try:
-        with _SlowFormatWarner(src):
+        with (
+            _SlowFormatWarner(src)
+            if not quiet and len(src_contents) >= SLOW_FORMAT_MIN_SIZE
+            else nullcontext()
+        ):
             dst_contents = format_file_contents(
                 src_contents, fast=fast, mode=mode, lines=lines
             )
@@ -1198,6 +1216,8 @@ def format_stdin_to_stdout(
     fast: bool,
     *,
     content: str | None = None,
+    quiet: bool = False,
+    src_name: str = "-",
     write_back: WriteBack = WriteBack.NO,
     mode: Mode,
     lines: Collection[tuple[int, int]] = (),
@@ -1227,7 +1247,12 @@ def format_stdin_to_stdout(
 
     dst = src
     try:
-        dst = format_file_contents(src, fast=fast, mode=mode, lines=lines)
+        with (
+            _SlowFormatWarner(Path(src_name))
+            if not quiet and len(src) >= SLOW_FORMAT_MIN_SIZE
+            else nullcontext()
+        ):
+            dst = format_file_contents(src, fast=fast, mode=mode, lines=lines)
         return True
 
     except NothingChanged:
