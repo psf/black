@@ -139,8 +139,7 @@ assert (
     "A format string: %s"
     % "This long string should be split at some point right close to or around"
     " hereeeeeee"
-    != result
-)
+) != result
 msg += (
     "This long string should be wrapped in parens at some point right around hereeeee"
 )
