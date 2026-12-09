@@ -219,6 +219,7 @@ opmap_raw = """
 -> RARROW
 := COLONEQUAL
 ! BANG
+? QUESTION
 """
 
 opmap = {}

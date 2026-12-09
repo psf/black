@@ -376,6 +376,21 @@ class LineGenerator(Visitor[Line]):
         for child in node.children:
             yield from self.visit(child)
 
+    def visit_cdef_stmt(self, node: Node) -> Iterator[Line]:
+        """Visit `cdef`, `cpdef` and `ctypedef` (Cython)."""
+        yield from self.line()
+        for child in node.children:
+            if child.type == syms.classdef:
+                # `cdef class C:` stays on the line that `cdef` started.
+                yield from self.visit_default(child)
+            else:
+                yield from self.visit(child)
+
+    def visit_cdef_line(self, node: Node) -> Iterator[Line]:
+        """Visit a declaration in the body of a `cdef` struct, extern block, etc."""
+        yield from self.line()
+        yield from self.visit_default(node)
+
     def visit_suite(self, node: Node) -> Iterator[Line]:
         """Visit a suite."""
         if is_stub_suite(node):
@@ -933,7 +948,7 @@ class LineGenerator(Visitor[Line]):
                 {"yield"} if Preview.parenthesize_tuple_in_yield in self.mode else Ø
             ),
         )
-        self.visit_import_from = partial(v, keywords=Ø, parens={"import"})
+        self.visit_import_from = partial(v, keywords=Ø, parens={"import", "cimport"})
         self.visit_del_stmt = partial(v, keywords=Ø, parens={"del"})
         self.visit_async_funcdef = self.visit_async_stmt
         self.visit_decorated = self.visit_decorators
@@ -1783,6 +1798,14 @@ def _get_last_non_comment_leaf(line: Line) -> int | None:
 
 
 def _can_add_trailing_comma(leaf: Leaf, features: Collection[Feature]) -> bool:
+    # The `...` that ends the arguments of a C function (Cython) can't have a comma
+    # after it. Python never has a dot directly in a typedargslist.
+    if (
+        leaf.type == token.DOT
+        and leaf.parent
+        and leaf.parent.type == syms.typedargslist
+    ):
+        return False
     if is_vararg(leaf, within={syms.typedargslist}):
         return Feature.TRAILING_COMMA_IN_DEF in features
     if is_vararg(leaf, within={syms.arglist, syms.argument}):

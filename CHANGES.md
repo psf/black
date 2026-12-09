@@ -22,6 +22,10 @@
 
 - Don't wrap long dictionary values in parentheses if it introduces another level of
   splitting (#5817)
+- Add `cython_support`: format Cython files (`.pyx`, `.pxd` and `.pxi`), with support
+  for `cimport`, `include`, `cdef`, `cpdef` and `ctypedef` declarations, typed function
+  arguments, function pointers, fused types, `...` arguments of C functions, C names,
+  casts and `cdef extern from` blocks (#5569)
 
 ### Configuration
 

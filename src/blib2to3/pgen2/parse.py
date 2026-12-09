@@ -283,6 +283,11 @@ class Parser:
         # Fast path for the common single-label case to avoid allocating a list.
         gr = self.grammar
         if type == token.NAME:
+            if not value:
+                # pytokens yields empty names forever at a character it cannot
+                # tokenize, like `$`. That is always an error, and a
+                # rule that repeats NAME would never stop.
+                raise ParseError("bad input", type, value, context)
             self.used_names.add(value)
             kw = gr.keywords.get(value)
             if kw is not None:
