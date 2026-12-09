@@ -67,6 +67,8 @@ def build_headers(args: argparse.Namespace) -> dict[str, str]:
         headers["X-Unstable"] = "yes"
     if args.enable_unstable_features:
         headers["X-Enable-Unstable-Feature"] = ",".join(args.enable_unstable_features)
+    if args.ignore_fmt_comments:
+        headers["X-Ignore-Fmt-Comments"] = "yes"
     if args.fast:
         headers["X-Fast-Or-Safe"] = "fast"
     return headers
@@ -264,6 +266,11 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         default=[],
         metavar="FEATURE",
         help="Enable one unstable feature. Repeatable.",
+    )
+    parser.add_argument(
+        "--ignore-fmt-comments",
+        action="store_true",
+        help="Don't respect `# fmt: on/off/skip` comments.",
     )
     safety = parser.add_mutually_exclusive_group()
     safety.add_argument(

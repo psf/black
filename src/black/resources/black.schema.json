@@ -145,6 +145,11 @@
       "type": "boolean",
       "description": "Skip reading and writing the cache, forcing Black to reformat all included files. Overrides --cache-dir.",
       "default": false
+    },
+    "ignore-fmt-comments": {
+      "type": "boolean",
+      "description": "Don't respect `# fmt: on/off/skip` comments.",
+      "default": false
     }
   }
 }

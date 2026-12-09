@@ -5,6 +5,7 @@ from collections.abc import Collection, Iterator, Sequence
 from dataclasses import dataclass
 
 from black.comments import FMT_SKIP, contains_fmt_directive
+from black.mode import Mode
 from black.nodes import (
     LN,
     STANDALONE_COMMENT,
@@ -183,7 +184,9 @@ def adjusted_lines(
     return new_lines
 
 
-def convert_unchanged_lines(src_node: Node, lines: Collection[tuple[int, int]]) -> None:
+def convert_unchanged_lines(
+    src_node: Node, lines: Collection[tuple[int, int]], mode: Mode
+) -> None:
     r"""Converts unchanged lines to STANDALONE_COMMENT.
 
     The idea is similar to how `# fmt: on/off` is implemented. It also converts the
@@ -209,10 +212,10 @@ def convert_unchanged_lines(src_node: Node, lines: Collection[tuple[int, int]]) 
     """
     lines_set = frozenset(n for start, end in lines for n in range(start, end + 1))
     replacements = _NodeReplacements()
-    visitor = _TopLevelStatementsVisitor(lines_set, replacements)
+    visitor = _TopLevelStatementsVisitor(lines_set, replacements, mode)
     _ = list(visitor.visit(src_node))  # Consume all results.
     replacements.apply()
-    _convert_unchanged_line_by_line(src_node, lines_set)
+    _convert_unchanged_line_by_line(src_node, lines_set, mode)
 
 
 class _NodeReplacements:
@@ -339,9 +342,12 @@ class _TopLevelStatementsVisitor(Visitor[None]):
     classes/functions/statements.
     """
 
-    def __init__(self, lines_set: frozenset[int], replacements: "_NodeReplacements"):
+    def __init__(
+        self, lines_set: frozenset[int], replacements: "_NodeReplacements", mode: Mode
+    ):
         self._lines_set = lines_set
         self._replacements = replacements
+        self._mode = mode
 
     def visit_simple_stmt(self, node: Node) -> Iterator[None]:
         # This is only called for top-level statements, since `visit_suite`
@@ -362,7 +368,7 @@ class _TopLevelStatementsVisitor(Visitor[None]):
             return
         if not _get_line_range(ancestor).intersection(self._lines_set):
             _convert_node_to_standalone_comment(
-                ancestor, self._replacements, self._lines_set
+                ancestor, self._replacements, self._lines_set, self._mode
             )
 
     def visit_suite(self, node: Node) -> Iterator[None]:
@@ -388,11 +394,13 @@ class _TopLevelStatementsVisitor(Visitor[None]):
             semantic_parent
         ).intersection(self._lines_set):
             _convert_node_to_standalone_comment(
-                semantic_parent, self._replacements, self._lines_set
+                semantic_parent, self._replacements, self._lines_set, self._mode
             )
 
 
-def _convert_unchanged_line_by_line(node: Node, lines_set: frozenset[int]) -> None:
+def _convert_unchanged_line_by_line(
+    node: Node, lines_set: frozenset[int], mode: Mode
+) -> None:
     """Converts unchanged to STANDALONE_COMMENT line by line."""
     replacements = _NodeReplacements()
     for leaf in node.leaves():
@@ -420,6 +428,7 @@ def _convert_unchanged_line_by_line(node: Node, lines_set: frozenset[int]) -> No
                     newline=leaf,
                     replacements=replacements,
                     lines_set=lines_set,
+                    mode=mode,
                 )
         elif leaf.parent and (
             leaf.parent.type == syms.suite or _is_body_on_clause_line(leaf.parent)
@@ -455,6 +464,7 @@ def _convert_unchanged_line_by_line(node: Node, lines_set: frozenset[int]) -> No
                     newline=leaf,
                     replacements=replacements,
                     lines_set=lines_set,
+                    mode=mode,
                 )
         else:
             ancestor = furthest_ancestor_with_last_leaf(leaf)
@@ -466,11 +476,13 @@ def _convert_unchanged_line_by_line(node: Node, lines_set: frozenset[int]) -> No
                 targets = [ancestor]
             for target in targets:
                 if not _get_line_range(target).intersection(lines_set):
-                    _convert_node_to_standalone_comment(target, replacements, lines_set)
+                    _convert_node_to_standalone_comment(
+                        target, replacements, lines_set, mode
+                    )
     replacements.apply()
 
 
-def _str_with_standalone_comments(*nodes: LN) -> str:
+def _str_with_standalone_comments(*nodes: LN, mode: Mode) -> str:
     """Like `"".join(str(node) for node in nodes)`, but a nested STANDALONE_COMMENT
     that ends in a comment is followed by a newline.
 
@@ -491,7 +503,10 @@ def _str_with_standalone_comments(*nodes: LN) -> str:
                 # A comment-only fmt:off/on block ends with the `# fmt: on` comment.
                 # A newline in the next leaf's prefix is a blank line after it.
                 leaf.fmt_pass_converted_first_leaf is None
-                or (not str(next_leaf).startswith("\n") and _ends_with_fmt_skip(text))
+                or (
+                    not str(next_leaf).startswith("\n")
+                    and _ends_with_fmt_skip(text, mode)
+                )
             )
         ):
             text += "\n"
@@ -499,7 +514,7 @@ def _str_with_standalone_comments(*nodes: LN) -> str:
     return "".join(parts)
 
 
-def _ends_with_fmt_skip(text: str) -> bool:
+def _ends_with_fmt_skip(text: str, mode: Mode) -> bool:
     """Whether the last line of a STANDALONE_COMMENT value ends in a `# fmt: skip`.
 
     Only that directive makes such a value end in a comment without a trailing
@@ -508,12 +523,12 @@ def _ends_with_fmt_skip(text: str) -> bool:
     last_line = text.rpartition("\n")[2]
     comment_start = last_line.find("#")
     return comment_start != -1 and contains_fmt_directive(
-        last_line[comment_start:], FMT_SKIP
+        last_line[comment_start:], mode, FMT_SKIP
     )
 
 
 def _convert_node_to_standalone_comment(
-    node: LN, replacements: "_NodeReplacements", lines_set: frozenset[int]
+    node: LN, replacements: "_NodeReplacements", lines_set: frozenset[int], mode: Mode
 ) -> None:
     """Convert node to STANDALONE_COMMENT by modifying the tree inline."""
     parent = node.parent
@@ -547,7 +562,7 @@ def _convert_node_to_standalone_comment(
     # _convert_unchanged_line_by_line, which manages the newlines itself.)
     # Remove the '\n', as STANDALONE_COMMENT will have '\n' appended when
     # generating the formatted code.
-    value = _str_with_standalone_comments(node)[:-1]
+    value = _str_with_standalone_comments(node, mode=mode)[:-1]
     replacements.record(
         [node],
         Leaf(
@@ -567,6 +582,7 @@ def _convert_nodes_to_standalone_comment(
     newline: Leaf,
     replacements: "_NodeReplacements",
     lines_set: frozenset[int],
+    mode: Mode,
 ) -> None:
     """Convert nodes to STANDALONE_COMMENT by modifying the tree inline."""
     if not nodes:
@@ -577,7 +593,7 @@ def _convert_nodes_to_standalone_comment(
         return
     first_lineno = first.lineno
     prefix = replacements.take_prefix(first)
-    value = _str_with_standalone_comments(*nodes)
+    value = _str_with_standalone_comments(*nodes, mode=mode)
     # The prefix comment on the NEWLINE leaf is the trailing comment of the statement.
     if newline.prefix:
         value += newline.prefix

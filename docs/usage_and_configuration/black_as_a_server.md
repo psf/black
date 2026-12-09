@@ -125,6 +125,8 @@ The headers controlling how source code is formatted are:
   `py3.5,py3.6`.
 - `X-Diff`: corresponds to the `--diff` command line flag. If present, a diff of the
   formats will be output.
+- `X-Ignore-Fmt-Comments`: corresponds to the `--ignore-fmt-comments` command line flag.
+  If present, `# fmt: on/off/skip` will be ignored.
 
 If any of these headers are set to invalid values, `blackd` returns a `HTTP 400` error
 response, mentioning the name of the problematic header in the message body.

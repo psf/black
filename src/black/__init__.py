@@ -584,6 +584,11 @@ class LenientChoice(click.Choice[str | None]):
         " included files. Overrides --cache-dir."
     ),
 )
+@click.option(
+    "--ignore-fmt-comments",
+    is_flag=True,
+    help="Don't respect `# fmt: on/off/skip` comments.",
+)
 @click.pass_context
 def main(
     ctx: click.Context,
@@ -617,6 +622,7 @@ def main(
     config: str | None,
     cache_dir: Path | None,
     no_cache: bool,
+    ignore_fmt_comments: bool,
 ) -> None:
     """The uncompromising code formatter."""
     ctx.ensure_object(dict)
@@ -759,6 +765,7 @@ def main(
         unstable=unstable,
         python_cell_magics=set(python_cell_magics),
         enabled_features=set(enable_unstable_feature),
+        ignore_fmt_comments=ignore_fmt_comments,
     )
 
     if not fast and _target_versions_exceed_runtime(versions):
@@ -1549,7 +1556,7 @@ def _format_str_once(
     normalize_fmt_off(src_node, mode, lines)
     if lines:
         # This should be called after normalize_fmt_off.
-        convert_unchanged_lines(src_node, lines)
+        convert_unchanged_lines(src_node, lines, mode)
 
     line_generator = LineGenerator(mode=mode, features=line_generation_features)
     elt = EmptyLineTracker(mode=mode)

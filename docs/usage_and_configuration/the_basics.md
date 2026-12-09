@@ -184,6 +184,11 @@ from undoing this change.
 There are no guarantees on the behavior of these features, or even their existence,
 across releases.
 
+#### `--ignore-fmt-comments`
+
+Stop respecting `# fmt: on/off/skip` comments. Useful to identify any that could be
+removed.
+
 (labels/exit-code)=
 
 #### `--check`
