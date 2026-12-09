@@ -15,6 +15,7 @@ import signal
 import subprocess
 import sys
 import textwrap
+import time
 import types
 from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import Executor, Future, ThreadPoolExecutor
@@ -4774,3 +4775,20 @@ def test_cache_stat_error_is_a_miss(tmp_path: Path) -> None:
     with patch.object(type(cache_file), "exists", side_effect=OSError("too long")):
         cache = black.Cache.read(DEFAULT_MODE, tmp_path)
     assert cache.file_data == {}
+
+
+def test_slow_format_warner_warns(capsys: pytest.CaptureFixture[str]) -> None:
+    """A file that takes very long to format gets a note instead of looking hung."""
+    with black._SlowFormatWarner(Path("slow.py"), timeout=0.01):
+        time.sleep(0.5)
+    err = capsys.readouterr().err
+    assert "slow.py" in err
+    assert "still working" in err
+
+
+def test_slow_format_warner_silent_when_fast(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    with black._SlowFormatWarner(Path("fast.py"), timeout=60):
+        pass
+    assert capsys.readouterr().err == ""

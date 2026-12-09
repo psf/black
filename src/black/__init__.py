@@ -4,6 +4,8 @@ import os
 import platform
 import re
 import sys
+import threading
+import time
 import tokenize
 import traceback
 from collections.abc import (
@@ -91,6 +93,10 @@ from blib2to3.pgen2 import token
 from blib2to3.pytree import Leaf, Node
 
 COMPILED = Path(__file__).suffix in (".pyd", ".so")
+
+# After this many seconds of formatting a single file, print a note so a slow
+# (but not hung) run doesn't look like a hang. See issue #3627.
+SLOW_FORMAT_WARNING_SECONDS: Final = 10.0
 
 # types
 FileContent = str
@@ -1083,6 +1089,40 @@ def reformat_one(
         report.failed(src, exc)
 
 
+class _SlowFormatWarner:
+    """Print a note to stderr if formatting a file takes unusually long.
+
+    Pathological files can keep Black busy for minutes. Without any output that
+    looks like a hang, so say something once the wait gets long. The timer is
+    cancelled as soon as formatting finishes.
+    """
+
+    def __init__(self, src: Path, timeout: float = SLOW_FORMAT_WARNING_SECONDS) -> None:
+        self.src = src
+        self.timeout = timeout
+        self._started = 0.0
+        self._timer: threading.Timer | None = None
+
+    def __enter__(self) -> "_SlowFormatWarner":
+        self._started = time.monotonic()
+        self._timer = threading.Timer(self.timeout, self._warn)
+        self._timer.daemon = True
+        self._timer.start()
+        return self
+
+    def __exit__(self, *args: object) -> None:
+        if self._timer is not None:
+            self._timer.cancel()
+
+    def _warn(self) -> None:
+        elapsed = time.monotonic() - self._started
+        out(
+            f"note: formatting {self.src} is taking a while ({elapsed:.0f}s so far);"
+            " Black is still working...",
+            fg="yellow",
+        )
+
+
 def format_file_in_place(
     src: Path,
     fast: bool,
@@ -1110,9 +1150,10 @@ def format_file_in_place(
             header = buf.readline()
         src_contents, encoding, newline = decode_bytes(buf.read(), mode)
     try:
-        dst_contents = format_file_contents(
-            src_contents, fast=fast, mode=mode, lines=lines
-        )
+        with _SlowFormatWarner(src):
+            dst_contents = format_file_contents(
+                src_contents, fast=fast, mode=mode, lines=lines
+            )
     except NothingChanged:
         return False
     except JSONDecodeError:
