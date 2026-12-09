@@ -944,6 +944,16 @@ def get_sources(
             sources.add(path)
         elif path.is_dir():
             path = src_root / (path.resolve().relative_to(src_root))
+            if path != src_root:
+                # Hard-exclude a directory matching the `--force-exclude` regex, as
+                # `gen_python_files` does for directories it discovers.
+                root_relative_path = "/" + path.relative_to(src_root).as_posix() + "/"
+                if path_is_excluded(root_relative_path, force_exclude):
+                    report.path_ignored(
+                        path, "matches the --force-exclude regular expression"
+                    )
+                    continue
+
             if verbose:
                 out(f'Found input source directory: "{path}"', fg="blue")
 

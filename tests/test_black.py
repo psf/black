@@ -4353,6 +4353,31 @@ class TestFileCollection:
                     expected=["../other/ok.py"],
                 )
 
+    def test_get_sources_force_exclude_explicit_directory(self) -> None:
+        # A directory passed explicitly is excluded when the pattern matches the
+        # directory itself, not only the files in it.
+        with TemporaryDirectory() as tempdir:
+            root = Path(tempdir).resolve()
+            (root / "pyproject.toml").write_text("[tool.black]", encoding="utf-8")
+            (root / "generated").mkdir()
+            (root / "generated" / "gen.py").write_text("x = 1", encoding="utf-8")
+            (root / "src").mkdir()
+            (root / "src" / "ok.py").write_text("x = 1", encoding="utf-8")
+
+            with change_directory(root):
+                assert_collected_sources(
+                    src=["generated", "src"],
+                    root=root,
+                    force_exclude=r"^/generated/$",
+                    expected=[root / "src" / "ok.py"],
+                )
+                assert_collected_sources(
+                    src=["."],
+                    root=root,
+                    force_exclude=r"^/generated/$",
+                    expected=[root / "src" / "ok.py"],
+                )
+
     def test_get_sources_parent_dir_path_through_symlink(self) -> None:
         # link/../../a/x/mod.py is root/a/x/mod.py on disk, but collapsing the
         # ".." without following the symlink would leave the root.
