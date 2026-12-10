@@ -8,10 +8,37 @@ import asyncio
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Optional
+from unittest.mock import patch
 
+import black
 import black.concurrency as concurrency
 from black import Mode, WriteBack
 from black.report import Report
+
+
+def test_quiet_is_forwarded_to_workers(tmp_path: Path) -> None:
+    src = tmp_path / "large.py"
+    src.write_text("#" + "x" * black.SLOW_FORMAT_MIN_SIZE + "\n", encoding="utf8")
+    report = Report(quiet=True)
+
+    async def run() -> None:
+        loop = asyncio.get_running_loop()
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            await concurrency.schedule_formatting(
+                sources={src},
+                fast=True,
+                write_back=WriteBack.NO,
+                mode=Mode(),
+                report=report,
+                loop=loop,
+                executor=executor,
+                no_cache=True,
+            )
+
+    with patch("black.threading.Timer") as timer:
+        asyncio.run(run())
+    timer.assert_not_called()
+    assert report.failure_count == 0
 
 
 def test_formats_all_files_and_reports_counts(tmp_path: Path) -> None:
@@ -58,6 +85,7 @@ def test_reports_failed_files_without_aborting_the_run(
         mode: Mode,
         write_back: WriteBack,
         lock: Optional[object],
+        quiet: bool,
     ) -> bool:
         if src == failing:
             raise OSError("no space left on device")

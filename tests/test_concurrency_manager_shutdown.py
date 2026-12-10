@@ -42,6 +42,7 @@ def test_manager_shutdown_called_for_diff(monkeypatch: Any, tmp_path: Path) -> N
         mode: Mode,
         write_back: WriteBack,
         lock: Optional[object],
+        quiet: bool,
     ) -> bool:
         assert lock is not None
         return False

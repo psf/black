@@ -236,7 +236,14 @@ async def schedule_formatting(
         tasks = {
             asyncio.ensure_future(
                 loop.run_in_executor(
-                    executor, format_file_in_place, src, fast, mode, write_back, lock
+                    executor,
+                    format_file_in_place,
+                    src,
+                    fast,
+                    mode,
+                    write_back,
+                    lock,
+                    report.quiet,
                 )
             ): src
             for src in sorted(sources)
