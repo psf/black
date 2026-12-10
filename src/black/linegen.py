@@ -1372,7 +1372,7 @@ def _first_right_hand_split(
         hugged_closing_leaves: list[Leaf] = []
         is_unpacking = body_leaves[0].type in [token.STAR, token.DOUBLESTAR]
         unpacking_offset: int = 1 if is_unpacking else 0
-        while (
+        if (
             len(inner_body_leaves) >= 2 + unpacking_offset
             and inner_body_leaves[-1].type in CLOSING_BRACKETS
             and inner_body_leaves[-1].opening_bracket
