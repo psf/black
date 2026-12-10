@@ -344,6 +344,11 @@ Thank you so much for your input!
   active-branch guidance (#5472)
 - Clarify when Black falls back to its user-level configuration (#5786)
 
+### Development changes
+
+- Add regression coverage for root `.gitignore` rules when Black receives a relative
+  directory on the command line (#5734)
+
 ## Version 26.10.1
 
 ### Highlights
