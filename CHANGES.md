@@ -42,6 +42,9 @@
 
 <!-- Changes to the parser or to version autodetection -->
 
+- Fix parsing of unpacking on the right-hand side of an augmented assignment, such as
+  `x += *a, b` (#5844)
+
 ### Performance
 
 <!-- Changes that improve Black's performance. -->
