@@ -944,6 +944,16 @@ def get_sources(
             sources.add(path)
         elif path.is_dir():
             path = src_root / (path.resolve().relative_to(src_root))
+            if path != src_root:
+                # Hard-exclude a directory matching the `--force-exclude` regex, as
+                # `gen_python_files` does for directories it discovers.
+                root_relative_path = "/" + path.relative_to(src_root).as_posix() + "/"
+                if path_is_excluded(root_relative_path, force_exclude):
+                    report.path_ignored(
+                        path, "matches the --force-exclude regular expression"
+                    )
+                    continue
+
             if verbose:
                 out(f'Found input source directory: "{path}"', fg="blue")
 
@@ -1365,7 +1375,12 @@ def validate_metadata(nb: MutableMapping[str, Any]) -> None:
     https://nbformat.readthedocs.io/en/stable/format_description.html. So
     if a notebook has empty metadata, we will try to parse it anyway.
     """
-    language = nb.get("metadata", {}).get("language_info", {}).get("name", None)
+    metadata = nb.get("metadata", {})
+    language = metadata.get("language_info", {}).get("name", None)
+    if language is None:
+        # `language_info` is only written once a kernel has run, so fall back to
+        # the kernel's declared language.
+        language = metadata.get("kernelspec", {}).get("language", None)
     if language is not None and language != "python":
         raise NothingChanged from None
 
