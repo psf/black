@@ -3036,6 +3036,18 @@ class BlackTestCase(BlackBaseTestCase):
                 assert before == after, f"{line_break!r}: {source!r} -> {formatted!r}"
                 assert black.format_str(formatted, mode=black.FileMode()) == formatted
 
+    def test_docstring_line_ending_in_non_newline_line_break(self) -> None:
+        # At the end of a docstring line, these characters are trailing whitespace
+        # that Black strips. The AST safety check has to split the docstring into
+        # lines the same way, or it reports the result as not equivalent.
+        expected = 'def f():\n    """\n    a\n\n    b\n    """\n'
+        for line_break in ("\x0c", "\x0b", "\x85", "\u2028", "\u2029"):
+            source = expected.replace("a\n\n", f"a{line_break}\n    {line_break}\n")
+            formatted = black.format_file_contents(
+                source, fast=False, mode=black.FileMode()
+            )
+            assert formatted == expected, f"{line_break!r}: {formatted!r}"
+
     def test_docstring_still_splits_on_real_line_breaks(self) -> None:
         # The counterpart to the test above: CR and CRLF *are* line breaks for
         # the Python parser, so they must keep being treated as line endings.
@@ -4656,6 +4668,15 @@ class TestASTSafety(BlackBaseTestCase):
 
         self.check_ast_equivalence(
             'def foo(): return " x "', 'def foo(): return "x"', should_fail=True
+        )
+
+    def test_assert_equivalent_docstring_non_newline_line_break(self) -> None:
+        # A form feed doesn't end a line, so turning it into a newline changes the
+        # docstring (#5460).
+        self.check_ast_equivalence(
+            'def f():\n    """a\x0cb\n    c"""\n',
+            'def f():\n    """a\n    b\n        c"""\n',
+            should_fail=True,
         )
 
     def test_assert_equivalent_fstring(self) -> None:
