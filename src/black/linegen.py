@@ -1924,14 +1924,35 @@ def delimiter_split(
     last_leaf = line.leaves[-1]
 
     bt = line.bracket_tracker
-    try:
-        delimiter_priority = bt.max_delimiter_priority(exclude={id(last_leaf)})
-    except ValueError:
-        raise CannotSplit("No delimiters found") from None
+    delimiters = bt.delimiters
+    plain_attribute_chain = (
+        Preview.split_long_attribute_chains in mode
+        and not delimiters
+        and not line.comments
+        and len(line.leaves) >= 3
+        and last_leaf.type == token.NAME
+        and all(
+            leaf.type == (token.DOT if index % 2 else token.NAME)
+            for index, leaf in enumerate(line.leaves)
+        )
+    )
+    if plain_attribute_chain:
+        # Unlike method chains, a chain of bare names has no delimiters
+        # registered. Split before each dot without changing other splits.
+        delimiters = dict.fromkeys(
+            (id(leaf) for leaf in line.leaves[:-1:2]), DOT_PRIORITY
+        )
+        delimiter_priority = DOT_PRIORITY
+    else:
+        try:
+            delimiter_priority = bt.max_delimiter_priority(exclude={id(last_leaf)})
+        except ValueError:
+            raise CannotSplit("No delimiters found") from None
 
     comment_before_trailer = _has_comment_between_trailers(line)
     if (
         delimiter_priority == DOT_PRIORITY
+        and not plain_attribute_chain
         and bt.delimiter_count_with_priority(delimiter_priority) == 1
         and not (
             Preview.split_commented_method_chains in mode and comment_before_trailer
@@ -1952,7 +1973,7 @@ def delimiter_split(
         delimiter_indices = [
             i
             for i, leaf in enumerate(line.leaves)
-            if bt.delimiters.get(id(leaf)) == delimiter_priority
+            if delimiters.get(id(leaf)) == delimiter_priority
         ]
 
         # A standalone comment at either end of the bracketed expression
@@ -2020,7 +2041,7 @@ def delimiter_split(
     for leaf_idx, leaf in enumerate(line.leaves):
         yield from append_to_line(leaf)
 
-        previous_priority = leaf_idx > 0 and bt.delimiters.get(
+        previous_priority = leaf_idx > 0 and delimiters.get(
             id(line.leaves[leaf_idx - 1])
         )
         if (
@@ -2038,7 +2059,7 @@ def delimiter_split(
                 trailing_comma_safe, delimiter_priority, current_line
             )
 
-        leaf_priority = bt.delimiters.get(id(leaf))
+        leaf_priority = delimiters.get(id(leaf))
         if leaf_priority == delimiter_priority:
             if (
                 leaf_idx + 1 < len(line.leaves)
