@@ -106,12 +106,10 @@ def generate_comments(
 
 
 @lru_cache(maxsize=4096)
-def list_comments(prefix: str, *, is_endmarker: bool, mode: Mode) -> list[ProtoComment]:
-    """Return a list of :class:`ProtoComment` objects parsed from the given `prefix`."""
+def _list_comments_cached(
+    prefix: str, *, is_endmarker: bool, mode: Mode
+) -> list[ProtoComment]:
     result: list[ProtoComment] = []
-    if not prefix or "#" not in prefix:
-        return result
-
     consumed = 0
     nlines = 0
     ignored_lines = 0
@@ -156,6 +154,13 @@ def list_comments(prefix: str, *, is_endmarker: bool, mode: Mode) -> list[ProtoC
         form_feed = False
         nlines = 0
     return result
+
+
+def list_comments(prefix: str, *, is_endmarker: bool, mode: Mode) -> list[ProtoComment]:
+    """Return a list of :class:`ProtoComment` objects parsed from the given `prefix`."""
+    if not prefix or "#" not in prefix:
+        return []
+    return _list_comments_cached(prefix, is_endmarker=is_endmarker, mode=mode)
 
 
 def normalize_trailing_prefix(leaf: LN, total_consumed: int) -> None:
@@ -266,7 +271,15 @@ def _is_valid_standalone_fmt_comment(
     if comment.type == STANDALONE_COMMENT:
         # `# fmt: skip` applies to the code on its line, so on a line of its own
         # between statements it skips nothing, not the statement above either.
-        return not (is_fmt_skip and prev is not None and prev.type in WHITESPACE)
+        # Neither does it after a line that is already skipped.
+        return not (
+            is_fmt_skip
+            and prev is not None
+            and (
+                prev.type in WHITESPACE
+                or prev.fmt_pass_converted_first_leaf is not None
+            )
+        )
 
     if not prev:
         return True
@@ -1195,7 +1208,9 @@ def _generate_ignored_nodes_from_fmt_skip(
         )
         if not leaf_is_ignored:
             consumed = comment.consumed
-            if _is_in_fstring(leaf):
+            # Keep the newline that ends the `# fmt: skip` line when a comment
+            # follows, so that comment stays on its own line.
+            if _is_in_fstring(leaf) or "#" in leaf.prefix[consumed:]:
                 if leaf.prefix[:consumed].endswith("\r\n"):
                     consumed -= 2
                 elif leaf.prefix[:consumed].endswith(("\n", "\r")):

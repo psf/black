@@ -103,6 +103,16 @@ def foo():
             "foobar": (123) + 456,
         }
 
+{
+    "content": (
+        base64.b64encode(
+            (Path(__file__).parent.parent / "patches" / "libavif.patch").read_bytes()
+        ).decode()
+    ),
+    "content": base64.b64encode(
+        (Path(__file__).parent.parent / "patches" / "libavif.patch").read_bytes()
+    ).decode(),
+}
 
 my_dict = {
     "a key in my dict": a_very_long_variable * and_a_very_long_function_call() / 100000.0
@@ -314,6 +324,15 @@ def foo():
             "foobar": (123) + 456,
         }
 
+
+{
+    "content": base64.b64encode(
+        (Path(__file__).parent.parent / "patches" / "libavif.patch").read_bytes()
+    ).decode(),
+    "content": base64.b64encode(
+        (Path(__file__).parent.parent / "patches" / "libavif.patch").read_bytes()
+    ).decode(),
+}
 
 my_dict = {
     "a key in my dict": (

@@ -1946,6 +1946,7 @@ class BlackTestCase(BlackBaseTestCase):
         values = ('["--line-length", "88"]', '"line-length = 88"', "88", "false")
         configs = [(f"[tool]\nblack = {value}\n", "tool.black") for value in values]
         configs.append(("tool = 42\n", "tool"))
+        configs.append(("project = 42\n\n[tool.black]\nline-length = 88\n", "project"))
         for contents, key in configs:
             for explicit_config in (True, False):
                 with self.subTest(contents=contents, explicit_config=explicit_config):
@@ -4352,6 +4353,31 @@ class TestFileCollection:
                     expected=["../other/ok.py"],
                 )
 
+    def test_get_sources_force_exclude_explicit_directory(self) -> None:
+        # A directory passed explicitly is excluded when the pattern matches the
+        # directory itself, not only the files in it.
+        with TemporaryDirectory() as tempdir:
+            root = Path(tempdir).resolve()
+            (root / "pyproject.toml").write_text("[tool.black]", encoding="utf-8")
+            (root / "generated").mkdir()
+            (root / "generated" / "gen.py").write_text("x = 1", encoding="utf-8")
+            (root / "src").mkdir()
+            (root / "src" / "ok.py").write_text("x = 1", encoding="utf-8")
+
+            with change_directory(root):
+                assert_collected_sources(
+                    src=["generated", "src"],
+                    root=root,
+                    force_exclude=r"^/generated/$",
+                    expected=[root / "src" / "ok.py"],
+                )
+                assert_collected_sources(
+                    src=["."],
+                    root=root,
+                    force_exclude=r"^/generated/$",
+                    expected=[root / "src" / "ok.py"],
+                )
+
     def test_get_sources_parent_dir_path_through_symlink(self) -> None:
         # link/../../a/x/mod.py is root/a/x/mod.py on disk, but collapsing the
         # ".." without following the symlink would leave the root.
@@ -4755,3 +4781,21 @@ def tracefunc(
     if "black/__init__.py" in filename:
         print(f"{' ' * stack}{lineno}:{funcname}")
     return tracefunc
+
+
+def test_supports_feature_requires_target_version() -> None:
+    from black.mode import Feature, supports_feature
+
+    with pytest.raises(ValueError, match="At least one target Python version"):
+        supports_feature(set(), Feature.TRAILING_COMMA_IN_CALL)
+
+
+def test_cache_stat_error_is_a_miss(tmp_path: Path) -> None:
+    """An OSError when checking the cache file (e.g. file name too long,
+    see #4172 and #4174) must be a cache miss, not a formatting failure."""
+    from unittest.mock import patch
+
+    cache_file = get_cache_file(DEFAULT_MODE, tmp_path)
+    with patch.object(type(cache_file), "exists", side_effect=OSError("too long")):
+        cache = black.Cache.read(DEFAULT_MODE, tmp_path)
+    assert cache.file_data == {}

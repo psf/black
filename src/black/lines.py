@@ -376,6 +376,28 @@ class Line:
         ):
             return False
 
+        return self._has_magic_trailing_comma(closing)
+
+    def contains_magic_trailing_comma(self) -> bool:
+        """Return True if any bracket pair on this line has a magic trailing comma."""
+        if not self.mode.magic_trailing_comma:
+            return False
+
+        previous: Leaf | None = None
+        for leaf in self.leaves:
+            if (
+                previous is not None
+                and previous.type == token.COMMA
+                and leaf.type in CLOSING_BRACKETS
+                and self._has_magic_trailing_comma(leaf)
+            ):
+                return True
+            previous = leaf
+
+        return False
+
+    def _has_magic_trailing_comma(self, closing: Leaf) -> bool:
+        """Check a closing bracket already known to be preceded by a comma."""
         if closing.type == token.RBRACE:
             return True
 
