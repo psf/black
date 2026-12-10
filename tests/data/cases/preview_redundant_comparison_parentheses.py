@@ -111,6 +111,35 @@ if offloadable_content_blocks(result=tool_result, store=FileSystemStore(root=tmp
 is_missing = offloadable_content_blocks(result=tool_result, store=FileSystemStore(root=tmp)) is (
     None
 )
+if (
+    (shape.shapey)
+    >= (PatternShapes[j].shapey + PatternShapes[j].shapethickness + PatternShapes[j].shapethickness)
+):
+    continue
+if (
+    shape.shapey
+    >= PatternShapes[j].shapey + PatternShapes[j].shapethickness + PatternShapes[j].shapethickness
+):
+    continue
+if shape.shapey >= (
+    PatternShapes[j].shapey + PatternShapes[j].shapethickness + PatternShapes[j].shapethickness
+):
+    continue
+if (
+    (str_width(line_to_string(line)) - str_width(tail) - str_width(tail))
+    <= (self.line_length())
+):
+    continue
+if (
+    str_width(line_to_string(line)) - str_width(tail) - str_width(tail)
+    <= self.line_length()
+):
+    continue
+if (
+    str_width(line_to_string(line)) - str_width(tail) - str_width(tail)
+) <= self.line_length():
+    continue
+
 
 # output
 
@@ -229,3 +258,34 @@ is_missing = (
     offloadable_content_blocks(result=tool_result, store=FileSystemStore(root=tmp))
     is None
 )
+if shape.shapey >= (
+    PatternShapes[j].shapey
+    + PatternShapes[j].shapethickness
+    + PatternShapes[j].shapethickness
+):
+    continue
+if shape.shapey >= (
+    PatternShapes[j].shapey
+    + PatternShapes[j].shapethickness
+    + PatternShapes[j].shapethickness
+):
+    continue
+if shape.shapey >= (
+    PatternShapes[j].shapey
+    + PatternShapes[j].shapethickness
+    + PatternShapes[j].shapethickness
+):
+    continue
+if (
+    str_width(line_to_string(line)) - str_width(tail) - str_width(tail)
+) <= self.line_length():
+    continue
+if (
+    str_width(line_to_string(line)) - str_width(tail) - str_width(tail)
+) <= self.line_length():
+    continue
+if (
+    str_width(line_to_string(line)) - str_width(tail) - str_width(tail)
+) <= self.line_length():
+    continue
+

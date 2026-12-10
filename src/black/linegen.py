@@ -227,8 +227,7 @@ class LineGenerator(Visitor[Line]):
         yield from self.visit_default(node)
 
     def visit_comparison(self, node: Node) -> Iterator[Line]:
-        if Preview.remove_redundant_comparison_parentheses in self.mode:
-            _normalize_comparison_operands(node, mode=self.mode, features=self.features)
+        _normalize_comparison_operands(node, mode=self.mode, features=self.features)
         yield from self.visit_default(node)
 
     def visit_INDENT(self, node: Leaf) -> Iterator[Line]:
@@ -1562,6 +1561,15 @@ def _prefer_split_rhs_oop_over_rhs(
             )
         )
 
+    if (
+        Preview.hug_comparator in mode
+        and rhs.opening_bracket.value == ""
+        and rhs.opening_bracket.parent
+        and rhs.opening_bracket.parent.parent
+        and rhs.opening_bracket.parent.parent.type == syms.comparison
+    ):
+        return False
+
     # the split is right after `=`
     if not (len(rhs.head.leaves) >= 2 and rhs.head.leaves[-2].type == token.EQUAL):
         # Unless omitting them would make the assignment head overlong
@@ -2517,9 +2525,32 @@ def _normalize_comparison_operands(
     node: Node, mode: Mode, features: Collection[Feature]
 ) -> None:
     """Remove redundant parentheses around operands in a comparison expression."""
+    if (
+        Preview.remove_redundant_comparison_parentheses not in mode
+        and Preview.hug_comparator not in mode
+    ):
+        return
+
+    parent = node.parent
+    while parent and parent.type == syms.not_test:
+        parent = parent.parent
+    is_bool_chain = parent and parent.type in {syms.and_test, syms.or_test}
     for i in range(0, len(node.children), 2):
+        # If the previous sibling is ignored, it may also be part of the comparison
+        # Don't standardize parens around the first operator
+        if (
+            i == 0
+            and isinstance(node.prev_sibling, Leaf)
+            and node.prev_sibling.fmt_pass_converted_first_leaf
+        ):
+            return
+
         operand = node.children[i]
-        if operand.type == syms.atom and not _is_atom_multiline(operand):
+        if (
+            operand.type == syms.atom
+            and not _is_atom_multiline(operand)
+            and Preview.remove_redundant_comparison_parentheses in mode
+        ):
             maybe_make_parens_invisible_in_atom(
                 operand, parent=node, mode=mode, features=features
             )
@@ -2533,6 +2564,15 @@ def _normalize_comparison_operands(
                 middle = operand.children[1]
                 middle.prefix = operand.prefix
                 operand.replace(middle)
+        # Wrap parts of binary operation aka `(...) == (...)`
+        # So if it's split, the parens will stay with the comparator
+        # Unless part of an and/or chain; the entire chain will have parens instead
+        elif (
+            operand.type in _BINARY_OP_TYPES
+            and not is_bool_chain
+            and Preview.hug_comparator in mode
+        ):
+            wrap_in_parentheses(node, operand, visible=False, index=i)
 
 
 def normalize_invisible_parens(

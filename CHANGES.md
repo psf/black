@@ -24,6 +24,8 @@
   contains a magic trailing comma (#5837)
 - Don't wrap long dictionary values in parentheses if it introduces another level of
   splitting (#5817)
+- Wrap parts of binary operations in parentheses to avoid splitting within the
+  comparator (#5839)
 
 ### Configuration
 
