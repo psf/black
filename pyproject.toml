@@ -53,7 +53,7 @@ classifiers = [
     "Topic :: Software Development :: Quality Assurance",
 ]
 dependencies = [
-    "click>=8.0.0",
+    "click>=8.2.0",
     "mypy-extensions>=0.4.3",
     "packaging>=22.0",
     "pathspec>=1.0.0",
@@ -69,7 +69,7 @@ uvloop = [
     "winloop>=0.5.0; sys_platform == 'win32'",
 ]
 d = ["aiohttp>=3.10"]
-jupyter = ["ipython>=7.8.0", "tokenize-rt>=3.2.0"]
+jupyter = ["ipython>=7.18.0", "tokenize-rt>=3.2.0"]
 
 [dependency-groups]
 hatch = ["hatch==1.18.2", "hatch-fancy-pypi-readme", "hatch-vcs>=0.3.0"]

@@ -38,6 +38,10 @@
 
 <!-- Changes to how Black is packaged, such as dependency requirements -->
 
+- Black now depends on `click` version `8.2.0` or later, as it fails to import with
+  older versions. The `jupyter` extra now depends on `ipython` version `7.18.0` or later
+  (#5841)
+
 ### Parser
 
 <!-- Changes to the parser or to version autodetection -->
