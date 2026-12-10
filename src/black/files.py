@@ -208,14 +208,10 @@ def parse_pyproject_toml(
                 inferred_target_version = infer_target_version(
                     _load_toml(project_pyproject_toml)
                 )
-            except (
-                OSError,
-                tomllib.TOMLDecodeError,
-                UnicodeDecodeError,
-                ValueError,
-            ):
+            except (OSError, tomllib.TOMLDecodeError, ValueError):
                 # A project file without usable requires-python metadata must
                 # not break formatting with options from another file.
+                # Note: UnicodeDecodeError is a ValueError subclass.
                 inferred_target_version = None
         else:
             inferred_target_version = infer_target_version(pyproject_toml)
