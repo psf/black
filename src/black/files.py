@@ -101,7 +101,7 @@ def _find_project_root_cached(srcs: tuple[str, ...]) -> tuple[Path | None, str |
 
         if (directory / "pyproject.toml").is_file():
             try:
-                pyproject_toml = _load_toml(directory / "pyproject.toml")
+                pyproject_toml = _load_toml(str(directory / "pyproject.toml"))
             except (OSError, tomllib.TOMLDecodeError, UnicodeDecodeError):
                 return directory, "pyproject.toml"
             tool = pyproject_toml.get("tool", {})
@@ -114,29 +114,31 @@ def _find_project_root_cached(srcs: tuple[str, ...]) -> tuple[Path | None, str |
 def find_pyproject_toml(
     path_search_start: tuple[str, ...], stdin_filename: str | None = None
 ) -> str | None:
-        """Find the absolute filepath to a pyproject.toml if it exists.
+    """Find the absolute filepath to a pyproject.toml if it exists.
 
-            A project-level pyproject.toml only counts as Black configuration if it
-                    contains a [tool.black] section; otherwise the user-level configuration
-                            is consulted first (#4411). The project file is still returned as a
-                    last resort so that inferring the target version from its
-                        requires-python metadata keeps working when no user configuration
-                            exists.
-                                """
-        path_project_root, _ = find_project_root(path_search_start, stdin_filename)
-        path_pyproject_toml: Path | None = None
-        if path_project_root is not None:
+    A project-level pyproject.toml only counts as Black configuration if it
+    contains a [tool.black] section; otherwise the user-level configuration
+    is consulted first (#4411). The project file is still returned as a
+    last resort when no user configuration exists.
+
+    This only decides where formatting *options* come from. The target
+    version inferred from ``requires-python`` always comes from the project
+    pyproject.toml; see :func:`parse_pyproject_toml`.
+    """
+    path_project_root, _ = find_project_root(path_search_start, stdin_filename)
+    path_pyproject_toml: Path | None = None
+    if path_project_root is not None:
         candidate = path_project_root / "pyproject.toml"
-            if candidate.is_file():
+        if candidate.is_file():
             path_pyproject_toml = candidate
-                            if _pyproject_toml_has_black_config(candidate):
+            if _pyproject_toml_has_black_config(candidate):
                 return str(candidate)
 
     try:
         path_user_pyproject_toml = find_user_pyproject_toml()
         if path_user_pyproject_toml.is_file():
             return str(path_user_pyproject_toml)
-except (PermissionError, RuntimeError) as e:
+    except (PermissionError, RuntimeError) as e:
         # We do not have access to the user-level config directory, so ignore it.
         err(f"Ignoring user configuration directory due to {e!r}")
 
@@ -145,26 +147,51 @@ except (PermissionError, RuntimeError) as e:
     return None
 
 
+def find_project_pyproject_toml(
+    path_search_start: tuple[str, ...], stdin_filename: str | None = None
+) -> str | None:
+    """Find the absolute filepath to the project-level pyproject.toml, if any.
+
+    Unlike :func:`find_pyproject_toml`, this returns the project file even
+    when it has no ``[tool.black]`` section, so that ``requires-python``
+    metadata can always be read from the project (#4411).
+    """
+    path_project_root, _ = find_project_root(path_search_start, stdin_filename)
+    if path_project_root is not None:
+        candidate = path_project_root / "pyproject.toml"
+        if candidate.is_file():
+            return str(candidate)
+    return None
+
+
 def _pyproject_toml_has_black_config(path: Path) -> bool:
     """Return True if the pyproject.toml at `path` has a [tool.black] section.
 
-        An unreadable or malformed file counts as having configuration, so that
-            the existing error reporting for it is preserved instead of silently
-                falling back to another configuration file.
-                    """
+    An unreadable or malformed file counts as having configuration, so that
+    the existing error reporting for it is preserved instead of silently
+    falling back to another configuration file.
+    """
     try:
-        pyproject_toml = _load_toml(path)
-except (OSError, tomllib.TOMLDecodeError, UnicodeDecodeError):
+        pyproject_toml = _load_toml(str(path))
+    except (OSError, tomllib.TOMLDecodeError, UnicodeDecodeError):
         return True
     tool = pyproject_toml.get("tool", {})
     return isinstance(tool, dict) and "black" in tool
 
 
-    @mypyc_attr(patchable=True)
-def parse_pyproject_toml(path_config: str) -> dict[str, Any]:
+@mypyc_attr(patchable=True)
+def parse_pyproject_toml(
+    path_config: str, *, project_pyproject_toml: str | None = None
+) -> dict[str, Any]:
     """Parse a pyproject toml file, pulling out relevant parts for Black.
 
     If parsing fails or the Black configuration is not a table, raises ValueError.
+
+    The target version is inferred from ``requires-python`` in the project
+    pyproject.toml (``project_pyproject_toml``) when one is given, even when
+    the formatting options come from a different file such as the user-level
+    configuration (#4411). When no project file is given, inference uses
+    ``path_config`` itself.
     """
     pyproject_toml = _load_toml(path_config)
     tool = pyproject_toml.get("tool", {})
@@ -176,7 +203,22 @@ def parse_pyproject_toml(path_config: str) -> dict[str, Any]:
     config = {k.replace("--", "").replace("-", "_"): v for k, v in config.items()}
 
     if "target_version" not in config:
-        inferred_target_version = infer_target_version(pyproject_toml)
+        if project_pyproject_toml is not None and project_pyproject_toml != path_config:
+            try:
+                inferred_target_version = infer_target_version(
+                    _load_toml(project_pyproject_toml)
+                )
+            except (
+                OSError,
+                tomllib.TOMLDecodeError,
+                UnicodeDecodeError,
+                ValueError,
+            ):
+                # A project file without usable requires-python metadata must
+                # not break formatting with options from another file.
+                inferred_target_version = None
+        else:
+            inferred_target_version = infer_target_version(pyproject_toml)
         if inferred_target_version is not None:
             config["target_version"] = [v.name.lower() for v in inferred_target_version]
 
