@@ -19,3 +19,12 @@ c3 = [
     "trailing comma",  # c
     "so I should be braked",
 ]
+x = (
+    ab
+    not in "cowabunga"
+)
+if (
+    ab
+    not in "cowabunga"
+):
+    pass
