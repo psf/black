@@ -13,6 +13,8 @@
 
 <!-- Changes that affect Black's stable style -->
 
+- Fix `--line-ranges` crash when a `# fmt: off` block with no `# fmt: on` sits before an
+  `else` or `except` (#5738)
 - Skip Jupyter notebooks whose `kernelspec` declares a non-Python language when the
   optional `language_info` metadata is missing (#5832)
 
