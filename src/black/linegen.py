@@ -1562,8 +1562,10 @@ def _prefer_split_rhs_oop_over_rhs(
         )
 
     if (
-        Preview.remove_redundant_comparison_parentheses in mode
+        Preview.hug_comparator in mode
         and rhs.opening_bracket.value == ""
+        and rhs.opening_bracket.parent
+        and rhs.opening_bracket.parent.parent
         and rhs.opening_bracket.parent.parent.type == syms.comparison
     ):
         return False
@@ -2530,8 +2532,9 @@ def _normalize_comparison_operands(
         return
 
     parent = node.parent
-    while parent == syms.not_test:
-        parent = node.parent
+    while parent and parent.type == syms.not_test:
+        parent = parent.parent
+    is_bool_chain = parent and parent.type in {syms.and_test, syms.or_test}
     for i in range(0, len(node.children), 2):
         # If the previous sibling is ignored, it may also be part of the comparison
         # Don't standardize parens around the first operator
@@ -2564,10 +2567,11 @@ def _normalize_comparison_operands(
         # Wrap parts of binary operation aka `(...) == (...)`
         # So if it's split, the parens will stay with the comparator
         # Unless part of an and/or chain; the entire chain will have parens instead
-        elif operand.type in _BINARY_OP_TYPES and parent.type not in {
-            syms.and_test,
-            syms.or_test,
-        }:
+        elif (
+            operand.type in _BINARY_OP_TYPES
+            and not is_bool_chain
+            and Preview.hug_comparator in mode
+        ):
             wrap_in_parentheses(node, operand, visible=False, index=i)
 
 
