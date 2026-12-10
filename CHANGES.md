@@ -15,6 +15,8 @@
 
 - Skip Jupyter notebooks whose `kernelspec` declares a non-Python language when the
   optional `language_info` metadata is missing (#5832)
+- Fix `--line-ranges` producing invalid code for an `async with` or `async for`
+  statement whose header has `# fmt: skip` on an opening bracket (#5829)
 
 ### Preview style
 

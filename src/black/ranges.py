@@ -16,7 +16,7 @@ from black.nodes import (
     last_leaf,
     syms,
 )
-from blib2to3.pgen2.token import ASYNC, NEWLINE
+from blib2to3.pgen2.token import NEWLINE
 
 
 def parse_line_ranges(line_ranges: Sequence[str]) -> list[tuple[int, int]]:
@@ -440,13 +440,18 @@ def _convert_unchanged_line_by_line(node: Node, lines_set: frozenset[int]) -> No
                 # A body on its clause's line is checked with the clause.
                 nodes_to_ignore.extend(leaf.parent.children[:-1])
             # Special case for `async_stmt` and `async_funcdef` where the ASYNC
-            # token is on the grandparent node.
+            # token is on the grandparent node. A `# fmt: skip` on the header folds
+            # that token, and the header tokens before the skipped bracket, into a
+            # STANDALONE_COMMENT that takes its place, so pull in whichever sibling
+            # precedes the statement here. Without it the run starts in the middle
+            # of the header and the statement gets split across two lines.
             grandparent = leaf.parent.parent
             if (
                 parent_sibling is None
                 and grandparent is not None
+                and grandparent.parent is not None
+                and grandparent.parent.type in {syms.async_stmt, syms.async_funcdef}
                 and grandparent.prev_sibling is not None
-                and grandparent.prev_sibling.type == ASYNC
             ):
                 nodes_to_ignore.insert(0, grandparent.prev_sibling)
             if not _get_line_range(nodes_to_ignore).intersection(lines_set):
