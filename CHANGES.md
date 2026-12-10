@@ -29,6 +29,8 @@
 
 <!-- Changes to how Black can be configured -->
 
+- Respect exclusion regexes for symlink destinations during recursive file discovery
+  (#5740)
 - Remove preview features from the `--enable-unstable-feature` help text and JSON
   schema, while still silently allowing them as no-ops on the CLI (#5818)
 - Fix `--force-exclude` not excluding a directory passed explicitly on the command line
