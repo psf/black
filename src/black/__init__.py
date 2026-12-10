@@ -39,8 +39,8 @@ from black.const import (
 )
 from black.files import (
     best_effort_relative_path,
-    find_project_root,
     find_project_pyproject_toml,
+    find_project_root,
     find_pyproject_toml,
     find_user_pyproject_toml,
     gen_python_files,
