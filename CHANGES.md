@@ -25,7 +25,7 @@
 - Don't wrap long dictionary values in parentheses if it introduces another level of
   splitting (#5817)
 - Fix a crash in the unstable `string_processing` feature on a string after an operator
-  like `%` or `not in` when the line length is very small (#PR)
+  like `%` or `not in` when the line length is very small (#5842)
 
 ### Configuration
 
