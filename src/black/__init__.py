@@ -39,6 +39,7 @@ from black.const import (
 )
 from black.files import (
     best_effort_relative_path,
+    find_project_pyproject_toml,
     find_project_root,
     find_pyproject_toml,
     find_user_pyproject_toml,
@@ -131,14 +132,21 @@ def read_pyproject_toml(
     otherwise.
     """
     if not value:
-        value = find_pyproject_toml(
-            ctx.params.get("src", ()), ctx.params.get("stdin_filename", None)
-        )
+        srcs = ctx.params.get("src", ())
+        stdin_filename = ctx.params.get("stdin_filename", None)
+        value = find_pyproject_toml(srcs, stdin_filename)
         if value is None:
             return None
+        # Formatting options come from `value`, but requires-python inference
+        # always comes from the project pyproject.toml (#4411).
+        project_pyproject_toml = find_project_pyproject_toml(srcs, stdin_filename)
+    else:
+        project_pyproject_toml = None
 
     try:
-        config = parse_pyproject_toml(value)
+        config = parse_pyproject_toml(
+            value, project_pyproject_toml=project_pyproject_toml
+        )
     except (OSError, ValueError) as e:
         raise click.FileError(
             filename=value, hint=f"Error reading configuration file: {e}"
