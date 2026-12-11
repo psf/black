@@ -41,6 +41,8 @@ class Result(NamedTuple):
     # What to write to stdout when formatting stdin.
     stdout: bytes = b""
     message: str = ""
+    # The source's encoding, which black also writes the diff in.
+    encoding: str = "utf-8"
 
 
 class BlackdError(Exception):
@@ -167,6 +169,7 @@ def format_one(src: str, args: argparse.Namespace, headers: dict[str, str]) -> R
                 f"{a_name}\t{then}",
                 f"{b_name}\t{now}",
             ),
+            encoding=encoding,
         )
     if src == "-":
         return Result(src, Changed.YES, stdout=formatted)
@@ -332,12 +335,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             if stdout_buffer is None:
                 sys.stdout.write(result.diff)
             else:
+                # Like black, write the diff in the source's encoding rather than
+                # stdout's, which can't represent every character on Windows.
                 # The diff already includes the source line endings.
-                stdout_buffer.write(
-                    result.diff.encode(
-                        sys.stdout.encoding, sys.stdout.errors or "strict"
-                    )
-                )
+                stdout_buffer.write(result.diff.encode(result.encoding))
         elif result.stdout and not (args.check or args.diff):
             sys.stdout.buffer.write(result.stdout)
         if not args.quiet and result.changed is Changed.YES and result.src != "-":
