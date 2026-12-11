@@ -24,6 +24,8 @@
   contains a magic trailing comma (#5837)
 - Don't wrap long dictionary values in parentheses if it introduces another level of
   splitting (#5817)
+- Break long chains of plain attribute accesses before the dots when wrapping them in
+  parentheses alone does not make them fit (#5845)
 
 ### Configuration
 
