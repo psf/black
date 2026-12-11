@@ -2154,6 +2154,23 @@ class BlackTestCase(BlackBaseTestCase):
                 ],
             ),
             ("==3.8.*", [TargetVersion.PY38]),
+            # A compatible-release constraint with a patch component only
+            # permits that minor series: ~=3.11.0 is >=3.11.0, ==3.11.*.
+            ("~=3.11.0", [TargetVersion.PY311]),
+            ("~=3.11.7", [TargetVersion.PY311]),
+            ("~=3.11.0rc1", [TargetVersion.PY311]),
+            ("~=3.11.0,!=3.11.5", [TargetVersion.PY311]),
+            # The two-component form permits later minor versions.
+            (
+                "~=3.11",
+                [
+                    TargetVersion.PY311,
+                    TargetVersion.PY312,
+                    TargetVersion.PY313,
+                    TargetVersion.PY314,
+                    TargetVersion.PY315,
+                ],
+            ),
             (None, None),
             ("", None),
             ("invalid", None),
