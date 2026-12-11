@@ -58,6 +58,8 @@
 <!-- Changes to Blackd -->
 
 - Preserve CRLF line endings in `blackd-format --diff` output on Windows (#5814)
+- Return HTTP 400 for malformed patch versions in the `X-Python-Variant` request header,
+  such as `3.6.invalid` (#5851)
 
 ### Integrations
 
