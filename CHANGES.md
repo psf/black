@@ -15,6 +15,8 @@
 
 - Skip Jupyter notebooks whose `kernelspec` declares a non-Python language when the
   optional `language_info` metadata is missing (#5832)
+- Keep the comma after a collection item or argument on the line of the closing bracket
+  when `# fmt: skip` is on the opening bracket of that item (#5852)
 
 ### Preview style
 
