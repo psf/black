@@ -15,6 +15,8 @@
 
 - Skip Jupyter notebooks whose `kernelspec` declares a non-Python language when the
   optional `language_info` metadata is missing (#5832)
+- Fix crash on `# fmt: skip` on the opening bracket of an `elif`, `except` or `case`
+  header when a line in an earlier clause also ends with `# fmt: skip` (#XXXX)
 
 ### Preview style
 

@@ -666,8 +666,17 @@ def _handle_regular_fmt_block(
                             # The newline ends a trailing comment. A skipped block
                             # that ends in code, like the `)` of an inner
                             # `(  # fmt: skip` block, is followed by its own source.
+                            # So is a skipped statement, like `x = 1  # fmt: skip`,
+                            # which is followed by the NEWLINE leaf ending its line.
                             last_line = result.rpartition("\n")[2]
-                            if not result.endswith("\n") and "#" in last_line:
+                            if (
+                                not result.endswith("\n")
+                                and "#" in last_line
+                                and not (
+                                    isinstance(next_node, Leaf)
+                                    and next_node.type == token.NEWLINE
+                                )
+                            ):
                                 result += "\n"
                             return result
                         return str(n)
