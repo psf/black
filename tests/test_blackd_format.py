@@ -294,6 +294,34 @@ def test_diff_preserves_crlf_when_stdout_is_redirected(
 
 
 @pytest.mark.blackd
+def test_diff_uses_source_encoding_when_stdout_cannot_encode_it(
+    blackd_url: str, tmp_path: Path
+) -> None:
+    src = tmp_path / "a.py"
+    original = "print('你好')\n".encode()
+    src.write_bytes(original)
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "blackd_format",
+            f"--url={blackd_url}",
+            "--diff",
+            str(src),
+        ],
+        capture_output=True,
+        check=True,
+        # Redirected stdout on Windows uses the ANSI code page.
+        env={**os.environ, "PYTHONIOENCODING": "cp1252"},
+    )
+
+    assert "-print('你好')\n".encode() in result.stdout
+    assert '+print("你好")\n'.encode() in result.stdout
+    assert src.read_bytes() == original
+
+
+@pytest.mark.blackd
 def test_stdin(
     blackd_url: str,
     monkeypatch: pytest.MonkeyPatch,

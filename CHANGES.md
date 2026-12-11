@@ -58,6 +58,8 @@
 <!-- Changes to Blackd -->
 
 - Preserve CRLF line endings in `blackd-format --diff` output on Windows (#5814)
+- Fix `blackd-format --diff` crashing when stdout can't encode the source, by writing
+  the diff in the source's encoding like `black --diff` does (#5847)
 
 ### Integrations
 
