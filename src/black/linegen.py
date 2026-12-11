@@ -2816,7 +2816,8 @@ def remove_await_parens(node: Node, mode: Mode, features: Collection[Feature]) -
             ) or (
                 # `await (1).real` can't become `await 1.real`, because `1.`
                 # would be read as a float.
-                bracket_contents.type == token.NUMBER
+                isinstance(bracket_contents, Leaf)
+                and bracket_contents.type == token.NUMBER
                 and bracket_contents.value.replace("_", "").isdigit()
                 and len(node.children) > 2
                 and node.children[2].type == syms.trailer
