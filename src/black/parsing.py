@@ -9,6 +9,7 @@ from collections.abc import Collection, Iterator
 
 from black.mode import VERSION_TO_FEATURES, Feature, TargetVersion, supports_feature
 from black.nodes import syms
+from black.strings import LINE_BREAK_RE
 from blib2to3 import pygram
 from blib2to3.pgen2 import driver
 from blib2to3.pgen2.grammar import Grammar
@@ -192,9 +193,11 @@ def parse_ast(src: str) -> ast.AST:
 
 
 def _normalize(lineend: str, value: str) -> str:
-    # To normalize, we strip any leading and trailing space from
-    # each line...
-    stripped: list[str] = [i.strip() for i in value.splitlines()]
+    # To normalize, we strip any leading and trailing space from each line,
+    # splitting into lines exactly as strings.lines_with_leading_tabs_expanded
+    # does (str.splitlines() would also split on a form feed, for example), so
+    # keep the two in sync...
+    stripped: list[str] = [i.strip() for i in LINE_BREAK_RE.split(value)]
     normalized = lineend.join(stripped)
     # ...and remove any blank lines at the beginning and end of
     # the whole string
