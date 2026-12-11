@@ -44,7 +44,7 @@
 
 - Fix target version inference for compatible-release `requires-python` constraints with
   a patch component, such as `~=3.11.0`, which no longer infer later Python minor
-  versions
+  versions (#5846)
 
 ### Performance
 
