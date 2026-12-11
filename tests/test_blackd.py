@@ -157,6 +157,9 @@ class BlackDTestCase(AioHTTPTestCase):
         await check("3.6,")
         await check("3.6, ,3.7")
         await check("py3.6,,py3.7")
+        await check("3.6.")
+        await check("3.6.invalid")
+        await check("py3.6.4.5")
 
     async def test_blackd_pyi(self) -> None:
         source, expected = read_data("cases", "stub.py")
