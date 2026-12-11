@@ -15,6 +15,8 @@
 
 - Skip Jupyter notebooks whose `kernelspec` declares a non-Python language when the
   optional `language_info` metadata is missing (#5832)
+- Fix crash when `# fmt: skip` is on the last line of a parameter with a default value
+  whose type starts on the line above (#5853)
 
 ### Preview style
 
