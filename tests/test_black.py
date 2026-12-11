@@ -3041,7 +3041,17 @@ class BlackTestCase(BlackBaseTestCase):
         # that Black strips. The AST safety check has to split the docstring into
         # lines the same way, or it reports the result as not equivalent.
         expected = 'def f():\n    """\n    a\n\n    b\n    """\n'
-        for line_break in ("\x0c", "\x0b", "\x85", "\u2028", "\u2029"):
+        # Every character str.splitlines() breaks on apart from \r and \n.
+        for line_break in (
+            "\x0b",
+            "\x0c",
+            "\x1c",
+            "\x1d",
+            "\x1e",
+            "\x85",
+            "\u2028",
+            "\u2029",
+        ):
             source = expected.replace("a\n\n", f"a{line_break}\n    {line_break}\n")
             formatted = black.format_file_contents(
                 source, fast=False, mode=black.FileMode()
