@@ -733,10 +733,13 @@ class BlackTestCase(BlackBaseTestCase):
             mock_args[1].startswith("is a symbolic link that points outside")
             for _, mock_args, _ in report.path_ignored.mock_calls
         ), "A symbolic link was reported."
-        report.path_ignored.assert_called_once_with(
-            Path(working_directory, "child", "b.py"),
-            "matches a .gitignore file content",
-        )
+        # root/.gitignore ignores a.py at any depth, root/child/.gitignore b.py.
+        ignored = sorted(args for _, args, _ in report.path_ignored.mock_calls)
+        reason = "matches a .gitignore file content"
+        assert ignored == [
+            (Path(working_directory, "child", "a.py"), reason),
+            (Path(working_directory, "child", "b.py"), reason),
+        ]
 
     def test_report_verbose(self) -> None:
         report = Report(verbose=True)
@@ -4058,8 +4061,26 @@ class TestFileCollection:
         # https://github.com/psf/black/issues/2598
         path = Path(DATA_DIR / "nested_gitignore_tests")
         src = Path(path / "root" / "child")
-        expected = [src / "a.py", src / "c.py"]
+        # root/.gitignore ignores a.py at any depth, root/child/.gitignore b.py.
+        expected = [src / "c.py"]
         assert_collected_sources([src], expected)
+
+    def test_gitignore_in_directory_between_root_and_source(
+        self, tmp_path: Path
+    ) -> None:
+        # A .gitignore between the project root and the given directory applies,
+        # as it does when Black is run on the project root. One above the project
+        # root doesn't.
+        (tmp_path / ".gitignore").write_text("mod.py\n", encoding="utf-8")
+        root = (tmp_path / "project").resolve()
+        (root / "src" / "pkg").mkdir(parents=True)
+        (root / "src" / ".gitignore").write_text("generated_*.py\n", encoding="utf-8")
+        (root / "src" / "pkg" / "generated_a.py").write_text("x=1\n", encoding="utf-8")
+        (root / "src" / "pkg" / "mod.py").write_text("x=1\n", encoding="utf-8")
+        expected = [root / "src" / "pkg" / "mod.py"]
+        assert_collected_sources([root], expected, root=root)
+        assert_collected_sources([root / "src"], expected, root=root)
+        assert_collected_sources([root / "src" / "pkg"], expected, root=root)
 
     def test_invalid_gitignore(self) -> None:
         path = THIS_DIR / "data" / "invalid_gitignore_tests"

@@ -958,10 +958,13 @@ def get_sources(
                 out(f'Found input source directory: "{path}"', fg="blue")
 
             if using_default_exclude:
-                gitignore = {
-                    src_root: root_gitignore,
-                    path: get_gitignore(path),
-                }
+                # Like git, also apply the .gitignore files of the directories
+                # between the root and `path`, ordered least to most specific.
+                gitignore = {src_root: root_gitignore}
+                for parent in reversed(path.parents):
+                    if parent != src_root and parent.is_relative_to(src_root):
+                        gitignore[parent] = get_gitignore(parent)
+                gitignore[path] = get_gitignore(path)
             sources.update(
                 gen_python_files(
                     path.iterdir(),

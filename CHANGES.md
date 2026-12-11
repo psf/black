@@ -33,6 +33,8 @@
   schema, while still silently allowing them as no-ops on the CLI (#5818)
 - Fix `--force-exclude` not excluding a directory passed explicitly on the command line
   when the pattern matches only the directory, like `^/generated/$` (#5833)
+- Respect `.gitignore` files in the directories between the project root and a directory
+  passed on the command line, as when Black is run on the whole project (#5850)
 
 ### Packaging
 
