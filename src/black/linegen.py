@@ -628,8 +628,21 @@ class LineGenerator(Visitor[Line]):
 
         def foo(a: (int), b: (float) = 7): ...
         """
-        if len(node.children) == 3 and maybe_make_parens_invisible_in_atom(
-            node.children[2], parent=node, mode=self.mode, features=self.features
+        # Code hidden by `# fmt: skip` can run past the end of the type, as in
+        # `a: int` ... `| None = None,  # fmt: skip`, and parentheses around the type
+        # would then close in the middle of that code.
+        last = last_leaf(node)
+        ends_with_fmt_skip = (
+            last is not None
+            and last.type == STANDALONE_COMMENT
+            and last.fmt_pass_converted_first_leaf is not None
+        )
+        if (
+            len(node.children) == 3
+            and not ends_with_fmt_skip
+            and maybe_make_parens_invisible_in_atom(
+                node.children[2], parent=node, mode=self.mode, features=self.features
+            )
         ):
             wrap_in_parentheses(node, node.children[2], visible=False)
 
