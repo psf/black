@@ -15,6 +15,8 @@
 
 - Skip Jupyter notebooks whose `kernelspec` declares a non-Python language when the
   optional `language_info` metadata is missing (#5832)
+- Fix crash on `await (1).real`, where removing the parentheses produced invalid code
+  (#XXXX)
 
 ### Preview style
 
