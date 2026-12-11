@@ -117,12 +117,19 @@ class Line:
 
         Raises ValueError when any `leaf` is appended after a standalone comment
         or when a standalone comment is not the first leaf on the line.
+
+        Code hidden by `# fmt: skip` or `# fmt: off` that ends in code rather than a
+        comment can be followed by the rest of its line, like the comma after the
+        closing bracket in `[  # fmt: skip` ... `],`.
         """
         if (
             self.bracket_tracker.depth == 0
             or self.bracket_tracker.any_open_for_or_lambda()
         ):
-            if self.is_comment:
+            if self.is_comment and (
+                leaf.type == STANDALONE_COMMENT
+                or not self.is_fmt_pass_converted_ending_in_code()
+            ):
                 raise ValueError("cannot append to standalone comments")
 
             if self.leaves and leaf.type == STANDALONE_COMMENT:
@@ -246,6 +253,17 @@ class Line:
         return first_leaf_matches is None or first_leaf_matches(
             leaf.fmt_pass_converted_first_leaf
         )
+
+    def is_fmt_pass_converted_ending_in_code(self) -> bool:
+        """Is this line code hidden by `# fmt: skip` or `# fmt: off` whose last line
+        has no comment?
+
+        Any `#` on the last line counts as a comment, even inside a string, so in
+        doubt the caller keeps splitting.
+        """
+        if not self.is_fmt_pass_converted():
+            return False
+        return "#" not in self.leaves[0].value.rpartition("\n")[2]
 
     def contains_standalone_comments(self) -> bool:
         """If so, needs to be split before emitting."""
