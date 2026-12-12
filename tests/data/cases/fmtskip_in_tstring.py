@@ -76,3 +76,8 @@ x = t"""{
 } and {
     b  # fmt: skip
 }"""
+
+print(
+    a+b,  # fmt: skip
+    t"{c}",
+)  # fmt: skip
