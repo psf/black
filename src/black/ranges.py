@@ -546,8 +546,12 @@ def _convert_node_to_standalone_comment(
     # multiple lines is handled by the earlier suite case in
     # _convert_unchanged_line_by_line, which manages the newlines itself.)
     # Remove the '\n', as STANDALONE_COMMENT will have '\n' appended when
-    # generating the formatted code.
-    value = _str_with_standalone_comments(node)[:-1]
+    # generating the formatted code. A run that ends in a `# fmt: off` block
+    # converted by `normalize_fmt_off` can end in code without a newline
+    # instead, which must be kept.
+    value = _str_with_standalone_comments(node)
+    if value.endswith("\n"):
+        value = value[:-1]
     replacements.record(
         [node],
         Leaf(
