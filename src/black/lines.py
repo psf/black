@@ -1824,6 +1824,22 @@ def can_omit_invisible_parens(
             # Retaining the optional parentheses lets the delimiter splitter put
             # each display operand on its own line instead of exploding just one.
             return False
+        if (
+            Preview.wrap_comprehension_in in mode
+            and max_priority > DOT_PRIORITY
+            and rhs.opening_bracket.parent
+            and rhs.opening_bracket.parent.parent
+            and rhs.opening_bracket.parent.parent.type in {
+                syms.comp_for,
+                syms.old_comp_for,
+            }
+            and len(rhs.head.leaves) >= 2
+            and rhs.head.leaves[-2].type == token.NAME
+            and rhs.head.leaves[-2].value == "in"
+        ):
+            # Retaining the optional parentheses lets delimiter_split break at
+            # the operator instead of exploding one operand.
+            return False
         # Otherwise it may also read better, but we don't do it today and requires
         # careful considerations for all possible cases. See
         # https://github.com/psf/black/issues/2156.
