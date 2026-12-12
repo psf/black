@@ -15,6 +15,9 @@
 
 - Skip Jupyter notebooks whose `kernelspec` declares a non-Python language when the
   optional `language_info` metadata is missing (#5832)
+- Fix `--line-ranges` producing invalid code, or failing with an internal error,
+  when a `# fmt: off` block closed by `# fmt: on` hides the `else` or `except` clause
+  of a statement (#5861)
 
 ### Preview style
 
