@@ -305,6 +305,32 @@ def test_invalid_input_error_line_number_with_leading_blank_lines(
     )
 
 
+@pytest.mark.parametrize(
+    ("source", "location", "quoted_line"),
+    [
+        ("def f(:\n", "3:6", "def f(:"),
+        ("print(1\n", "3:7", "print(1"),
+        ("if x:\n", "4:0", "<line number missing in source>"),
+        ("x = [\\\n", "4:0", "<line number missing in source>"),
+    ],
+    ids=["parse-error", "token-error", "parse-error-at-eof", "token-error-at-eof"],
+)
+def test_invalid_input_error_quotes_the_right_line_after_a_form_feed(
+    tmp_path: Path, source: str, location: str, quoted_line: str
+) -> None:
+    # A form feed is not a line break, so it must not shift the quoted line.
+    path = tmp_path / "form_feed.py"
+    path.write_text("x = 1\n\f\n" + source, encoding="utf8")
+
+    result = BlackRunner().invoke(
+        black.main, ["--config", str(THIS_DIR / "empty.toml"), str(path)]
+    )
+
+    expected = f"error: cannot parse: {path}:{location}\n    {quoted_line}\n"
+    assert result.exit_code == 123
+    assert expected in result.stderr
+
+
 def test_form_feed_on_first_line_is_retained() -> None:
     # The parse tree keeps line 1, so a standalone form feed there survives (#4021).
     source = "\f\n\nprint ( 'a' )\n"
