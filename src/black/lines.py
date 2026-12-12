@@ -310,15 +310,21 @@ class Line:
         return False
 
     def contains_multiple_type_ignores_at_current_depth(self) -> bool:
+        # Count real brackets instead of using `leaf.bracket_depth`, which is also
+        # raised for loop variables and lambda parameters.
         count = 0
+        depth = 0
         for leaf in self.leaves:
-            if leaf.bracket_depth != 0:
-                continue
-            for comment in self.comments_after(leaf):
-                if is_type_ignore_comment(comment, mode=self.mode):
-                    count += 1
-                    if count > 1:
-                        return True
+            if leaf.type in CLOSING_BRACKETS:
+                depth -= 1
+            if depth == 0:
+                for comment in self.comments_after(leaf):
+                    if is_type_ignore_comment(comment, mode=self.mode):
+                        count += 1
+                        if count > 1:
+                            return True
+            if leaf.type in OPENING_BRACKETS:
+                depth += 1
         return False
 
     def contains_unsplittable_type_ignore(self) -> bool:
@@ -370,6 +376,28 @@ class Line:
         ):
             return False
 
+        return self._has_magic_trailing_comma(closing)
+
+    def contains_magic_trailing_comma(self) -> bool:
+        """Return True if any bracket pair on this line has a magic trailing comma."""
+        if not self.mode.magic_trailing_comma:
+            return False
+
+        previous: Leaf | None = None
+        for leaf in self.leaves:
+            if (
+                previous is not None
+                and previous.type == token.COMMA
+                and leaf.type in CLOSING_BRACKETS
+                and self._has_magic_trailing_comma(leaf)
+            ):
+                return True
+            previous = leaf
+
+        return False
+
+    def _has_magic_trailing_comma(self, closing: Leaf) -> bool:
+        """Check a closing bracket already known to be preceded by a comma."""
         if closing.type == token.RBRACE:
             return True
 

@@ -28,6 +28,29 @@ def func(
   pass
 
 
+def frobnicate() -> "ThisIsTrulyUnreasonablyExtremelyLongClassName | list[ThisIsTrulyUnreasonablyExtremelyLongClassName]":
+    pass
+
+
+def frobnicate() -> (
+    "ThisIsTrulyUnreasonablyExtremelyLongClassName | list[ThisIsTrulyUnreasonablyExtremelyLongClassName]"
+):
+    pass
+
+
+def frobnicate() -> "ThisIsTrulyUnreasonablyExtremelyLongClassNameThisIsTrulyUnreasonablyExtremelyLong":
+    pass
+
+
+def frobnicate() -> (
+    "ThisIsTrulyUnreasonablyExtremelyLongClassNameThisIsTrulyUnreasonablyExtremelyLong"
+):
+    pass
+
+
+def frobnicate() -> ("short"):
+    pass
+
 # output
 
 
@@ -56,4 +79,30 @@ def func(
 def func(
     argument: "int |" "str",
 ) -> Set["int |" " str"]:
+    pass
+
+
+def frobnicate() -> "ThisIsTrulyUnreasonablyExtremelyLongClassName | list[ThisIsTrulyUnreasonablyExtremelyLongClassName]":
+    pass
+
+
+def frobnicate() -> (
+    "ThisIsTrulyUnreasonablyExtremelyLongClassName | list[ThisIsTrulyUnreasonablyExtremelyLongClassName]"
+):
+    pass
+
+
+def frobnicate() -> (
+    "ThisIsTrulyUnreasonablyExtremelyLongClassNameThisIsTrulyUnreasonablyExtremelyLong"
+):
+    pass
+
+
+def frobnicate() -> (
+    "ThisIsTrulyUnreasonablyExtremelyLongClassNameThisIsTrulyUnreasonablyExtremelyLong"
+):
+    pass
+
+
+def frobnicate() -> "short":
     pass
