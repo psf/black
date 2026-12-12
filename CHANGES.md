@@ -60,6 +60,9 @@
   comments on the same line before consecutive brackets, such as `f(a)(b)` (#6063)
 - Fix crash on a multiline string in a dictionary or slice in a return annotation, such
   as `-> Annotated[Item, Body({}, example={"a": """` ... `"""})]` (#6075)
+- Fix `--line-ranges` producing invalid code, or failing with an internal error, when a
+  `# fmt: off` block closed by `# fmt: on` hides the `else` or `except` clause of a
+  statement (#5861)
 
 ### Preview style
 
