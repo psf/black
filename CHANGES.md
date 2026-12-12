@@ -24,6 +24,9 @@
   contains a magic trailing comma (#5837)
 - Don't wrap long dictionary values in parentheses if it introduces another level of
   splitting (#5817)
+- Keep a trailing comment, such as `# pyright: ignore[...]`, on the same line as its
+  string in the unstable `string_processing` feature when only the comment makes the
+  line too long, instead of wrapping the string in parentheses (#5705)
 
 ### Configuration
 
