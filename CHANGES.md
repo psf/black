@@ -47,7 +47,7 @@
 <!-- Changes that improve Black's performance. -->
 
 - Speed up splitting long lines, especially deeply nested collections such as large
-  dictionary literals (#PRNUM)
+  dictionary literals (#5859)
 
 ### Output
 
