@@ -982,6 +982,10 @@ def transform_line(
 
     line_str = line_to_string(line)
 
+    split_chain_comments = Preview.keep_chain_comments_on_their_lines in mode and bool(
+        _chain_comment_split_points(line)
+    )
+
     if Preview.simplify_power_operator_hugging in mode:
         line_str_hugging_power_ops = line_str
     else:
@@ -1010,6 +1014,7 @@ def transform_line(
         )
         and not (line.inside_brackets and line.contains_standalone_comments())
         and not line.contains_implicit_multiline_string_with_comments()
+        and not split_chain_comments
         and not (
             Preview.split_implicit_string_concatenations_at_newlines in mode
             and any(_implicit_concat_split_points(line))
@@ -1061,6 +1066,12 @@ def transform_line(
                     transformers.insert(0, string_concat_split)
             else:
                 transformers = [right_hand_split_with_omits]
+
+    if split_chain_comments and line.inside_brackets:
+        # Before splitting at brackets, which would leave the comments merged.
+        transformers.insert(
+            transformers.index(right_hand_split_with_omits), chain_comment_split
+        )
 
     if Preview.simplify_power_operator_hugging not in mode:
         # It's always safe to attempt hugging of power operations and pretty much every
@@ -1908,6 +1919,51 @@ def _can_defer_dict_key_delimiter_to_rhs(
                 return False
 
     return is_line_short_enough(rhs.head, mode=mode)
+
+
+def _chain_comment_split_points(line: Line) -> list[int]:
+    """Return the indices of the dots before which `line` has to be split so that
+    trailing comments written on different lines of an attribute chain aren't
+    merged onto one line.
+    """
+    if not line.comments:
+        return []
+
+    commented = [i for i, leaf in enumerate(line.leaves) if line.comments_after(leaf)]
+    return [
+        i + 1
+        for i in commented[:-1]
+        if (dot := line.leaves[i + 1]).type == token.DOT
+        and dot.parent is not None
+        and dot.parent.type == syms.trailer
+    ]
+
+
+def chain_comment_split(
+    line: Line, features: Collection[Feature], mode: Mode
+) -> Iterator[Line]:
+    """Split an attribute chain so that each trailing comment stays on its line."""
+    # A chain nested deeper is split once its brackets have been split.
+    lowest_depth = min(leaf.bracket_depth for leaf in line.leaves)
+    split_points = [
+        i
+        for i in _chain_comment_split_points(line)
+        if line.leaves[i].bracket_depth == lowest_depth
+    ]
+    if not split_points:
+        raise CannotSplit("No chain comments to keep apart")
+
+    for start, end in zip(
+        [0, *split_points], [*split_points, len(line.leaves)], strict=True
+    ):
+        current_line = Line(
+            mode=line.mode, depth=line.depth, inside_brackets=line.inside_brackets
+        )
+        for leaf in line.leaves[start:end]:
+            current_line.append(leaf, preformatted=True)
+            for comment in line.comments_after(leaf):
+                current_line.append(comment, preformatted=True)
+        yield current_line
 
 
 @dont_increase_indentation
@@ -3012,6 +3068,24 @@ def _is_atom_multiline(node: LN) -> bool:
     return False
 
 
+def _has_chain_comments_on_several_lines(atom: LN) -> bool:
+    """Is a trailing comment followed by another link of an attribute chain, and by
+    another trailing comment?
+    """
+    # A leaf's prefix holds the comments that come before it.
+    after_comments = [
+        leaf
+        for leaf in list(atom.leaves())[1:]
+        if leaf.prefix.lstrip(" \t").startswith("#")
+    ]
+    return any(
+        leaf.type == token.DOT
+        and leaf.parent is not None
+        and leaf.parent.type == syms.trailer
+        for leaf in after_comments[:-1]
+    )
+
+
 def maybe_make_parens_invisible_in_atom(
     node: LN,
     parent: LN,
@@ -3075,6 +3149,11 @@ def maybe_make_parens_invisible_in_atom(
             )
         )
         or is_tuple_containing_walrus(node)
+        or (
+            # Removing the parentheses would merge the comments onto one line.
+            Preview.keep_chain_comments_on_their_lines in mode
+            and _has_chain_comments_on_several_lines(node)
+        )
         or (not allow_star_expr and is_tuple_containing_star(node))
         or (not can_remove_generator_parens and is_generator(node))
         or (parent.type == syms.comparison and _is_disallowed_comparison_operand(node))

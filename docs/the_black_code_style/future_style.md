@@ -67,6 +67,9 @@ Currently, the following features are included in the preview style:
   ([see below](labels/remove-redundant-unpacking-parentheses))
 - `split_commented_method_chains`: Split long method chains consistently when a
   standalone comment separates two calls.
+- `keep_chain_comments_on_their_lines`: Do not join an attribute chain if that would
+  merge trailing comments from different lines.
+  ([see below](labels/keep-chain-comments-on-their-lines))
 - `fix_magic_trailing_comma_trailer_split`: When a magic trailing comma forces a line to
   split, split only at the brackets holding that comma. Trailers after them, such as
   `[1,][2](3)`, stay on the closing line.
@@ -337,6 +340,30 @@ foobar = [
     # comment
     pathlib.Path("foo") / "bar" / "baz",
 ]
+```
+
+(labels/keep-chain-comments-on-their-lines)=
+
+### Keep comments on their lines in attribute chains
+
+_Black_ no longer joins an attribute chain if that would merge trailing comments from
+different lines.
+
+```python
+# input
+x = (
+    codeA  # commentA
+    .codeB  # commentB
+)
+
+# before
+x = codeA.codeB  # commentA  # commentB
+
+# after
+x = (
+    codeA  # commentA
+    .codeB  # commentB
+)
 ```
 
 (labels/remove-redundant-unpacking-parentheses)=
