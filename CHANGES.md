@@ -52,6 +52,8 @@
 
 - Report a configuration error if `project` is not a table when inferring the target
   version from `pyproject.toml` (#5812)
+- Quote the right source line in parse errors when an earlier line contains a form feed
+  (#5860)
 
 ### _Blackd_
 
