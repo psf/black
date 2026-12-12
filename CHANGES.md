@@ -24,6 +24,8 @@
   contains a magic trailing comma (#5837)
 - Don't wrap long dictionary values in parentheses if it introduces another level of
   splitting (#5817)
+- Fix the unstable `string_processing` feature crashing on raw and bytes strings that
+  contain `\N` without a closing `}`, such as `r"C:\New Folder"` (#5854)
 
 ### Configuration
 
