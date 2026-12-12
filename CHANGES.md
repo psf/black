@@ -16,7 +16,7 @@
 - Skip Jupyter notebooks whose `kernelspec` declares a non-Python language when the
   optional `language_info` metadata is missing (#5832)
 - Fix crash on a `# fmt: skip` line followed by an f-string or t-string in a statement
-  that also ends with `# fmt: skip`, a regression in 26.12.0 (#XXXX)
+  that also ends with `# fmt: skip`, a regression in 26.12.0 (#5858)
 
 ### Preview style
 
