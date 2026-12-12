@@ -109,7 +109,10 @@ class Line:
                 and (is_one_tuple(leaf.parent) or is_one_element_subscript(leaf.parent))
             ):
                 self.remove_trailing_comma()
-        if not self.append_comment(leaf):
+        # Only comments are put aside by `append_comment`; skip the call otherwise.
+        if (
+            leaf.type != token.COMMENT and leaf.type != STANDALONE_COMMENT
+        ) or not self.append_comment(leaf):
             self.leaves.append(leaf)
 
     def append_safe(self, leaf: Leaf, preformatted: bool = False) -> None:

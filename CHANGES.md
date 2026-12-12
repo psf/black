@@ -46,6 +46,9 @@
 
 <!-- Changes that improve Black's performance. -->
 
+- Speed up splitting long lines, especially deeply nested collections such as large
+  dictionary literals (#5859)
+
 ### Output
 
 <!-- Changes to Black's terminal output and error messages -->
