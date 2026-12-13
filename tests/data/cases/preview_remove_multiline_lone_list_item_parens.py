@@ -154,17 +154,17 @@ items = [
 items = [
     {"key1": "val1", "key2": "val2", "key3": "val3"}
     and some_var == "long strings"
-    and {"key": "val"}
+    and {"key": "val"},
 ]
 items = [
     "123456890123457890123468901234567890"
     and some_var == "long strings"
-    and "123467890123467890"
+    and "123467890123467890",
 ]
 items = [
     long_variable_name
     and even_longer_variable_name
-    and yet_another_very_long_variable_name
+    and yet_another_very_long_variable_name,
 ]
 
 # Shouldn't remove trailing commas

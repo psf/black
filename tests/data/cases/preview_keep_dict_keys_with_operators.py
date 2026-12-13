@@ -52,7 +52,6 @@ self.message_user(
 )
 
 # output
-
 # Regression test for https://github.com/psf/black/issues/3442
 # Dict keys with operators shouldn't break across multiple lines when the value
 # can be wrapped onto a new line.
@@ -62,13 +61,13 @@ tests = [
         BusinessHour(),
         {
             Timestamp("2014-07-04 15:00") + Nano(5): this_is_a_very_long_function(
-                "2014-07-04 16:00"
+                "2014-07-04 16:00",
             ),
             Timestamp("2014-07-04 16:00") + Nano(5): this_is_a_very_long_function(
-                "2014-07-04 16:00"
+                "2014-07-04 16:00",
             ),
             Timestamp("2014-07-04 16:00") - Nano(5): this_is_a_very_long_function(
-                "2014-07-04 16:00"
+                "2014-07-04 16:00",
             ),
         },
     ),
@@ -95,7 +94,7 @@ d3 = {
 # Dict key that is genuinely too long by itself should still split inside the key:
 tasks = {
     loop.run_in_executor(
-        xx_xxxxxxxxxxxxxxxxx_xxxxx_xxxxxxx_xxxxxxxxxxxxxx_xxxxx_xxxxx
+        xx_xxxxxxxxxxxxxxxxx_xxxxx_xxxxxxx_xxxxxxxxxxxxxx_xxxxx_xxxxx,
     ): src,
 }
 
@@ -107,4 +106,3 @@ self.message_user(
         "verbose_name": capfirst(verbose_name),
     },
 )
-

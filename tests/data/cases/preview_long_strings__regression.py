@@ -637,8 +637,6 @@ def assert_on_error_message():
 
 
 # output
-
-
 class A:
     def foo():
         result = type(message)("")
@@ -679,7 +677,7 @@ class A:
         os.system(
             "This is a regression test. xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx"
             " xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx"
-            " xxxx.".format("xxxxxxxxxx", "xxxxxx", "xxxxxxxxxx")
+            " xxxx.".format("xxxxxxxxxx", "xxxxxx", "xxxxxxxxxx"),
         )
 
 
@@ -722,12 +720,14 @@ class A:
         return (
             (  # xx -x xxxxxxx xx xxx xxxxxxx.
                 "{{xxx_xxxxxxxxxx_xxxxxxxx}} xxx xxxx {} {{xxxx}} >&2".format(
-                    "{xxxx} {xxxxxx}"
-                    if xxxxx.xx_xxxxxxxxxx
-                    else (  # Disappearing Comment
-                        "--xxxxxxx --xxxxxx=x --xxxxxx-xxxxx=xxxxxx"
-                        " --xxxxxx-xxxx=xxxxxxxxxxx.xxx"
-                    )
+                    (
+                        "{xxxx} {xxxxxx}"
+                        if xxxxx.xx_xxxxxxxxxx
+                        else (  # Disappearing Comment
+                            "--xxxxxxx --xxxxxx=x --xxxxxx-xxxxx=xxxxxx"
+                            " --xxxxxx-xxxx=xxxxxxxxxxx.xxx"
+                        )
+                    ),
                 )
             ),
             (x, y, z),
@@ -781,7 +781,7 @@ class A:
                     xxxx.xxxxxxxxxxxxxx(xxxx.xxxxxxxxx),
                     x,
                     xxxx.xxxxxxxxxxxxxx(xx),
-                )
+                ),
             )
 
 
@@ -829,7 +829,7 @@ class A:
                 "xxx xxxxxx xxx xxxxxxxxx.xx xx xxxxxxxx.  xxx xxxxxxxxxxxxx.xx"
                 " xxxxxxx "
                 + "xx xxxxxx xxxxxx xxxxxx xx xxxxxxx xxx xxx ${0} xx x xxxxxxxx xxxxx"
-                .xxxxxx(xxxxxx_xxxxxx_xxx)
+                .xxxxxx(xxxxxx_xxxxxx_xxx),
             )
 
 
@@ -957,7 +957,7 @@ class A:
         def foo():
             st_error = STError(
                 f"This string ({string_leaf.value}) appears to be pointless (i.e. has"
-                " no parent)."
+                " no parent).",
             )
 
 
@@ -996,7 +996,7 @@ class A:
                     "body to use migrations.\n"
                     "For more information, see "
                     "https://docs.djangoproject.com/en/%s/topics/migrations/#serializing-values"
-                    % (name, module_name, get_docs_version())
+                    % (name, module_name, get_docs_version()),
                 )
 
 
@@ -1009,7 +1009,7 @@ class A:
                     " serialize things like inner classes. Please move the object into"
                     " the main module body to use migrations.\nFor more information,"
                     " see https://docs.djangoproject.com/en/%s/topics/migrations/#serializing-values"
-                    % (name, module_name, get_docs_version())
+                    % (name, module_name, get_docs_version()),
                 )
 
 
@@ -1043,8 +1043,8 @@ xxxxxxx_xxxxxx_xxxxxxx = xxx([
             # xxxxx xxxxxxxxxxxx xxxx xxx (xxxxxxxxxxxxxxxx) xx x xxxxxxxxx xx xxxxxx.
             "(x.bbbbbbbbbbbb.xxx != "
             '"xxx:xxx:xxx::cccccccccccc:xxxxxxx-xxxx/xxxxxxxxxxx/xxxxxxxxxxxxxxxxx") && '
-        )
-    )
+        ),
+    ),
 ])
 
 if __name__ == "__main__":
@@ -1084,27 +1084,27 @@ value.__dict__[key] = (
 
 RE_ONE_BACKSLASH = {
     "asdf_hjkl_jkl": re.compile(
-        r"(?<!([0-9]\ ))(?<=(^|\ ))([A-Z]+(\ )?|[0-9](\ )|[a-z](\ )){4,7}([A-Z]|[0-9]|[a-z])($|\b)(?!(\ ?([0-9]\ )|(\.)))"
+        r"(?<!([0-9]\ ))(?<=(^|\ ))([A-Z]+(\ )?|[0-9](\ )|[a-z](\ )){4,7}([A-Z]|[0-9]|[a-z])($|\b)(?!(\ ?([0-9]\ )|(\.)))",
     ),
 }
 
 RE_TWO_BACKSLASHES = {
     "asdf_hjkl_jkl": re.compile(
         r"(?<!([0-9]\ ))(?<=(^|\ ))([A-Z]+(\ )?|[0-9](\ )|[a-z](\\"
-        r" )){4,7}([A-Z]|[0-9]|[a-z])($|\b)(?!(\ ?([0-9]\ )|(\.)))"
+        r" )){4,7}([A-Z]|[0-9]|[a-z])($|\b)(?!(\ ?([0-9]\ )|(\.)))",
     ),
 }
 
 RE_THREE_BACKSLASHES = {
     "asdf_hjkl_jkl": re.compile(
-        r"(?<!([0-9]\ ))(?<=(^|\ ))([A-Z]+(\ )?|[0-9](\ )|[a-z](\\\ )){4,7}([A-Z]|[0-9]|[a-z])($|\b)(?!(\ ?([0-9]\ )|(\.)))"
+        r"(?<!([0-9]\ ))(?<=(^|\ ))([A-Z]+(\ )?|[0-9](\ )|[a-z](\\\ )){4,7}([A-Z]|[0-9]|[a-z])($|\b)(?!(\ ?([0-9]\ )|(\.)))",
     ),
 }
 
 # We do NOT split on f-string expressions.
 print(
     "Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam."
-    f" {[f'{i}' for i in range(10)]}"
+    f" {[f'{i}' for i in range(10)]}",
 )
 x = (
     "This is a long string which contains an f-expr that should not split"
@@ -1354,13 +1354,13 @@ some_function_name(
     argument=(
         r"Lorem ipsum dolor sit amet, consectetur adipiscing elit sed do eiusmod tempor"
         r" incididunt ut labore"
-    )
+    ),
 )
 some_function_name(
     lambda: (
         r"Lorem ipsum dolor sit amet, consectetur adipiscing elit sed do eiusmod tempor"
         r" incididunt ut labore"
-    )
+    ),
 )
 value = (
     some_value
@@ -1373,7 +1373,7 @@ value = (
 # If the first string already fits, split at the concatenation without parens.
 some_function_name(
     argument=r"Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod "
-    r"tempor incididunt"
+    r"tempor incididunt",
 )
 
 
@@ -1417,5 +1417,5 @@ def assert_on_error_message():
         'error: Name "f" already defined and more'.upper()
     )
     assert get_the_current_value() == "hello world {}".format(
-        compute_text(first_argument, second_argument)
+        compute_text(first_argument, second_argument),
     )

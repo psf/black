@@ -56,17 +56,16 @@ f(
 outer(g("a\n" "b"), "c\n" "d")
 
 # output
-
 # splits: every literal ending in a newline gets its own line (#1540)
 ValueError(
     "Invalid input:\n"
     f" * x={x}\n"
     f" * y={y}\n"
-    f" * z={z}"
+    f" * z={z}",
 )
 h(
     f"{x}\n"
-    f"{y}"
+    f"{y}",
 )
 f(
     "x\n"
@@ -75,19 +74,19 @@ f(
 )
 f(
     "a\n"
-    "b"
+    "b",
 )  # comment
 i(
     """abc
 """
-    "tail"
+    "tail",
 )
 
 # mixed: breaks only after the literals that end in a newline
 g(
     "intro:\n"
     f"{a}" f" mid\n"
-    f"{b}"
+    f"{b}",
 )
 
 # no split: no literal ends in a newline
@@ -110,7 +109,7 @@ msg = "Instructions:\n" " 1) ..."
 f(
     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-    "cccccccccccccccccccccccccccccccccccccccc"
+    "cccccccccccccccccccccccccccccccccccccccc",
 )
 
 # long assignment RHS: parens kept, literals split
@@ -125,7 +124,7 @@ ValueError(
     "Invalid input:\n"
     f" * x={x}\n"
     f" * y={y}\n"
-    f" * z={z}"
+    f" * z={z}",
 )
 f(
     "x\n"
@@ -140,7 +139,7 @@ f(
 outer(
     g(
         "a\n"
-        "b"
+        "b",
     ),
     "c\n"
     "d"

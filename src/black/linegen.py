@@ -1216,7 +1216,11 @@ def left_hand_split(
         head_leaves, line, matching_bracket, component=_BracketSplitComponent.head
     )
     body = bracket_split_build_line(
-        body_leaves, line, matching_bracket, component=_BracketSplitComponent.body
+        body_leaves,
+        line,
+        matching_bracket,
+        component=_BracketSplitComponent.body,
+        features=_features,
     )
     tail = bracket_split_build_line(
         tail_leaves, line, matching_bracket, component=_BracketSplitComponent.tail
@@ -1241,7 +1245,7 @@ def right_hand_split(
 
     Note: running this function modifies `bracket_depth` on the leaves of `line`.
     """
-    rhs_result = _first_right_hand_split(line, omit=omit)
+    rhs_result = _first_right_hand_split(line, omit=omit, features=features)
     yield from _maybe_split_omitting_optional_parens(
         rhs_result, line, mode, features=features, omit=omit
     )
@@ -1328,6 +1332,7 @@ def right_hand_split_with_omits(
 def _first_right_hand_split(
     line: Line,
     omit: Collection[LeafID] = (),
+    features: Collection[Feature] = (),
 ) -> RHSResult:
     """Split the line into head, body, tail starting with the last bracket pair.
 
@@ -1390,6 +1395,7 @@ def _first_right_hand_split(
                 line,
                 hugged_opening_leaves[-1],
                 component=_BracketSplitComponent.body,
+                features=features,
             )
             if (
                 line.mode.magic_trailing_comma
@@ -1433,7 +1439,11 @@ def _first_right_hand_split(
     )
     if body is None:
         body = bracket_split_build_line(
-            body_leaves, line, opening_bracket, component=_BracketSplitComponent.body
+            body_leaves,
+            line,
+            opening_bracket,
+            component=_BracketSplitComponent.body,
+            features=features,
         )
     tail = bracket_split_build_line(
         tail_leaves, line, opening_bracket, component=_BracketSplitComponent.tail
@@ -1474,7 +1484,7 @@ def _maybe_split_omitting_optional_parens(
         omit = {id(rhs.closing_bracket), *omit}
         try:
             # The RHSResult Omitting Optional Parens.
-            rhs_oop = _first_right_hand_split(line, omit=omit)
+            rhs_oop = _first_right_hand_split(line, omit=omit, features=features)
             if _prefer_split_rhs_oop_over_rhs(rhs_oop, rhs, mode):
                 yield from _maybe_split_omitting_optional_parens(
                     rhs_oop, line, mode, features=features, omit=omit
@@ -1650,7 +1660,10 @@ def bracket_split_succeeded_or_raise(head: Line, body: Line, tail: Line) -> None
 
 
 def _ensure_trailing_comma(
-    leaves: list[Leaf], original: Line, opening_bracket: Leaf
+    leaves: list[Leaf],
+    original: Line,
+    opening_bracket: Leaf,
+    features: Collection[Feature],
 ) -> bool:
     if not leaves:
         return False
@@ -1658,30 +1671,111 @@ def _ensure_trailing_comma(
     if original.is_import:
         return True
     # ...and standalone function arguments
-    if not original.is_def:
-        return False
-    if opening_bracket.value != "(":
-        return False
-    # Don't add commas if we already have any commas
-    if any(
-        leaf.type == token.COMMA and not is_part_of_annotation(leaf) for leaf in leaves
-    ):
-        return False
+    if original.is_def:
+        if opening_bracket.value != "(":
+            return False
+        # Don't add commas if we already have any commas
+        if any(
+            leaf.type == token.COMMA and not is_part_of_annotation(leaf)
+            for leaf in leaves
+        ):
+            return False
 
-    # Find a leaf with a parent (comments don't have parents)
-    leaf_with_parent = next((leaf for leaf in leaves if leaf.parent), None)
-    if leaf_with_parent is None:
+        # Find a leaf with a parent (comments don't have parents)
+        leaf_with_parent = next((leaf for leaf in leaves if leaf.parent), None)
+        if leaf_with_parent is None:
+            return True
+        # Don't add commas inside parenthesized return annotations
+        if get_annotation_type(leaf_with_parent) == "return":
+            return False
+        # Don't add commas inside PEP 604 unions
+        if (
+            leaf_with_parent.parent
+            and leaf_with_parent.parent.next_sibling
+            and leaf_with_parent.parent.next_sibling.type == token.VBAR
+        ):
+            return False
         return True
-    # Don't add commas inside parenthesized return annotations
-    if get_annotation_type(leaf_with_parent) == "return":
+    if Preview.trailing_comma_in_split_brackets not in original.mode:
         return False
-    # Don't add commas inside PEP 604 unions
+    # Only add a comma where one is valid and does not change semantics:
+    # call and class-base parentheses, list brackets, and braces. Grouping
+    # parentheses and subscripts are excluded.
+    parent = opening_bracket.parent
+    if parent is None:
+        return False
+    if opening_bracket.type == token.LPAR:
+        if parent.type not in {syms.trailer, syms.classdef}:
+            return False
+    elif opening_bracket.type in {token.LSQB, token.LBRACE}:
+        if parent.type != syms.atom:
+            return False
+    else:
+        return False
+    # A trailing comma after a comprehension is a syntax error.
+    if parent.type == syms.atom and len(parent.children) >= 2:
+        body_root = parent.children[1]
+        if isinstance(body_root, Node) and any(
+            child.type in {syms.comp_for, syms.comp_iter, syms.old_comp_for}
+            for child in body_root.children
+        ):
+            return False
+    # A comma at the top level of the bracket body already separates
+    # multiple elements; nested commas do not count.
+    depth = 0
+    for leaf in leaves:
+        if leaf.type in OPENING_BRACKETS:
+            depth += 1
+        elif leaf.type in CLOSING_BRACKETS:
+            depth -= 1
+        elif leaf.type == token.COMMA and depth == 0:
+            return False
+    # If the body is a single bracket pair, a trailing comma would act as a
+    # magic trailing comma and explode the inner collection, defeating
+    # bracket hugging.
+    meaningful = [leaf for leaf in leaves if leaf.type != STANDALONE_COMMENT]
     if (
-        leaf_with_parent.parent
-        and leaf_with_parent.parent.next_sibling
-        and leaf_with_parent.parent.next_sibling.type == token.VBAR
+        meaningful
+        and meaningful[0].type in OPENING_BRACKETS
+        and meaningful[-1].type in CLOSING_BRACKETS
     ):
-        return False
+        depth = 0
+        lone_pair = True
+        for leaf in meaningful[:-1]:
+            if leaf.type in OPENING_BRACKETS:
+                depth += 1
+            elif leaf.type in CLOSING_BRACKETS:
+                depth -= 1
+                if depth == 0:
+                    lone_pair = False
+                    break
+        if lone_pair:
+            return False
+    if opening_bracket.type == token.LPAR:
+        # A trailing comma after a bare generator expression is a syntax
+        # error, and after a starred argument it needs Python 3.5+. The
+        # generator may still be wrapped in parentheses that a later pass
+        # removes, so parentheses do not count as a boundary here; other
+        # bracket pairs do.
+        for leaf in leaves:
+            node = leaf.parent
+            crossed_boundary = False
+            while node is not None and node is not parent:
+                if node.type in {syms.comp_for, syms.comp_iter, syms.old_comp_for}:
+                    if not crossed_boundary:
+                        return False
+                    break
+                if node.type == syms.trailer or (
+                    node.type == syms.atom
+                    and node.children
+                    and node.children[0].type in {token.LSQB, token.LBRACE}
+                ):
+                    crossed_boundary = True
+                node = node.parent
+            if Feature.TRAILING_COMMA_IN_CALL not in features and is_vararg(
+                leaf, within={syms.arglist, syms.argument}
+            ):
+                return False
     return True
 
 
@@ -1704,6 +1798,7 @@ def bracket_split_build_line(
     opening_bracket: Leaf,
     *,
     component: _BracketSplitComponent,
+    features: Collection[Feature] = (),
 ) -> Line:
     """Return a new line with given `leaves` and respective comments from `original`.
 
@@ -1718,7 +1813,7 @@ def bracket_split_build_line(
     if component is _BracketSplitComponent.body:
         result.inside_brackets = True
         result.depth += 1
-        if _ensure_trailing_comma(leaves, original, opening_bracket):
+        if _ensure_trailing_comma(leaves, original, opening_bracket, features):
             for i in range(len(leaves) - 1, -1, -1):
                 if _is_comment(leaves[i]):
                     continue
@@ -1971,7 +2066,7 @@ def delimiter_split(
         and bt.delimiter_count_with_priority(delimiter_priority) == 1
     ) or Preview.keep_dict_keys_with_operators in mode:
         try:
-            rhs = _first_right_hand_split(line)
+            rhs = _first_right_hand_split(line, features=features)
         except CannotSplit:
             pass
 

@@ -22,6 +22,8 @@
 
 - Keep hugging parentheses around a collection argument consistently when the collection
   contains a magic trailing comma (#5837)
+- Add a trailing comma when a single element or argument is split onto its own line in a
+  call, class definition, list, set or dict, matching function definitions (#5867)
 - Don't wrap long dictionary values in parentheses if it introduces another level of
   splitting (#5817)
 

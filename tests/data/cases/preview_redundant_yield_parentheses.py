@@ -56,10 +56,10 @@ def too_long():
         abcdefg_abcdefg_abcdefg_abcdefg_abcdefg_abcdefg_abcdefg_,
     )
     yield get_first.asynq(first_argument), get_second.asynq(
-        second_argument_name_that_is_long
+        second_argument_name_that_is_long,
     )
     first, second = yield get_first.asynq(first_argument), get_second.asynq(
-        second_argument
+        second_argument,
     )
     yield (
         already_formatted_first_element,

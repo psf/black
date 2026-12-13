@@ -347,8 +347,6 @@ x = {
 }
 
 # output
-
-
 x = (
     "This is a really long string that can't possibly be expected to fit all together"
     " on one line. In fact it may even take up three or more lines... like four or"
@@ -373,7 +371,7 @@ print(
 
 print(
     "This is a really long string inside of a print statement with no extra arguments"
-    " attached at the end of it."
+    " attached at the end of it.",
 )
 
 D1 = {
@@ -432,7 +430,7 @@ D4 = {
 
 D5 = {  # Test for https://github.com/psf/black/issues/3261
     "This is a really long string that can't be expected to fit in one line and is used as a nested dict's key": {
-        "inner": "value"
+        "inner": "value",
     },
 }
 
@@ -460,8 +458,10 @@ L1 = [
 ]
 
 L2 = [
-    "This is a really long string that can't be expected to fit in one line and is the"
-    " only child of a list literal."
+    (
+        "This is a really long string that can't be expected to fit in one line and is"
+        " the only child of a list literal."
+    ),
 ]
 
 S1 = {
@@ -481,8 +481,10 @@ S1 = {
 }
 
 S2 = {
-    "This is a really long string that can't be expected to fit in one line and is the"
-    " only child of a set literal."
+    (
+        "This is a really long string that can't be expected to fit in one line and is"
+        " the only child of a set literal."
+    ),
 }
 
 T1 = (
@@ -697,7 +699,7 @@ some_function_call(
     "With a reallly generic name and with a really really long string that is, at some"
     " point down the line, "
     + added
-    + " to a variable and then added to another string."
+    + " to a variable and then added to another string.",
 )
 
 some_function_call(
@@ -893,69 +895,69 @@ call(body="%s %s" % (",".join(items), suffix))
 
 log.info(
     f'Skipping: {desc["db_id"]=} {desc["ms_name"]} {money=} {dte=} {pos_share=}'
-    f' {desc["status"]=} {desc["exposure_max"]=}'
+    f' {desc["status"]=} {desc["exposure_max"]=}',
 )
 
 log.info(
     f"Skipping: {desc['db_id']=} {desc['ms_name']} {money=} {dte=} {pos_share=}"
-    f" {desc['status']=} {desc['exposure_max']=}"
+    f" {desc['status']=} {desc['exposure_max']=}",
 )
 
 log.info(
     f'Skipping: {desc["db_id"]} {foo("bar",x=123)} {"foo" != "bar"} {(x := "abc=")}'
-    f' {pos_share=} {desc["status"]} {desc["exposure_max"]}'
+    f' {pos_share=} {desc["status"]} {desc["exposure_max"]}',
 )
 
 log.info(
     f'Skipping: {desc["db_id"]} {desc["ms_name"]} {money=} {(x := "abc=")=}'
-    f' {pos_share=} {desc["status"]} {desc["exposure_max"]}'
+    f' {pos_share=} {desc["status"]} {desc["exposure_max"]}',
 )
 
 log.info(
     f'Skipping: {desc["db_id"]} {foo("bar",x=123)=} {money=} {dte=} {pos_share=}'
-    f' {desc["status"]} {desc["exposure_max"]}'
+    f' {desc["status"]} {desc["exposure_max"]}',
 )
 
 log.info(
     f'Skipping: {foo("asdf")=} {desc["ms_name"]} {money=} {dte=} {pos_share=}'
-    f' {desc["status"]} {desc["exposure_max"]}'
+    f' {desc["status"]} {desc["exposure_max"]}',
 )
 
 log.info(
     f'Skipping: {"a" == "b" == "c" == "d"} {desc["ms_name"]} {money=} {dte=}'
-    f' {pos_share=} {desc["status"]} {desc["exposure_max"]}'
+    f' {pos_share=} {desc["status"]} {desc["exposure_max"]}',
 )
 
 log.info(
     f'Skipping: {"a" == "b" == "c" == "d"=} {desc["ms_name"]} {money=} {dte=}'
-    f' {pos_share=} {desc["status"]} {desc["exposure_max"]}'
+    f' {pos_share=} {desc["status"]} {desc["exposure_max"]}',
 )
 
 log.info(
     "Skipping:"
-    f' {  longer_longer_longer_longer_longer_longer_name   [ "db_id" ]      [ "another_key" ]   =  :  .3f }'
+    f' {  longer_longer_longer_longer_longer_longer_name   [ "db_id" ]      [ "another_key" ]   =  :  .3f }',
 )
 
 log.info(
-    f"""Skipping: {"a" == 'b'} {desc["ms_name"]} {money=} {dte=} {pos_share=} {desc["status"]} {desc["exposure_max"]}"""
+    f"""Skipping: {"a" == 'b'} {desc["ms_name"]} {money=} {dte=} {pos_share=} {desc["status"]} {desc["exposure_max"]}""",
 )
 
 log.info(
-    f"""Skipping: {'a' == "b"=} {desc["ms_name"]} {money=} {dte=} {pos_share=} {desc["status"]} {desc["exposure_max"]}"""
+    f"""Skipping: {'a' == "b"=} {desc["ms_name"]} {money=} {dte=} {pos_share=} {desc["status"]} {desc["exposure_max"]}""",
 )
 
 log.info(
-    f"""Skipping: {'a' == 'b'} {desc['ms_name']} {money=} {dte=} {pos_share=} {desc['status']} {desc['exposure_max']}"""
+    f"""Skipping: {'a' == 'b'} {desc['ms_name']} {money=} {dte=} {pos_share=} {desc['status']} {desc['exposure_max']}""",
 )
 
 x = {
     "xx_xxxxx_xxxxxxxxxx_xxxxxxxxx_xx": (
         "xx:xxxxxxxxxxxxxxxxx_xxxxx_xxxxxxx_xxxxxxxxxxx{xx}xxx_xxxxx_xxxxxxxxx_xxxxxxxxxxxx_xxxx"
-    )
+    ),
 }
 x = {
     "xx_xxxxx_xxxxxxxxxx_xxxxxxxxx_xx": "xx:xxxxxxxxxxxxxxxxx_xxxxx_xxxxxxx_xxxxxxxxxxx{xx}xxx_xxxxx_xxxxxxxxx_xxxxxxxxxxxx_xxxx",
 }
 x = {
-    "xx_xxxxx_xxxxxxxxxx_xxxxxxxxx_xx": "xx:xxxxxxxxxxxxxxxxx_xxxxx_xxxxxxx_xxxxxxxxxx"
+    "xx_xxxxx_xxxxxxxxxx_xxxxxxxxx_xx": "xx:xxxxxxxxxxxxxxxxx_xxxxx_xxxxxxx_xxxxxxxxxx",
 }
