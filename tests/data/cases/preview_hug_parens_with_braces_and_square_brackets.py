@@ -302,7 +302,7 @@ nested_mapping = {
     "key": [{
         "a very long key 1": "with a very long value",
         "a very long key 2": "with a very long value",
-    }]
+    }],
 }
 explicit_exploding = [
     [

@@ -105,7 +105,6 @@ list_trailing_comment = [
 ]
 
 # output
-
 # Regression test for https://github.com/psf/black/issues/4026
 # and https://github.com/psf/black/issues/3713
 # When a bracketed collection or call contains a standalone comment before
@@ -115,7 +114,7 @@ list_trailing_comment = [
 
 fizzbuzz = [
     # comment
-    23 / 7
+    23 / 7,
 ]
 
 foobar = [
@@ -125,7 +124,7 @@ foobar = [
 
 func(
     # comment
-    a * b
+    a * b,
 )
 
 bitwise = [
@@ -140,12 +139,12 @@ comprehension = [
 
 comparison = [
     # comment
-    True == False
+    True == False,
 ]
 
 logical = [
     # comment
-    a and b
+    a and b,
 ]
 
 ternary = [
@@ -169,7 +168,7 @@ multi_split = [
 long_expr = [
     # comment
     pathlib.Path(
-        "foo_very_long_path_name_that_exceeds_the_line_length_limit_and_needs_to_be_split"
+        "foo_very_long_path_name_that_exceeds_the_line_length_limit_and_needs_to_be_split",
     )
     / "bar"
     / "baz",
