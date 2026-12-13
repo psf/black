@@ -1,0 +1,28 @@
+# flags: --target-version=py314
+with (  # fmt: skip
+    a
+) as b:
+    pass
+
+with a as b, (  # fmt: skip
+    c
+) as d:
+    pass
+
+with (  # fmt: skip
+    a,
+    b,
+) as c:
+    pass
+
+with (  # fmt: skip
+    a
+), b as c:
+    pass
+
+
+async def f():
+    async with (  # fmt: skip
+        a
+    ) as b:
+        pass
