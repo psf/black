@@ -1080,6 +1080,21 @@ def _generate_ignored_nodes_from_fmt_skip(
             and current_node.parent.type == syms.atom
         ):
             current_node = current_node.parent
+            header_child = current_node
+            with_header = current_node.parent
+            while with_header is not None and with_header.type != syms.with_stmt:
+                header_child = with_header
+                with_header = with_header.parent
+            if with_header is not None and any(
+                child is header_child for child in with_header.children[:-1]
+            ):
+                # Leaving part of a context manager after the ignored bracket
+                # can make the formatter split a single with header.
+                async_keyword = with_header.prev_sibling
+                if async_keyword is not None and async_keyword.type == token.ASYNC:
+                    yield async_keyword
+                yield from with_header.children[:-1]
+                return
 
         ignored_nodes = [current_node]
         while current_node.prev_sibling is None and current_node.parent is not None:
