@@ -2854,6 +2854,12 @@ def _maybe_wrap_cms_in_parens(
             )
         ):
             return
+        # In an `async with` header the skipped part is moved out of this node
+        # before we get here, so the directive above is gone and what is left
+        # starts at the `as x` suffix of the skipped manager. A well formed
+        # header never starts with `as`, so treat it as the same fragment case.
+        if node.children[0].type == syms.asexpr_test:
+            return
         lpar = Leaf(token.LPAR, "")
         rpar = Leaf(token.RPAR, "")
         context_managers = node.children[1:colon_index]

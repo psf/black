@@ -26,6 +26,11 @@ with (  # fmt: skip
 ):
     pass
 
+with (  # fmt: skip
+    a
+) as b, c as d, e as g:
+    pass
+
 
 async def f():
     async with (  # fmt: skip
@@ -36,6 +41,11 @@ async def f():
     async with a as b, (  # fmt: skip
         c
     ) as d:
+        pass
+
+    async with (  # fmt: skip
+        a
+    ) as b, c as d, e as g:
         pass
 
 
@@ -67,6 +77,11 @@ with (  # fmt: skip
 ):
     pass
 
+with (  # fmt: skip
+    a
+) as b, c as d, e as g:
+    pass
+
 
 async def f():
     async with (  # fmt: skip
@@ -77,4 +92,9 @@ async def f():
     async with a as b, (  # fmt: skip
         c
     ) as d:
+        pass
+
+    async with (  # fmt: skip
+        a
+    ) as b, c as d, e as g:
         pass
