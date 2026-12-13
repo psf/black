@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from typing import NamedTuple, Optional, TypeVar, Union, cast
 
 from black.brackets import COMMA_PRIORITY, DOT_PRIORITY, BracketTracker
-from black.comments import FMT_ON, contains_fmt_directive
+from black.comments import FMT_ON, contains_fmt_directive, is_ruff_pragma_comment
 from black.mode import Mode, Preview
 from black.nodes import (
     BRACKETS,
@@ -355,7 +355,9 @@ class Line:
             # line.
             for node in self.leaves[-2:]:
                 for comment in self.comments.get(id(node), []):
-                    if is_type_ignore_comment(comment, mode=self.mode):
+                    if is_type_ignore_comment(
+                        comment, mode=self.mode
+                    ) or is_ruff_pragma_comment(comment):
                         return True
 
         return False
