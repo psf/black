@@ -1,3 +1,5 @@
+# flags: --target-version=py312
+
 with (  # fmt: skip
     a
 ) as b:
