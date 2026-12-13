@@ -15,6 +15,8 @@
 
 - Skip Jupyter notebooks whose `kernelspec` declares a non-Python language when the
   optional `language_info` metadata is missing (#5832)
+- Don't wrap the context managers of a `with` statement in parentheses when the header
+  already contains a `# fmt: skip` comment (#5864)
 
 ### Preview style
 
