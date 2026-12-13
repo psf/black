@@ -2531,6 +2531,16 @@ class BlackTestCase(BlackBaseTestCase):
         output = black.format_str(source, mode=DEFAULT_MODE)
         black.assert_stable(source, output, mode=DEFAULT_MODE)
 
+    def test_ruff_pragma_comment_is_not_split(self) -> None:
+        # Ruff pragmas such as `# ruff:ignore[...]` and `# ruff: noqa` must be
+        # treated like `# noqa`, so the line is not wrapped in parentheses.
+        for pragma in ("# ruff:ignore[bweh]", "# ruff: noqa", "# ruff: noqa: E501"):
+            with self.subTest(pragma=pragma):
+                source = f"{'x' * 80} = 5  {pragma}\n"
+                output = black.format_str(source, mode=DEFAULT_MODE)
+                self.assertEqual(source, output)
+                black.assert_stable(source, output, mode=DEFAULT_MODE)
+
     def test_bpo_2142_workaround(self) -> None:
         # https://bugs.python.org/issue2142
 

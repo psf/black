@@ -1243,6 +1243,12 @@ def children_contains_fmt_on(container: LN, mode: Mode) -> bool:
     return False
 
 
+def is_ruff_pragma_comment(comment: Leaf) -> bool:
+    """Return True if the comment is a Ruff pragma, e.g. `# ruff:ignore[...]`,
+    `# ruff: noqa` or `# ruff: noqa: E501`."""
+    return comment.value.startswith("# ruff:")
+
+
 def contains_pragma_comment(comment_list: list[Leaf]) -> bool:
     """
     Returns:
@@ -1252,6 +1258,8 @@ def contains_pragma_comment(comment_list: list[Leaf]) -> bool:
     """
     for comment in comment_list:
         if comment.value.startswith(("# type:", "# noqa", "# pylint:")):
+            return True
+        if is_ruff_pragma_comment(comment):
             return True
 
     return False
