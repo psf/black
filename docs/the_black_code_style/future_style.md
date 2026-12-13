@@ -55,6 +55,9 @@ Currently, the following features are included in the preview style:
 - `parenthesize_tuple_in_yield`: Add parentheses around tuple expressions in `yield`
   statements, and remove redundant parentheses around such `yield` expressions.
   ([see below](labels/parenthesize-tuple-in-yield))
+- `trailing_comma_in_split_brackets`: Add a trailing comma when a single element or
+  argument is split onto its own line in a call, class definition, list, set or dict,
+  matching function definitions. ([see below](labels/trailing-comma-in-split-brackets))
 - `fmt_off_class_blank_lines`: Preserve two blank lines before a top-level class whose
   definition starts inside a `# fmt: off` block after an import.
 - `remove_redundant_generator_parentheses`: Remove redundant parentheses around
@@ -793,6 +796,29 @@ def f():
         long_variable_name_four,
     )
 ```
+
+(labels/trailing-comma-in-split-brackets)=
+
+### Trailing comma in split brackets
+
+When a bracket pair is split so its single element or argument sits on its own line, a
+trailing comma is added, matching what already happens for function definitions:
+
+```python
+# Before
+some_function_name(
+    argument1_is_a_very_long_argument_name_that_goes_on_and_on_and_on_and_on
+)
+
+# After (with --preview)
+some_function_name(
+    argument1_is_a_very_long_argument_name_that_goes_on_and_on_and_on_and_on,
+)
+```
+
+This applies to calls, class definitions, lists, sets and dicts. Grouping parentheses
+and subscripts are excluded, since a comma there would create a tuple, and no comma is
+added after a bare generator expression.
 
 (labels/hug-parens)=
 
