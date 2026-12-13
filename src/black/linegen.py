@@ -24,6 +24,7 @@ from black.brackets import (
 from black.comments import (
     FMT_OFF,
     FMT_ON,
+    FMT_SKIP,
     contains_fmt_directive,
     generate_comments,
     list_comments,
@@ -2835,6 +2836,24 @@ def _maybe_wrap_cms_in_parens(
             colon_index = i
             break
     if colon_index is not None:
+        # A `# fmt: skip` inside the header keeps its line verbatim and turns the
+        # skipped context manager into a standalone comment, so what is left of
+        # the statement are fragments such as the `as x` suffix of a neighbouring
+        # manager. Wrapping those fragments in invisible parentheses produces
+        # `with (  # fmt: skip ... ) (\n as x\n):`, which cannot be parsed.
+        header_leaves = [
+            leaf for child in node.children[:colon_index] for leaf in child.leaves()
+        ]
+        if any(
+            contains_fmt_directive(line.strip(), FMT_SKIP)
+            for leaf in header_leaves
+            for line in (
+                leaf.value.splitlines()
+                if leaf.type == STANDALONE_COMMENT
+                else leaf.prefix.splitlines()
+            )
+        ):
+            return
         lpar = Leaf(token.LPAR, "")
         rpar = Leaf(token.RPAR, "")
         context_managers = node.children[1:colon_index]
