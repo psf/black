@@ -26,3 +26,8 @@ async def f():
         a
     ) as b:
         pass
+
+    async with (  # fmt: skip
+        a
+    ) as b, c as d, e as g:
+        pass
