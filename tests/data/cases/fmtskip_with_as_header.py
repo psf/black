@@ -21,6 +21,22 @@ with (  # fmt: skip
     pass
 
 
+with (  # fmt: skip
+    open(path)
+) if flag else nullcontext():
+    pass
+
+with (  # fmt: skip
+    a
+) or fallback():
+    pass
+
+with (  # fmt: skip
+    a
+) in b and c:
+    pass
+
+
 async def f():
     async with (  # fmt: skip
         a
@@ -31,3 +47,10 @@ async def f():
         a
     ) as b, c as d, e as g:
         pass
+
+
+with manager():
+    value = (  # fmt: skip
+        a + b
+    )
+    other = 1
