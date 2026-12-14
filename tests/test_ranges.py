@@ -341,9 +341,10 @@ def test_sanitized_lines_empty_source() -> None:
 
 
 def test_equal_length_edit_outside_range_uses_diff() -> None:
-    # Same line count, but the edit is outside the requested ranges, so the
-    # equal-length fast path does not apply and the ranges are mapped through
-    # the diff instead.
+    # Same line count, but the edits are not confined to the requested ranges,
+    # so the equal-length fast path does not apply and the ranges are mapped
+    # through the diff instead. Line 2 shares a changed block with line 1, so
+    # selecting line 2 pulls line 1 in as well.
     original = "x = 1\ny = 2\nz = 3\n"
-    modified = "x = 10\ny = 2\nz = 3\n"
-    assert adjusted_lines([(2, 2), (3, 3)], original, modified) == [(2, 2), (3, 3)]
+    modified = "x = 10\ny = 20\nz = 3\n"
+    assert adjusted_lines([(2, 2), (3, 3)], original, modified) == [(1, 2), (3, 3)]
