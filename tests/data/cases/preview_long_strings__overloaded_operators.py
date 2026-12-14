@@ -53,7 +53,6 @@ x * ("directory subdirectory file.txt") % y
 x * "directory subdirectory file.txt" % y  # keep this
 
 # output
-
 x += (
     "directory"
     " subdirectory"
@@ -276,10 +275,8 @@ x * (
     "directory"
     " subdirectory"
     " file.txt"
-    .replace(
-        "file",
-        "dir",
-    )
+).replace(
+    "file", "dir"
 ) % y
 f(
     x
