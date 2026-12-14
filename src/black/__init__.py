@@ -66,9 +66,11 @@ from black.mode import (
     UNSTABLE_FEATURES,
     VERSION_TO_FEATURES,
     Feature,
+    Preview,
+    TargetVersion,
+    supports_feature,
 )
 from black.mode import Mode as Mode  # re-exported
-from black.mode import Preview, TargetVersion, supports_feature
 from black.nodes import STARS, is_simple_decorator_expression, syms
 from black.output import color_diff, diff, dump_to_file, err, ipynb_diff, out
 from black.parsing import (  # noqa F401
