@@ -117,3 +117,31 @@ def test_action_use_pyproject_missing_pin(
     assert exc.value.code == 1
     assert message in capsys.readouterr().err
     assert action_run.call_count == 1
+
+
+def test_action_runs_without_tomllib_when_not_using_pyproject(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("GITHUB_ACTION_PATH", str(tmp_path / "action"))
+    for name, value in {
+        "INPUT_USE_PYPROJECT": "false",
+        "INPUT_VERSION": "25.1.0",
+        "INPUT_BLACK_ARGS": "",
+        "INPUT_OPTIONS": "--check",
+        "INPUT_SRC": ".",
+        "INPUT_JUPYTER": "false",
+        "OUTPUT_FILE": "",
+    }.items():
+        monkeypatch.setenv(name, value)
+    runner = MagicMock(return_value=subprocess.CompletedProcess([], 0, stdout=""))
+    monkeypatch.setattr(subprocess, "run", runner)
+    monkeypatch.setitem(sys.modules, "tomllib", None)
+    monkeypatch.setattr(sys, "version_info", (3, 10, 22))
+
+    with pytest.raises(SystemExit) as exc:
+        runpy.run_path(str(ACTION_MAIN), run_name="__main__")
+
+    assert exc.value.code == 0
+    assert runner.call_count == 3
+    assert runner.call_args_list[1].args[0][-1] == "black[colorama]==25.1.0"

@@ -92,3 +92,27 @@ def test_required_version_rejects_non_specifiers(
 ) -> None:
     with pytest.raises(SystemExit):
         read_required_version(required_version)
+
+
+def test_use_pyproject_requires_python_311(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    read: Callable[[], str] = _load_action_functions()[
+        "read_version_specifier_from_pyproject"
+    ]
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "pyproject.toml").write_text(
+        "[tool.black]\nrequired-version = '26.1.0'\n", encoding="utf-8"
+    )
+    monkeypatch.setattr(sys, "version_info", (3, 10, 22))
+
+    with pytest.raises(SystemExit) as exc:
+        read()
+
+    assert exc.value.code == 1
+    assert (
+        "'with.use_pyproject' input requires Python 3.11 or later."
+        in capsys.readouterr().err
+    )
