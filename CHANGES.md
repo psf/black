@@ -20,6 +20,9 @@
 
 <!-- Changes that affect Black's preview style -->
 
+- Keep a string trailer such as `.format(...)` outside the parentheses when the
+  `string_processing` feature splits the string, so the trailer applies to the whole
+  concatenation instead of its last fragment (#5873)
 - Keep hugging parentheses around a collection argument consistently when the collection
   contains a magic trailing comma (#5837)
 - Don't wrap long dictionary values in parentheses if it introduces another level of
