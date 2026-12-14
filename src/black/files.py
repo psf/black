@@ -232,9 +232,8 @@ def strip_specifier_set(specifier_set: SpecifierSet) -> SpecifierSet:
             specifiers.append(stripped)
         elif s.operator == ">":
             version = Version(s.version)
-            if len(version.release) > 2:
-                s = Specifier(f">={version.major}.{version.minor}")
-            specifiers.append(s)
+            stripped = Specifier(f">={version.major}.{version.minor}")
+            specifiers.append(stripped)
         else:
             specifiers.append(s)
 
