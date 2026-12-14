@@ -3,7 +3,7 @@ blib2to3 Node/Leaf transformation-related utility functions.
 """
 
 from collections.abc import Iterator
-from typing import Final, Generic, Literal, TypeGuard, TypeVar, Union
+from typing import Final, Generic, Literal, TypeGuard, TypeVar, Union, cast
 
 from mypy_extensions import mypyc_attr
 
@@ -143,9 +143,18 @@ ALWAYS_NO_SPACE: Final = CLOSING_BRACKETS | {
 }
 
 
+class _VisitRequest:
+    __slots__ = ("node",)
+
+    def __init__(self, node: LN) -> None:
+        self.node = node
+
+
 @mypyc_attr(allow_interpreted_subclasses=True)
 class Visitor(Generic[T]):
     """Basic lib2to3 visitor that yields things of type `T` on `visit()`."""
+
+    _visiting: bool = False
 
     def visit(self, node: LN) -> Iterator[T]:
         """Main method to visit `node` and its children.
@@ -157,6 +166,26 @@ class Visitor(Generic[T]):
 
         Then yields objects of type `T` from the selected visitor.
         """
+        if self._visiting:
+            yield cast(T, _VisitRequest(node))
+            return
+        self._visiting = True
+        try:
+            stack: list[Iterator[T | _VisitRequest]] = [self._visit_node(node)]
+            while stack:
+                try:
+                    item = next(stack[-1])
+                except StopIteration:
+                    stack.pop()
+                else:
+                    if isinstance(item, _VisitRequest):
+                        stack.append(self._visit_node(item.node))
+                    else:
+                        yield item
+        finally:
+            self._visiting = False
+
+    def _visit_node(self, node: LN) -> Iterator[T | _VisitRequest]:
         if node.type < 256:
             name = token.tok_name[node.type]
         else:
