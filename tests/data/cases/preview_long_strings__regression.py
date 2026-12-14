@@ -637,8 +637,6 @@ def assert_on_error_message():
 
 
 # output
-
-
 class A:
     def foo():
         result = type(message)("")
@@ -668,18 +666,18 @@ long_tuple = (
 
 stupid_format_method_bug = (
     "Some really long string that just so happens to be the {} {} to force the 'format'"
-    " method to hang over the line length boundary. This is pretty annoying.".format(
-        "perfect", "length"
-    )
-)
+    " method to hang over the line length boundary. This is pretty annoying."
+).format("perfect", "length")
 
 
 class A:
     def foo():
         os.system(
-            "This is a regression test. xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx"
-            " xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx"
-            " xxxx.".format("xxxxxxxxxx", "xxxxxx", "xxxxxxxxxx")
+            (
+                "This is a regression test. xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx"
+                " xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx"
+                " xxx xxx xxxx."
+            ).format("xxxxxxxxxx", "xxxxxx", "xxxxxxxxxx")
         )
 
 
@@ -698,8 +696,10 @@ class A:
     class B:
         def foo():
             bar(
-                "[{}]: xxx_xxxxxxxxxx(xxxxx={}, xxxx={}, xxxxx={}"
-                " xxxx_xxxx_xxxxxxxxxx={}, xxxx={})".format(
+                (
+                    "[{}]: xxx_xxxxxxxxxx(xxxxx={}, xxxx={}, xxxxx={}"
+                    " xxxx_xxxx_xxxxxxxxxx={}, xxxx={})"
+                ).format(
                     xxxx._xxxxxxxxxxxxxx, xxxxx, xxxx, xxxx_xxxx_xxxxxxxxxx, xxxxxxx
                 ),
                 varX,
@@ -713,8 +713,7 @@ def foo(xxxx):
         for xxx in xxx_xxxx:
             assert ("x" in xxx) or (xxx in xxx_xxx_xxxxx), (
                 "{0} xxxxxxx xx {1}, xxx {1} xx xxx xx xxxx xx xxx xxxx: xxx xxxx {2}"
-                .format(xxx_xxxx, xxx, xxxxxx.xxxxxxx(xxx_xxx_xxxxx))
-            )
+            ).format(xxx_xxxx, xxx, xxxxxx.xxxxxxx(xxx_xxx_xxxxx))
 
 
 class A:
@@ -739,10 +738,12 @@ class A:
         def foo():
             xxxxx_xxxx(
                 xx,
-                "\t"
-                "@xxxxxx '{xxxx_xxx}\t' > {xxxxxx_xxxx}.xxxxxxx;"
-                "{xxxx_xxx} >> {xxxxxx_xxxx}.xxxxxxx 2>&1; xx=$$?;"
-                "xxxx $$xx".format(
+                (
+                    "\t"
+                    "@xxxxxx '{xxxx_xxx}\t' > {xxxxxx_xxxx}.xxxxxxx;"
+                    "{xxxx_xxx} >> {xxxxxx_xxxx}.xxxxxxx 2>&1; xx=$$?;"
+                    "xxxx $$xx"
+                ).format(
                     xxxx_xxx=xxxx_xxxxxxx,
                     xxxxxx_xxxx=xxxxxxx + "/" + xxxx_xxx_xxxx,
                     x=xxx_xxxxx_xxxxx_xxx,
@@ -754,8 +755,10 @@ class A:
 
 
 func_call_where_string_arg_has_method_call_and_bad_parens(
-    "A long string with {}. This string is so long that it is ridiculous. It can't fit"
-    " on one line at alllll.".format("formatting"),
+    (
+        "A long string with {}. This string is so long that it is ridiculous. It can't"
+        " fit on one line at alllll."
+    ).format("formatting"),
 )
 
 func_call_where_string_arg_has_old_fmt_and_bad_parens(
@@ -910,8 +913,10 @@ some_tuple = ("some string", "some string which should be joined")
 some_commented_string = (  # This comment stays at the top.
     "This string is long but not so long that it needs hahahah toooooo be so greatttt"
     " {} that I just can't think of any more good words to say about it at"
-    " allllllllllll".format("ha")  # comments here are fine
-)
+    " allllllllllll"
+).format(
+    "ha"
+)  # comments here are fine
 
 some_commented_string = (
     "This string is long but not so long that it needs hahahah toooooo be so greatttt"  # But these
@@ -1025,13 +1030,13 @@ class Step(StepBase):
     def who(self):
         self.cmd = (
             "SR AAAA-CORRECT NAME IS {last_name} {first_name}{middle_name}"
-            " {title}/P{passenger_association}".format(
-                last_name=last_name,
-                first_name=first_name,
-                middle_name=middle_name,
-                title=title,
-                passenger_association=passenger_association,
-            )
+            " {title}/P{passenger_association}"
+        ).format(
+            last_name=last_name,
+            first_name=first_name,
+            middle_name=middle_name,
+            title=title,
+            passenger_association=passenger_association,
         )
 
 
@@ -1395,17 +1400,23 @@ def open_file_from_long_file_path(
 # operand so it stays splittable, but strip them when the result fits.
 def assert_on_error_message():
     assert remove_color_code(output) == (
-        "error: not checking stubs due to mypy build errors:\n{}.pyi:2: "
-        'error: Name "f" already defined'.format(TEST_MODULE_NAME)
+        (
+            "error: not checking stubs due to mypy build errors:\n{}.pyi:2: "
+            'error: Name "f" already defined'
+        ).format(TEST_MODULE_NAME)
     )
     assert remove_color_code(output) != (
-        "error: not checking stubs due to mypy build errors in this module: "
-        'error: Name "f" already defined and more: {}'.format(TEST_MODULE_NAME)
+        (
+            "error: not checking stubs due to mypy build errors in this module: "
+            'error: Name "f" already defined and more: {}'
+        ).format(TEST_MODULE_NAME)
     )
     assert remove_color_code(output) == "short string".format(TEST_MODULE_NAME)
     assert get_the_current_value() == (
-        "error: not checking stubs due to mypy build errors in this module: "
-        'error: Name "f" already defined and more: {}'.format(TEST_MODULE_NAME)
+        (
+            "error: not checking stubs due to mypy build errors in this module: "
+            'error: Name "f" already defined and more: {}'
+        ).format(TEST_MODULE_NAME)
     )
     assert get_the_current_value() == (
         "error: not checking stubs due to mypy build errors in this module: "
