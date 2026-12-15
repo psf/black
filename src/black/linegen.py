@@ -581,9 +581,14 @@ class LineGenerator(Visitor[Line]):
                 for line in leaf.prefix.split("\n")
             ):
                 for comment in generate_comments(leaf, mode=self.mode):
-                    yield from self.line()
-                    self.current_line.append(comment)
-                    yield from self.line()
+                    if any_open_brackets and not is_after_invisible_lpar:
+                        # Within brackets the comment is subject to splitting,
+                        # like any other comment there
+                        self.current_line.append(comment)
+                    else:
+                        yield from self.line()
+                        self.current_line.append(comment)
+                        yield from self.line()
                 # Clear the prefix since we've processed it as comments above
                 leaf.prefix = ""
 

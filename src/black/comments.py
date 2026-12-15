@@ -353,7 +353,13 @@ def _handle_comment_only_fmt_block(
 
     preceding_prefix = original_prefix[:pre_fmt_off_consumed]
     if fmt_off_idx > 0:
-        preceding_prefix = preceding_prefix.lstrip("\r\n")
+        # Between statements, the newline before the first comment comes from an
+        # earlier conversion and the comments start a line anyway. Within
+        # brackets, it tells a comment on a line of its own from one trailing the
+        # previous token, so it stays.
+        prev = preceding_leaf(leaf)
+        if prev is None or prev.type in WHITESPACE or prev.type == STANDALONE_COMMENT:
+            preceding_prefix = preceding_prefix.lstrip("\r\n")
 
     standalone_comment_prefix = preceding_prefix + "\n" * comment.newlines
 
