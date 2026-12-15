@@ -3,7 +3,6 @@ import re
 import shlex
 import shutil
 import sys
-import tomllib
 from pathlib import Path
 from subprocess import PIPE, STDOUT, run
 
@@ -50,6 +49,18 @@ def determine_version_specifier() -> str:
 
 
 def read_version_specifier_from_pyproject() -> str:
+    if sys.version_info < (3, 11):
+        print(
+            "::error::'with.use_pyproject' input requires Python 3.11 or later. "
+            "On older Python versions, remove 'with.use_pyproject' and set "
+            "'with.version' to a compatible Black version instead.",
+            file=sys.stderr,
+            flush=True,
+        )
+        sys.exit(1)
+
+    import tomllib
+
     try:
         with Path("pyproject.toml").open("rb") as fp:
             pyproject = tomllib.load(fp)

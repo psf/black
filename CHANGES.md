@@ -63,6 +63,9 @@
 
 <!-- For example, Docker, GitHub Actions, pre-commit, editors -->
 
+- Let the GitHub Action start on Python 3.10 without importing `tomllib` unless
+  `use_pyproject` is selected, and explain how to pin a compatible version (#5874)
+
 ### Documentation
 
 <!-- Major changes to documentation and policies.
