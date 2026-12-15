@@ -63,6 +63,9 @@
 
 <!-- For example, Docker, GitHub Actions, pre-commit, editors -->
 
+- Report the Python version requirement instead of failing on import when the GitHub
+  Action runs under Python older than 3.11 (#5883)
+
 ### Documentation
 
 <!-- Major changes to documentation and policies.
