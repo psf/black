@@ -117,3 +117,15 @@ def test_action_use_pyproject_missing_pin(
     assert exc.value.code == 1
     assert message in capsys.readouterr().err
     assert action_run.call_count == 1
+
+
+def test_action_rejects_python_310(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(sys, "version_info", (3, 10, 22))
+
+    with pytest.raises(SystemExit) as exc:
+        runpy.run_path(str(ACTION_MAIN), run_name="__main__")
+
+    assert exc.value.code == 1
+    assert "Python 3.11 or newer" in capsys.readouterr().err

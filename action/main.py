@@ -3,9 +3,20 @@ import re
 import shlex
 import shutil
 import sys
-import tomllib
 from pathlib import Path
 from subprocess import PIPE, STDOUT, run
+
+if sys.version_info < (3, 11):
+    print(
+        "::error::Black requires Python 3.11 or newer, but the action is running "
+        f"with Python {sys.version.split()[0]}. Set python-version to 3.11 or "
+        "newer in actions/setup-python for this job.",
+        file=sys.stderr,
+        flush=True,
+    )
+    sys.exit(1)
+
+import tomllib  # noqa: E402
 
 ACTION_PATH = Path(os.environ["GITHUB_ACTION_PATH"])
 ENV_PATH = ACTION_PATH / ".black-env"
