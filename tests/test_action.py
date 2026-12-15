@@ -112,7 +112,7 @@ def test_use_pyproject_requires_python_311(
         read()
 
     assert exc.value.code == 1
-    assert (
-        "'with.use_pyproject' input requires Python 3.11 or later."
-        in capsys.readouterr().err
-    )
+    error = capsys.readouterr().err
+    assert "'with.use_pyproject' input requires Python 3.11 or later." in error
+    assert "remove 'with.use_pyproject'" in error
+    assert "set 'with.version' to a compatible Black version" in error

@@ -51,7 +51,9 @@ def determine_version_specifier() -> str:
 def read_version_specifier_from_pyproject() -> str:
     if sys.version_info < (3, 11):
         print(
-            "::error::'with.use_pyproject' input requires Python 3.11 or later.",
+            "::error::'with.use_pyproject' input requires Python 3.11 or later. "
+            "On older Python versions, remove 'with.use_pyproject' and set "
+            "'with.version' to a compatible Black version instead.",
             file=sys.stderr,
             flush=True,
         )
