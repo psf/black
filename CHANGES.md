@@ -15,6 +15,8 @@
 
 - Skip Jupyter notebooks whose `kernelspec` declares a non-Python language when the
   optional `language_info` metadata is missing (#5832)
+- Fix crash on a `# fmt: skip` line that starts with the `in` of a comprehension or
+  holds the `:` of a lambda (#PRNUM)
 
 ### Preview style
 

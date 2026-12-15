@@ -172,12 +172,18 @@ class BracketTracker:
         return False
 
     def maybe_decrement_after_for_loop_variable(self, leaf: Leaf) -> bool:
-        """See `maybe_increment_for_loop_variable` above for explanation."""
+        """See `maybe_increment_for_loop_variable` above for explanation.
+
+        A closing bracket also ends the loop variables when `# fmt: skip` hid the
+        `in` inside a standalone comment.
+        """
         if (
             self._for_loop_depths
             and self._for_loop_depths[-1] == self.depth
-            and leaf.type == token.NAME
-            and leaf.value == "in"
+            and (
+                (leaf.type == token.NAME and leaf.value == "in")
+                or leaf.type in CLOSING_BRACKETS
+            )
         ):
             self.depth -= 1
             self._for_loop_depths.pop()
@@ -199,11 +205,15 @@ class BracketTracker:
         return False
 
     def maybe_decrement_after_lambda_arguments(self, leaf: Leaf) -> bool:
-        """See `maybe_increment_lambda_arguments` above for explanation."""
+        """See `maybe_increment_lambda_arguments` above for explanation.
+
+        A closing bracket also ends the arguments when `# fmt: skip` hid the `:`
+        inside a standalone comment.
+        """
         if (
             self._lambda_argument_depths
             and self._lambda_argument_depths[-1] == self.depth
-            and leaf.type == token.COLON
+            and (leaf.type == token.COLON or leaf.type in CLOSING_BRACKETS)
         ):
             self.depth -= 1
             self._lambda_argument_depths.pop()
