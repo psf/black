@@ -15,6 +15,8 @@
 
 - Skip Jupyter notebooks whose `kernelspec` declares a non-Python language when the
   optional `language_info` metadata is missing (#5832)
+- Keep the indentation of brackets that contain a comment followed by an empty
+  `# fmt: off` / `# fmt: on` block (#5881)
 
 ### Preview style
 
