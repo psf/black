@@ -494,7 +494,8 @@ def _str_with_standalone_comments(*nodes: LN) -> str:
                 or (not str(next_leaf).startswith("\n") and _ends_with_fmt_skip(text))
                 # A `# fmt: off` block with no `# fmt: on` ends at the first unindent,
                 # so the clause that follows it (`else`, `except`, ...) would be
-                # appended to its last line. Restrict to DEDENT so bracket tails stay joined.
+                # appended to its last line. Restrict to DEDENT so bracket
+                # tails stay joined.
                 or (next_leaf.type == DEDENT and not text.endswith("\n"))
             )
         ):
