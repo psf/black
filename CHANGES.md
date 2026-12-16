@@ -24,6 +24,8 @@
   contains a magic trailing comma (#5837)
 - Don't wrap long dictionary values in parentheses if it introduces another level of
   splitting (#5817)
+- Keep two blank lines before a top-level `# fmt: off` or `# fmt: skip` class after
+  imports when comments come right before it (#PRNUM)
 
 ### Configuration
 

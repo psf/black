@@ -1205,15 +1205,27 @@ class EmptyLineTracker:
 
         if (
             Preview.fmt_off_class_blank_lines in self.mode
-            and self.previous_line.is_import
-            and self.previous_line.depth == 0
             and current_line.depth == 0
             and current_line.is_fmt_pass_converted(
                 first_leaf_matches=lambda leaf: leaf.value == "class"
             )
             and current_line.leaves[0].line_ranges_selected is None
         ):
-            return 2, 0
+            if self.previous_line.is_import and self.previous_line.depth == 0:
+                return 2, 0
+            # Comments right before the class belong to it, as they do for a
+            # class Black formats, so the empty lines go before the comments.
+            slc = self.semantic_leading_comment
+            if (
+                self.previous_line.is_comment
+                and before == 0
+                and slc is not None
+                and slc.previous_block is not None
+                and slc.previous_block.original_line.is_import
+                and slc.previous_block.original_line.depth == 0
+            ):
+                slc.before = max(slc.before, 2) - slc.previous_block.after
+                return 0, 0
 
         if (
             self.previous_line.is_import
