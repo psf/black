@@ -1449,6 +1449,20 @@ def format_str(
         hey
 
     """
+    try:
+        return _format_str(src_contents, mode=mode, lines=lines)
+    except RecursionError as exc:
+        # This covers both passes. It must stay outside the second pass's
+        # `except InvalidInput`, which reports invalid code produced by Black.
+        raise InvalidInput(
+            "The input is nested too deeply to format without exceeding "
+            "Python's recursion limit. Simplify the nesting and try again."
+        ) from exc
+
+
+def _format_str(
+    src_contents: str, *, mode: Mode, lines: Collection[tuple[int, int]] = ()
+) -> str:
     requested_lines: Collection[tuple[int, int]] = ()
     if lines:
         lines = sanitized_lines(lines, src_contents)
