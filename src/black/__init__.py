@@ -1449,6 +1449,20 @@ def format_str(
         hey
 
     """
+    try:
+        return _format_str(src_contents, mode=mode, lines=lines)
+    except RecursionError as exc:
+        # This covers both passes. It must stay outside the second pass's
+        # `except InvalidInput`, which reports invalid code produced by Black.
+        raise InvalidInput(
+            "The input is nested too deeply to format without exceeding "
+            "Python's recursion limit. Simplify the nesting and try again."
+        ) from exc
+
+
+def _format_str(
+    src_contents: str, *, mode: Mode, lines: Collection[tuple[int, int]] = ()
+) -> str:
     requested_lines: Collection[tuple[int, int]] = ()
     if lines:
         lines = sanitized_lines(lines, src_contents)
@@ -1572,26 +1586,13 @@ def _format_str_once(
         if supports_feature(versions, feature)
     }
     block: LinesBlock | None = None
-    try:
-        for current_line in line_generator.visit(src_node):
-            block = elt.maybe_empty_lines(current_line)
-            dst_blocks.append(block)
-            for line in transform_line(
-                current_line, mode=mode, features=split_line_features
-            ):
-                block.content_lines.append(str(line))
-    except RecursionError as exc:
-        # Deeply nested input can exhaust Python's recursion limit while
-        # the LineGenerator recursively walks the parse tree. The reachable
-        # depth depends on the build: mypyc-compiled wheels use far fewer
-        # Python frames per tree level than pure-Python installs, so the same
-        # input that formats fine on a compiled wheel crashes with an uncaught
-        # RecursionError on Alpine/source/editable installs. Convert the crash
-        # into a clean, catchable InvalidInput instead.
-        raise InvalidInput(
-            "The input is nested too deeply to format without exceeding "
-            "Python's recursion limit. Simplify the nesting and try again."
-        ) from exc
+    for current_line in line_generator.visit(src_node):
+        block = elt.maybe_empty_lines(current_line)
+        dst_blocks.append(block)
+        for line in transform_line(
+            current_line, mode=mode, features=split_line_features
+        ):
+            block.content_lines.append(str(line))
     if dst_blocks:
         dst_blocks[-1].after = 0
     dst_contents = []

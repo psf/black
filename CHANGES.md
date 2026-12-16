@@ -52,6 +52,8 @@
 
 - Report a configuration error if `project` is not a table when inferring the target
   version from `pyproject.toml` (#5812)
+- Report a clear error instead of `maximum recursion depth exceeded` when the input is
+  nested too deeply to format (#5884)
 
 ### _Blackd_
 

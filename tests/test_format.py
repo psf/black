@@ -110,3 +110,29 @@ def test_patma_invalid() -> None:
             "ParseError: bad input"
         )
     )
+
+
+# Compiled builds can handle much deeper nesting before they hit the recursion limit.
+@pytest.mark.incompatible_with_mypyc
+@pytest.mark.parametrize(
+    "source",
+    [
+        pytest.param("x = " + "(" * 5000 + "1" + ")" * 5000 + "\n", id="parentheses"),
+        pytest.param("x = " + "-" * 5000 + "1\n", id="unary operators"),
+        pytest.param("x = " + "f(" * 5000 + "1" + ")" * 5000 + "\n", id="calls"),
+    ],
+)
+def test_deeply_nested_input(source: str) -> None:
+    with pytest.raises(black.InvalidInput, match="nested too deeply"):
+        black.format_str(source, mode=black.Mode())
+
+
+@pytest.mark.incompatible_with_mypyc
+def test_recursion_error_in_second_pass_is_not_an_internal_error() -> None:
+    # The first pass can add nesting, so input that gets through it can still be too
+    # deep for the second one. The depth at which that happens depends on the
+    # interpreter, so simulate it.
+    with patch("black._format_str_once", side_effect=["x = 1\n", RecursionError]):
+        with pytest.raises(black.InvalidInput, match="nested too deeply") as exc_info:
+            black.format_str("x=1\n", mode=black.Mode())
+    assert "INTERNAL ERROR" not in str(exc_info.value)
