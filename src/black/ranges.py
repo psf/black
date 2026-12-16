@@ -16,7 +16,7 @@ from black.nodes import (
     last_leaf,
     syms,
 )
-from blib2to3.pgen2.token import ASYNC, NEWLINE
+from blib2to3.pgen2.token import ASYNC, DEDENT, NEWLINE
 
 
 def parse_line_ranges(line_ranges: Sequence[str]) -> list[tuple[int, int]]:
@@ -494,8 +494,8 @@ def _str_with_standalone_comments(*nodes: LN) -> str:
                 or (not str(next_leaf).startswith("\n") and _ends_with_fmt_skip(text))
                 # A `# fmt: off` block with no `# fmt: on` ends at the first unindent,
                 # so the clause that follows it (`else`, `except`, ...) would be
-                # appended to its last line.
-                or (not text.endswith("\n") and not str(next_leaf).startswith("\n"))
+                # appended to its last line. Restrict to DEDENT so bracket tails stay joined.
+                or (next_leaf.type == DEDENT and not text.endswith("\n"))
             )
         ):
             text += "\n"
