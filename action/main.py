@@ -6,18 +6,6 @@ import sys
 from pathlib import Path
 from subprocess import PIPE, STDOUT, run
 
-if sys.version_info < (3, 11):
-    print(
-        "::error::Black requires Python 3.11 or newer, but the action is running "
-        f"with Python {sys.version.split()[0]}. Set python-version to 3.11 or "
-        "newer in actions/setup-python for this job.",
-        file=sys.stderr,
-        flush=True,
-    )
-    sys.exit(1)
-
-import tomllib  # noqa: E402
-
 ACTION_PATH = Path(os.environ["GITHUB_ACTION_PATH"])
 ENV_PATH = ACTION_PATH / ".black-env"
 ENV_BIN = ENV_PATH / ("Scripts" if sys.platform == "win32" else "bin")
@@ -61,6 +49,19 @@ def determine_version_specifier() -> str:
 
 
 def read_version_specifier_from_pyproject() -> str:
+    if sys.version_info < (3, 11):
+        print(
+            "::error::'with.use_pyproject' requires Python 3.11 or later, but the "
+            f"action is running with Python {sys.version.split()[0]}. Remove "
+            "'with.use_pyproject' and pin 'with.version' to a Black release that "
+            "supports this interpreter instead.",
+            file=sys.stderr,
+            flush=True,
+        )
+        sys.exit(1)
+
+    import tomllib
+
     try:
         with Path("pyproject.toml").open("rb") as fp:
             pyproject = tomllib.load(fp)

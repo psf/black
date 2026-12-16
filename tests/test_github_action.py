@@ -119,13 +119,36 @@ def test_action_use_pyproject_missing_pin(
     assert action_run.call_count == 1
 
 
-def test_action_rejects_python_310(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+def test_action_use_pyproject_rejects_python_310(
+    tmp_path: Path,
+    action_run: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
+    (tmp_path / "pyproject.toml").write_text(
+        "[tool.black]\nrequired-version = '26.1.0'\n", encoding="utf-8"
+    )
     monkeypatch.setattr(sys, "version_info", (3, 10, 22))
 
     with pytest.raises(SystemExit) as exc:
         runpy.run_path(str(ACTION_MAIN), run_name="__main__")
 
     assert exc.value.code == 1
-    assert "Python 3.11 or newer" in capsys.readouterr().err
+    assert "'with.use_pyproject' requires Python 3.11" in capsys.readouterr().err
+    assert action_run.call_count == 1
+
+
+def test_action_pinned_version_runs_on_python_310(
+    action_run: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("INPUT_USE_PYPROJECT", "false")
+    monkeypatch.setenv("INPUT_VERSION", "25.1.0")
+    monkeypatch.setitem(sys.modules, "tomllib", None)
+    monkeypatch.setattr(sys, "version_info", (3, 10, 22))
+
+    with pytest.raises(SystemExit) as exc:
+        runpy.run_path(str(ACTION_MAIN), run_name="__main__")
+
+    assert exc.value.code == 0
+    assert action_run.call_count == 3
+    assert action_run.call_args_list[1].args[0][-1] == "black[colorama]==25.1.0"

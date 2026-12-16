@@ -63,8 +63,9 @@
 
 <!-- For example, Docker, GitHub Actions, pre-commit, editors -->
 
-- Report the Python version requirement instead of failing on import when the GitHub
-  Action runs under Python older than 3.11 (#5883)
+- Import `tomllib` only when `use_pyproject` is selected, so the GitHub Action still
+  starts on Python 3.10 with a pinned `with.version`; `use_pyproject` now reports that
+  it needs Python 3.11 or later (#5883)
 
 ### Documentation
 
