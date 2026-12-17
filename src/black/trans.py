@@ -431,6 +431,20 @@ class StringMerger(StringTransformer, CustomSplitMapMixin):
         StringMerger provides custom split information to StringSplitter.
     """
 
+    def __init__(
+        self,
+        line_length: int,
+        normalize_strings: bool,
+        *,
+        only_merge_if_fits: bool = False,
+    ) -> None:
+        super().__init__(line_length, normalize_strings)
+        # When True, a merge is only performed if the merged line fits within
+        # the line length. This backs the `merge_implicit_string_concatenations`
+        # preview style, which merges without the re-splitting that
+        # `string_processing` would otherwise apply to an over-long result.
+        self.only_merge_if_fits = only_merge_if_fits
+
     def do_match(self, line: Line) -> TMatchResult:
         LL = line.leaves
 
@@ -483,6 +497,10 @@ class StringMerger(StringTransformer, CustomSplitMapMixin):
     def do_transform(
         self, line: Line, string_indices: list[int]
     ) -> Iterator[TResult[Line]]:
+        if self.only_merge_if_fits:
+            yield self._merge_string_group_if_fits(line, string_indices)
+            return
+
         new_line = line
 
         rblc_result = self._remove_backslash_line_continuation_chars(
@@ -552,6 +570,49 @@ class StringMerger(StringTransformer, CustomSplitMapMixin):
             new_string_leaf.value = new_string_leaf.value.replace("\\\n", "")
 
         return Ok(new_line)
+
+    def _merge_string_group_if_fits(
+        self, line: Line, string_indices: list[int]
+    ) -> TResult[Line]:
+        """Merge string groups only if the merged line fits the line length.
+
+        The merged width is predicted from the merged string values before
+        any tree mutation happens, so a rejected merge leaves @line intact
+        for the next transformer. Lines rendering across multiple physical
+        lines (for example, lines containing multiline strings) are left
+        alone.
+        """
+        line_str = line_to_string(line)
+        if "\n" in line_str:
+            return TErr("StringMerger does not merge strings on multiline lines.")
+
+        is_valid_index = is_valid_index_factory(line.leaves)
+        savings = 0
+        merged_any = False
+        for string_idx in string_indices:
+            if isinstance(self._validate_msg(line, string_idx), Err):
+                continue
+            num_of_strings, string_leaf, _custom_splits = (
+                self._compute_merged_string_group(
+                    line.leaves, string_idx, is_valid_index
+                )
+            )
+            old_width = (
+                sum(
+                    str_width(line.leaves[i].value)
+                    for i in range(string_idx, string_idx + num_of_strings)
+                )
+                + num_of_strings
+                - 1
+            )
+            savings += old_width - str_width(string_leaf.value)
+            merged_any = True
+
+        if not merged_any:
+            return TErr("No string group is merged")
+        if str_width(line_str) - savings > self.line_length:
+            return TErr("Merging strings would exceed the line length.")
+        return self._merge_string_group(line, string_indices)
 
     def _merge_string_group(
         self, line: Line, string_indices: list[int]
@@ -633,10 +694,44 @@ class StringMerger(StringTransformer, CustomSplitMapMixin):
             number of strings merged and `leaf` is the newly merged string
             to be replaced in the new line.
         """
+        num_of_strings, string_leaf, custom_splits = self._compute_merged_string_group(
+            LL, string_idx, is_valid_index
+        )
+
         # If the string group is wrapped inside an Atom node, we must make sure
         # to later replace that Atom with our new (merged) string leaf.
         atom_node = LL[string_idx].parent
+        non_string_idx = string_idx + num_of_strings
+        if atom_node is not None:
+            # If not all children of the atom node are merged (this can happen
+            # when there is a standalone comment in the middle) ...
+            if non_string_idx - string_idx < len(atom_node.children):
+                # We need to replace the old STRING leaves with the new string leaf.
+                first_child_idx = LL[string_idx].remove()
+                for idx in range(string_idx + 1, non_string_idx):
+                    LL[idx].remove()
+                if first_child_idx is not None:
+                    atom_node.insert_child(first_child_idx, string_leaf)
+            else:
+                # Else replace the atom node with the new string leaf.
+                replace_child(atom_node, string_leaf)
 
+        self.add_custom_splits(string_leaf.value, custom_splits)
+        return num_of_strings, string_leaf
+
+    def _compute_merged_string_group(
+        self, LL: list[Leaf], string_idx: int, is_valid_index: Callable[[int], bool]
+    ) -> tuple[int, Leaf, list[CustomSplit]]:
+        """
+        Compute the merged string for the group starting at `LL[string_idx]`
+        without mutating the tree.
+
+        Returns:
+            A tuple of `(num_of_strings, leaf, custom_splits)` where
+            `num_of_strings` is the number of strings in the group, `leaf`
+            is the newly merged string leaf, and `custom_splits` holds the
+            split points between the merged substrings.
+        """
         # We will place BREAK_MARK in between every two substrings that we
         # merge. We will then later go through our final result and use the
         # various instances of BREAK_MARK we find to add the right values to
@@ -745,9 +840,6 @@ class StringMerger(StringTransformer, CustomSplitMapMixin):
 
             next_str_idx += 1
 
-        # Take a note on the index of the non-STRING leaf.
-        non_string_idx = next_str_idx
-
         S = prefix + QUOTE + NS + QUOTE
         S_leaf = Leaf(token.STRING, S)
         if self.normalize_strings:
@@ -767,22 +859,7 @@ class StringMerger(StringTransformer, CustomSplitMapMixin):
 
         string_leaf = Leaf(token.STRING, S_leaf.value.replace(BREAK_MARK, ""))
 
-        if atom_node is not None:
-            # If not all children of the atom node are merged (this can happen
-            # when there is a standalone comment in the middle) ...
-            if non_string_idx - string_idx < len(atom_node.children):
-                # We need to replace the old STRING leaves with the new string leaf.
-                first_child_idx = LL[string_idx].remove()
-                for idx in range(string_idx + 1, non_string_idx):
-                    LL[idx].remove()
-                if first_child_idx is not None:
-                    atom_node.insert_child(first_child_idx, string_leaf)
-            else:
-                # Else replace the atom node with the new string leaf.
-                replace_child(atom_node, string_leaf)
-
-        self.add_custom_splits(string_leaf.value, custom_splits)
-        return num_of_strings, string_leaf
+        return num_of_strings, string_leaf, custom_splits
 
     def _validate_msg(self, line: Line, string_idx: int) -> TResult[None]:
         """Validate (M)erge (S)tring (G)roup
