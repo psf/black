@@ -275,6 +275,28 @@ class LineGenerator(Visitor[Line]):
 
             yield from self.visit(child)
 
+    def visit_star_expr(self, node: Node) -> Iterator[Line]:
+        if (
+            Preview.parenthesize_starred_binary_operands in self.mode
+            and len(node.children) == 2
+            and node.children[0].type == token.STAR
+        ):
+            operand = node.children[1]
+            if (
+                is_arith_like(operand)
+                or operand.type in {syms.expr, syms.term}
+                or (
+                    operand.type == syms.power
+                    and len(operand.children) >= 3
+                    and operand.children[-2].type == token.DOUBLESTAR
+                )
+            ) and not any(leaf.type == STANDALONE_COMMENT for leaf in operand.leaves()):
+                wrap_in_parentheses(node, operand, index=1)
+
+        yield from self.visit_default(node)
+
+    visit_argument = visit_star_expr
+
     def visit_dictsetmaker(self, node: Node) -> Iterator[Line]:
         if Preview.wrap_long_dict_values_in_parens in self.mode:
             for i, child in enumerate(node.children):

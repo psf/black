@@ -24,6 +24,7 @@
   contains a magic trailing comma (#5837)
 - Don't wrap long dictionary values in parentheses if it introduces another level of
   splitting (#5817)
+- Parenthesize arithmetic and bitwise expressions in iterable unpacking (#PR)
 
 ### Configuration
 
