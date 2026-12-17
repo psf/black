@@ -38,6 +38,7 @@ from black.const import (
     STDIN_PLACEHOLDER,
 )
 from black.files import (
+    _resolve_or_absolute,
     best_effort_relative_path,
     find_project_root,
     find_pyproject_toml,
@@ -727,7 +728,7 @@ def main(
             and ctx.get_parameter_source("cache_dir") == ParameterSource.DEFAULT_MAP
             and config is not None
         ):
-            cache_dir = Path(config).resolve().parent / cache_dir
+            cache_dir = _resolve_or_absolute(Path(config)).parent / cache_dir
         cache_dir = get_cache_dir(cache_dir)
     if not no_cache:
         try:
@@ -910,7 +911,8 @@ def get_sources(
         # Fall back to a per-source root so that exclusion, symlink, and
         # gitignore handling still work for each source independently.
         if root is None:
-            src_root = path.resolve() if path.is_dir() else path.resolve().parent
+            resolved_path = _resolve_or_absolute(path)
+            src_root = resolved_path if path.is_dir() else resolved_path.parent
         else:
             src_root = root
 
@@ -943,7 +945,7 @@ def get_sources(
                 out(f'Found input source: "{path}"', fg="blue")
             sources.add(path)
         elif path.is_dir():
-            path = src_root / (path.resolve().relative_to(src_root))
+            path = src_root / best_effort_relative_path(path, src_root)
             if path != src_root:
                 # Hard-exclude a directory matching the `--force-exclude` regex, as
                 # `gen_python_files` does for directories it discovers.

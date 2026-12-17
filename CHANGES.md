@@ -33,6 +33,8 @@
   schema, while still silently allowing them as no-ops on the CLI (#5818)
 - Fix `--force-exclude` not excluding a directory passed explicitly on the command line
   when the pattern matches only the directory, like `^/generated/$` (#5833)
+- Fix a `PermissionError` crash when formatting files on Windows network drives where
+  path resolution is denied (####)
 
 ### Packaging
 

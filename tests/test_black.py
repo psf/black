@@ -2336,6 +2336,92 @@ class BlackTestCase(BlackBaseTestCase):
             )
 
     @pytest.mark.incompatible_with_mypyc
+    def test_find_project_root_resolve_permission_error(self) -> None:
+        # `Path.resolve()` raises PermissionError for readable files on
+        # Windows network drives (#2048); project-root discovery must fall
+        # back to lexical absolute paths instead of crashing.
+        real_resolve = Path.resolve
+
+        def flaky_resolve(self: Path, strict: bool = False) -> Path:
+            if "network-drive" in str(self):
+                raise PermissionError(5, "Access is denied", str(self))
+            return real_resolve(self, strict=strict)
+
+        with TemporaryDirectory() as workspace:
+            net = Path(workspace) / "network-drive"
+            net.mkdir()
+            (net / "pyproject.toml").write_text("[tool.black]\n", encoding="utf-8")
+            target = net / "mod.py"
+            target.write_text("x = 1\n", encoding="utf-8")
+
+            with patch.object(Path, "resolve", flaky_resolve):
+                black.files._cached_resolve.cache_clear()
+                black.files._find_project_root_cached.cache_clear()
+                try:
+                    self.assertEqual(
+                        black.find_project_root((str(target),)),
+                        (Path(os.path.abspath(net)), "pyproject.toml"),
+                    )
+                finally:
+                    black.files._cached_resolve.cache_clear()
+                    black.files._find_project_root_cached.cache_clear()
+
+    @pytest.mark.incompatible_with_mypyc
+    def test_get_sources_resolve_permission_error(self) -> None:
+        # Sources on a drive where `Path.resolve()` raises PermissionError
+        # are still collected, while symlinks (whose targets cannot be
+        # verified without resolving) stay excluded.
+        real_resolve = Path.resolve
+
+        def flaky_resolve(self: Path, strict: bool = False) -> Path:
+            if "network-drive" in str(self):
+                raise PermissionError(5, "Access is denied", str(self))
+            return real_resolve(self, strict=strict)
+
+        with TemporaryDirectory() as workspace:
+            root = Path(workspace)
+            net = root / "network-drive"
+            pkg = net / "pkg"
+            pkg.mkdir(parents=True)
+            (net / "pyproject.toml").write_text("[tool.black]\n", encoding="utf-8")
+            (pkg / "a.py").write_text("x = 1\n", encoding="utf-8")
+            (pkg / "b.py").write_text("y = 2\n", encoding="utf-8")
+            outside = root / "outside.py"
+            outside.write_text("z = 3\n", encoding="utf-8")
+            symlink_or_skip(pkg / "link.py", outside)
+
+            with patch.object(Path, "resolve", flaky_resolve):
+                black.files._cached_resolve.cache_clear()
+                black.files._find_project_root_cached.cache_clear()
+                black.files.get_gitignore.cache_clear()
+                try:
+                    proj_root, _method = black.find_project_root((str(net),))
+                    sources = black.get_sources(
+                        root=proj_root,
+                        src=(str(net),),
+                        quiet=True,
+                        verbose=False,
+                        include=re.compile(r"\.pyi?$"),
+                        exclude=None,
+                        extend_exclude=None,
+                        force_exclude=None,
+                        report=black.Report(),
+                        stdin_filename=None,
+                    )
+                finally:
+                    black.files._cached_resolve.cache_clear()
+                    black.files._find_project_root_cached.cache_clear()
+                    black.files.get_gitignore.cache_clear()
+
+            self.assertEqual(
+                sources,
+                {
+                    Path(os.path.abspath(pkg / "a.py")),
+                    Path(os.path.abspath(pkg / "b.py")),
+                },
+            )
+
+    @pytest.mark.incompatible_with_mypyc
     def test_is_filesystem_root_error_handling(self) -> None:
         with patch.object(Path, "resolve", side_effect=OSError("permission denied")):
             self.assertFalse(black.files.is_filesystem_root(Path("/")))
