@@ -20,8 +20,8 @@
 
 <!-- Changes that affect Black's preview style -->
 
-- Merge implicitly concatenated strings into a single literal when the merged line
-  fits within the line length (####)
+- Merge implicitly concatenated strings into a single literal when the merged line fits
+  within the line length (####)
 - Keep hugging parentheses around a collection argument consistently when the collection
   contains a magic trailing comma (#5837)
 - Don't wrap long dictionary values in parentheses if it introduces another level of

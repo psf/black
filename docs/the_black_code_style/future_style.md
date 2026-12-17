@@ -125,8 +125,8 @@ When an implicitly concatenated string fits on a single line, the literals are m
 into one string literal instead of being left as separate literals joined by a space.
 Merging is skipped when the merged line would exceed the line length, when the
 concatenation contains comments, and inside brackets where
-`split_implicit_string_concatenations_at_newlines` keeps literals ending in a newline
-on their own line.
+`split_implicit_string_concatenations_at_newlines` keeps literals ending in a newline on
+their own line.
 
 ```python
 # Before
