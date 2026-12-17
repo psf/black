@@ -86,14 +86,14 @@ i(
 # mixed: breaks only after the literals that end in a newline
 g(
     "intro:\n"
-    f"{a}" f" mid\n"
+    f"{a} mid\n"
     f"{b}"
 )
 
 # no split: no literal ends in a newline
-f("Data: " f"{foo: <4} | " f"{bar:8d} | " f"{qux: >16}")
+f(f"Data: {foo: <4} | {bar:8d} | {qux: >16}")
 f(r"raw\n" "tail")
-f("path\\n" "tail")
+f("path\\ntail")
 
 # no split: single string, no concatenation
 ValueError(f"Invalid input:\n * x={x}\n * y={y}\n * z={z}")

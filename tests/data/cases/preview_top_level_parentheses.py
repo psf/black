@@ -185,9 +185,9 @@ await x
 (x for x in y)
 
 # Implicit string concatenation
-("a" "b")
-(f"{a}" "b")
-("a" "b")
+"ab"
+f"{a}b"
+"ab"
 
 # Standalone comment inside parentheses preserves parentheses
 (
