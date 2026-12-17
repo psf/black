@@ -31,6 +31,10 @@ Currently, the following features are included in the preview style:
   literal ends with a newline, instead of joining them onto a single line. Note that the
   unstable `string_processing` style merges implicitly concatenated strings and takes
   precedence, so this feature has no effect while it is also enabled.
+- `merge_implicit_string_concatenations`: Merge implicitly concatenated strings into a
+  single literal when the merged line fits within the line length, instead of leaving
+  `"a" "b"` behind when a split string is collapsed onto one line.
+  ([see below](labels/merge-implicit-string-concatenations))
 - `wrap_long_dict_values_in_parens`: Add parentheses around long values in dictionaries.
   ([see below](labels/wrap-long-dict-values))
 - `fix_if_guard_explosion_in_case_statement`: fixed exploding of the if guard in case
@@ -112,6 +116,28 @@ Currently, the following features are included in the preview style:
   expressions across multiple lines.
 - `wrap_long_string_return_type`: Wrap long string return types in parentheses. Restores
   behavior that was regressed in 26.10.0.
+
+(labels/merge-implicit-string-concatenations)=
+
+### Merging implicitly concatenated strings
+
+When an implicitly concatenated string fits on a single line, the literals are merged
+into one string literal instead of being left as separate literals joined by a space.
+Merging is skipped when the merged line would exceed the line length, when the
+concatenation contains comments, and inside brackets where
+`split_implicit_string_concatenations_at_newlines` keeps literals ending in a newline
+on their own line.
+
+```python
+# Before
+some_variable = (
+    "this string needn't be split "
+    "because it's too short"
+)
+
+# After (with --preview)
+some_variable = "this string needn't be split because it's too short"
+```
 
 (labels/remove-redundant-top-level-parentheses)=
 
