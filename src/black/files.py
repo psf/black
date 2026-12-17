@@ -33,6 +33,21 @@ def _cached_resolve(path: Path) -> Path:
     return path.resolve()
 
 
+def _resolve_or_absolute(path: Path) -> Path:
+    """Resolve `path`, falling back to a lexical absolute path on failure.
+
+    `Path.resolve()` can raise `PermissionError` (or another `OSError`) for
+    paths on Windows network drives (#2048). Project-root and source
+    discovery only need a stable absolute path, so fall back to lexical
+    absolutization instead of crashing. Symlink-sensitive checks keep using
+    `_cached_resolve` so unreadable paths are still reported and skipped.
+    """
+    try:
+        return _cached_resolve(path)
+    except (OSError, RuntimeError):
+        return Path(os.path.abspath(path))
+
+
 def find_project_root(
     srcs: Sequence[str | Path], stdin_filename: str | None = None
 ) -> tuple[Path | None, str | None]:
@@ -59,10 +74,10 @@ def find_project_root(
         srcs = tuple(stdin_filename if s == "-" else s for s in srcs)
 
     if not srcs:
-        resolved_srcs: tuple[str, ...] = (str(_cached_resolve(Path.cwd())),)
+        resolved_srcs: tuple[str, ...] = (str(_resolve_or_absolute(Path.cwd())),)
     else:
         resolved_srcs = tuple(
-            str(_cached_resolve(Path(Path.cwd(), src))) for src in srcs
+            str(_resolve_or_absolute(Path(Path.cwd(), src))) for src in srcs
         )
 
     return _find_project_root_cached(resolved_srcs)
@@ -258,7 +273,7 @@ def find_user_pyproject_toml() -> Path:
     else:
         config_root = os.environ.get("XDG_CONFIG_HOME", "~/.config")
         user_config_path = Path(config_root).expanduser() / "black"
-    return _cached_resolve(user_config_path)
+    return _resolve_or_absolute(user_config_path)
 
 
 @lru_cache
@@ -287,14 +302,29 @@ def resolves_outside_root_or_cannot_stat(
 ) -> bool:
     """
     Returns whether the path is a symbolic link that points outside the
-    root directory. Also returns True if we failed to resolve the path.
+    root directory. Also returns True if the path cannot be stat'ed.
     """
     try:
         resolved_path = _cached_resolve(path)
-    except OSError as e:
-        if report:
-            report.path_ignored(path, f"cannot be read because {e}")
-        return True
+    except (OSError, RuntimeError) as e:
+        # `Path.resolve()` can raise PermissionError for readable files on
+        # Windows network drives (#2048), so a failed resolve does not by
+        # itself mean the path is unusable. Fall back to a lexical
+        # containment check, but keep treating symlinks as unusable since
+        # their target cannot be verified without resolving.
+        if os.path.islink(path) or not os.path.lexists(path):
+            if report:
+                report.path_ignored(path, f"cannot be read because {e}")
+            return True
+        try:
+            relative_path = _collapse_parent_dirs(path.absolute().relative_to(root))
+        except ValueError:
+            relative_path = None
+        if relative_path is None or relative_path.parts[:1] == ("..",):
+            if report:
+                report.path_ignored(path, f"cannot be read because {e}")
+            return True
+        return False
     try:
         resolved_path.relative_to(root)
     except ValueError:
@@ -323,7 +353,14 @@ def best_effort_relative_path(path: Path, root: Path) -> Path:
         return _collapse_parent_dirs(path.absolute().relative_to(root))
     except ValueError:
         pass
-    root_parent = next((p for p in path.parents if _cached_resolve(p) == root), None)
+
+    def resolves_to_root(parent: Path) -> bool:
+        try:
+            return _cached_resolve(parent) == root
+        except (OSError, RuntimeError):
+            return False
+
+    root_parent = next((p for p in path.parents if resolves_to_root(p)), None)
     if root_parent is not None:
         return _collapse_parent_dirs(path.relative_to(root_parent))
     # something adversarial, fallback to path guaranteed by precondition
