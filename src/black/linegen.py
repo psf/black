@@ -995,9 +995,27 @@ def transform_line(
     ll = mode.line_length
     sn = mode.string_normalization
     string_merge = StringMerger(ll, sn)
+    string_merge_if_fits = StringMerger(ll, sn, only_merge_if_fits=True)
     string_paren_strip = StringParenStripper(ll, sn)
     string_split = StringSplitter(ll, sn)
     string_paren_wrap = StringParenWrapper(ll, sn)
+    # Merging implicitly concatenated strings must not undo the
+    # `split_implicit_string_concatenations_at_newlines` style, which keeps
+    # literals ending in a newline on their own line. A literal ending in a
+    # newline signals line structure worth preserving, so such groups are
+    # never merged while that style is enabled.
+    merge_strings_if_fits = (
+        Preview.merge_implicit_string_concatenations in mode
+        and not (
+            Preview.split_implicit_string_concatenations_at_newlines in mode
+            and any(
+                leaf.type == token.STRING
+                and _string_literal_ends_with_newline(leaf)
+                and line.leaves[idx + 1].type == token.STRING
+                for idx, leaf in enumerate(line.leaves[:-1])
+            )
+        )
+    )
 
     transformers: list[Transformer]
     if (
@@ -1018,6 +1036,8 @@ def transform_line(
         # Only apply basic string preprocessing, since lines shouldn't be split here.
         if Preview.string_processing in mode:
             transformers = [string_merge, string_paren_strip]
+        elif merge_strings_if_fits:
+            transformers = [string_merge_if_fits]
         else:
             transformers = []
     elif line.is_def and not should_split_funcdef_with_rhs(line, mode):
@@ -1061,6 +1081,12 @@ def transform_line(
                     transformers.insert(0, string_concat_split)
             else:
                 transformers = [right_hand_split_with_omits]
+            if merge_strings_if_fits:
+                # Merging can make an over-long line fit (each join saves
+                # the quotes and space between two literals). The merger
+                # rejects the transform when the merged line still exceeds
+                # the line length, leaving the splits above to run.
+                transformers.insert(0, string_merge_if_fits)
 
     if Preview.simplify_power_operator_hugging not in mode:
         # It's always safe to attempt hugging of power operations and pretty much every
