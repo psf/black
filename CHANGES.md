@@ -50,6 +50,8 @@
 
 <!-- Changes to Black's terminal output and error messages -->
 
+- Format stdin alongside files in the same command and echo excluded stdin unchanged
+  (#5894)
 - Report a configuration error if `project` is not a table when inferring the target
   version from `pyproject.toml` (#5812)
 
