@@ -14,7 +14,7 @@
 <!-- Changes that affect Black's stable style -->
 
 - Fix `--line-ranges` crash on `async with` and `async for` statements outside the
-  selected lines with `# fmt: skip` on the opening bracket of their header (#XXXX)
+  selected lines with `# fmt: skip` on the opening bracket of their header (#5891)
 
 ### Preview style
 
