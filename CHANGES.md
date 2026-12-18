@@ -46,7 +46,7 @@
 
 <!-- Changes that improve Black's performance. -->
 
-- Make the AST safety check faster: collect its lines in one list (#XXXX)
+- Make the AST safety check faster: collect its lines in one list (#5892)
 
 ### Output
 
