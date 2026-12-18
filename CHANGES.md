@@ -46,6 +46,8 @@
 
 <!-- Changes that improve Black's performance. -->
 
+- Make the AST safety check faster: collect its lines in one list (#XXXX)
+
 ### Output
 
 <!-- Changes to Black's terminal output and error messages -->
