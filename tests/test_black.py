@@ -1169,6 +1169,37 @@ class BlackTestCase(BlackBaseTestCase):
         black.lib2to3_parse(py3_only)
         black.lib2to3_parse(py3_only, {TargetVersion.PY36})
 
+    def test_pgen2_precompiled_push_chains(self) -> None:
+        from black.parsing import get_grammars
+        from blib2to3.pgen2 import parse as pgen2_parse
+
+        grammars = get_grammars(set())
+        for gr in grammars:
+            compiled = pgen2_parse._compile_grammar(gr)
+            for states in compiled.values():
+                for trans, _, _ in states:
+                    for action in trans.values():
+                        if isinstance(action, tuple):
+                            _, prefix_entries, last_step = action
+                            for st_dfa, st_state, _, st_child in prefix_entries:
+                                self.assertFalse(st_dfa[st_state][2])
+                                self.assertIsNone(st_child)
+                            if last_step is not None:
+                                last_dfa, last_state, _ = last_step
+                                self.assertFalse(last_dfa[last_state][2])
+
+        # Deeply nested expressions, empty input, and soft-keyword backtracking
+        samples = [
+            "",
+            "1 + 2 + ((((((11 * 12 * 13 + 14 * 15))))))\n",
+            "match = 1\nmatch x:\n    case 1:\n        type T = int\n",
+            "type = 1\ncase = 2\n",
+        ]
+        for sample in samples:
+            node = black.lib2to3_parse(sample)
+            expected = sample if sample.endswith("\n") else sample + "\n"
+            self.assertEqual(str(node), expected)
+
     def test_get_features_used_decorator(self) -> None:
         # Test the feature detection of new decorator syntax
         # since this makes some test cases of test_get_features_used()
