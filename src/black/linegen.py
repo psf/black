@@ -1401,8 +1401,11 @@ def _first_right_hand_split(
                     len(str(leaf))
                     for leaf in hugged_opening_leaves + hugged_closing_leaves
                 )
-                if is_line_short_enough(
-                    inner_body, mode=replace(line.mode, line_length=line_length)
+                if (
+                    is_line_short_enough(
+                        inner_body, mode=replace(line.mode, line_length=line_length)
+                    )
+                    and not inner_body.contains_magic_trailing_comma()
                 ):
                     # Do not hug if it fits on a single line.
                     should_hug = False
@@ -1549,8 +1552,15 @@ def _prefer_split_rhs_oop_over_rhs(
         and rhs.opening_bracket.parent.parent.type == syms.dictsetmaker
         and rhs.body.bracket_tracker.delimiters
     ):
-        # Unless the split is inside the key
-        return any(leaf.type == token.COLON for leaf in rhs_oop.tail.leaves)
+        return (
+            # Unless the split is inside the key
+            any(leaf.type == token.COLON for leaf in rhs_oop.tail.leaves)
+            # Or if it would need splitting with parens and not without
+            or (
+                is_line_short_enough(rhs_oop.body, mode=mode)
+                and not is_line_short_enough(rhs.body, mode=mode)
+            )
+        )
 
     # the split is right after `=`
     if not (len(rhs.head.leaves) >= 2 and rhs.head.leaves[-2].type == token.EQUAL):

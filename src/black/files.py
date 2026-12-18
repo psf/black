@@ -168,6 +168,8 @@ def infer_target_version(
     If the target version cannot be inferred, returns None.
     """
     project_metadata = pyproject_toml.get("project", {})
+    if not isinstance(project_metadata, dict):
+        raise ValueError("Config key project must be a table")
     requires_python = project_metadata.get("requires-python", None)
     if requires_python is not None:
         try:

@@ -328,7 +328,16 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
             continue
         if result.diff:
-            sys.stdout.write(result.diff)
+            stdout_buffer = getattr(sys.stdout, "buffer", None)
+            if stdout_buffer is None:
+                sys.stdout.write(result.diff)
+            else:
+                # The diff already includes the source line endings.
+                stdout_buffer.write(
+                    result.diff.encode(
+                        sys.stdout.encoding, sys.stdout.errors or "strict"
+                    )
+                )
         elif result.stdout and not (args.check or args.diff):
             sys.stdout.buffer.write(result.stdout)
         if not args.quiet and result.changed is Changed.YES and result.src != "-":

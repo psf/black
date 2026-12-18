@@ -15,14 +15,26 @@
 
 - Fix crash on an own-line comment between two `# fmt: skip` lines inside brackets
   (#5808)
+- Skip Jupyter notebooks whose `kernelspec` declares a non-Python language when the
+  optional `language_info` metadata is missing (#5832)
 
 ### Preview style
 
 <!-- Changes that affect Black's preview style -->
 
+- Keep hugging parentheses around a collection argument consistently when the collection
+  contains a magic trailing comma (#5837)
+- Don't wrap long dictionary values in parentheses if it introduces another level of
+  splitting (#5817)
+
 ### Configuration
 
 <!-- Changes to how Black can be configured -->
+
+- Remove preview features from the `--enable-unstable-feature` help text and JSON
+  schema, while still silently allowing them as no-ops on the CLI (#5818)
+- Fix `--force-exclude` not excluding a directory passed explicitly on the command line
+  when the pattern matches only the directory, like `^/generated/$` (#5833)
 
 ### Packaging
 
@@ -40,9 +52,14 @@
 
 <!-- Changes to Black's terminal output and error messages -->
 
+- Report a configuration error if `project` is not a table when inferring the target
+  version from `pyproject.toml` (#5812)
+
 ### _Blackd_
 
 <!-- Changes to Blackd -->
+
+- Preserve CRLF line endings in `blackd-format --diff` output on Windows (#5814)
 
 ### Integrations
 

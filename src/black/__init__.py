@@ -61,7 +61,12 @@ from black.handle_ipynb_magics import (
 )
 from black.linegen import LN, LineGenerator, transform_line
 from black.lines import EmptyLineTracker, LinesBlock
-from black.mode import FUTURE_FLAG_TO_FEATURE, VERSION_TO_FEATURES, Feature
+from black.mode import (
+    FUTURE_FLAG_TO_FEATURE,
+    UNSTABLE_FEATURES,
+    VERSION_TO_FEATURES,
+    Feature,
+)
 from black.mode import Mode as Mode  # re-exported
 from black.mode import Preview, TargetVersion, supports_feature
 from black.nodes import STARS, is_simple_decorator_expression, syms
@@ -250,10 +255,10 @@ def _version_mismatch_message(target_versions: set[TargetVersion]) -> str:
 
 
 def enable_unstable_feature_callback(
-    c: click.Context, p: click.Option | click.Parameter, v: tuple[str, ...]
+    c: click.Context, p: click.Option | click.Parameter, v: tuple[str | None, ...]
 ) -> list[Preview]:
     """Compute the features from an --enable-unstable-feature flag."""
-    return [Preview[val] for val in v]
+    return [Preview[val] for val in v if val]
 
 
 def re_compile_maybe_verbose(regex: str) -> Pattern[str]:
@@ -276,6 +281,21 @@ def validate_regex(
         return re_compile_maybe_verbose(value) if value is not None else None
     except re.error as e:
         raise click.BadParameter(f"Not a valid regular expression: {e}") from None
+
+
+class LenientChoice(click.Choice[str | None]):
+    """
+    Silently ignores invalid parameters while passing through valid ones. Allows the
+    schema to only list UNSTABLE_FEATURES, while the CLI still accepts any Feature.
+    """
+
+    def convert(
+        self, value: Any, param: click.Parameter | None, ctx: click.Context | None
+    ) -> str | None:
+        try:
+            return super().convert(value, param, ctx)
+        except click.BadParameter:
+            return None
 
 
 @click.command(
@@ -369,7 +389,7 @@ def validate_regex(
 )
 @click.option(
     "--enable-unstable-feature",
-    type=click.Choice([v.name for v in Preview]),
+    type=LenientChoice([v.name for v in Preview if v in UNSTABLE_FEATURES]),
     callback=enable_unstable_feature_callback,
     multiple=True,
     help=(
@@ -924,6 +944,16 @@ def get_sources(
             sources.add(path)
         elif path.is_dir():
             path = src_root / (path.resolve().relative_to(src_root))
+            if path != src_root:
+                # Hard-exclude a directory matching the `--force-exclude` regex, as
+                # `gen_python_files` does for directories it discovers.
+                root_relative_path = "/" + path.relative_to(src_root).as_posix() + "/"
+                if path_is_excluded(root_relative_path, force_exclude):
+                    report.path_ignored(
+                        path, "matches the --force-exclude regular expression"
+                    )
+                    continue
+
             if verbose:
                 out(f'Found input source directory: "{path}"', fg="blue")
 
@@ -1345,7 +1375,12 @@ def validate_metadata(nb: MutableMapping[str, Any]) -> None:
     https://nbformat.readthedocs.io/en/stable/format_description.html. So
     if a notebook has empty metadata, we will try to parse it anyway.
     """
-    language = nb.get("metadata", {}).get("language_info", {}).get("name", None)
+    metadata = nb.get("metadata", {})
+    language = metadata.get("language_info", {}).get("name", None)
+    if language is None:
+        # `language_info` is only written once a kernel has run, so fall back to
+        # the kernel's declared language.
+        language = metadata.get("kernelspec", {}).get("language", None)
     if language is not None and language != "python":
         raise NothingChanged from None
 
