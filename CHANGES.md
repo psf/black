@@ -42,6 +42,9 @@
 
 <!-- Changes to the parser or to version autodetection -->
 
+- Fix parsing of unpacking on the right-hand side of an augmented assignment, such as
+  `x += *a, b` (#5844)
+
 ### Performance
 
 <!-- Changes that improve Black's performance. -->
@@ -54,6 +57,7 @@
   (#5894)
 - Report a configuration error if `project` is not a table when inferring the target
   version from `pyproject.toml` (#5812)
+- Report a configuration error if `project.requires-python` is not a string (#5820)
 
 ### _Blackd_
 
