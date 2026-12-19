@@ -4193,6 +4193,21 @@ class TestFileCollection:
             src, expected, exclude=r"\.pyi$", extend_exclude=r"\.definitely_exclude"
         )
 
+    @pytest.mark.skipif(
+        sys.platform == "win32" or os.geteuid() == 0,
+        reason="needs POSIX permissions that apply to the current user",
+    )
+    def test_unreadable_directory_is_skipped(self, tmp_path: Path) -> None:
+        (tmp_path / "a.py").write_text("print('hello')\n", encoding="utf-8")
+        locked = tmp_path / "locked"
+        locked.mkdir()
+        (locked / "b.py").write_text("print('hello')\n", encoding="utf-8")
+        locked.chmod(0)
+        try:
+            assert_collected_sources([tmp_path], [tmp_path / "a.py"], root=tmp_path)
+        finally:
+            locked.chmod(0o755)
+
     @pytest.mark.incompatible_with_mypyc
     def test_symlinks(self) -> None:
         root = THIS_DIR.resolve()
