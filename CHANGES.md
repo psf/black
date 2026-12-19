@@ -15,6 +15,8 @@
 
 - Skip Jupyter notebooks whose `kernelspec` declares a non-Python language when the
   optional `language_info` metadata is missing (#5832)
+- Fix unparseable output for an annotated assignment whose target starts with a
+  parenthesized target, such as `((obj).attr): int = 5` and `((obj)[0]): int` (#5813)
 
 ### Preview style
 
@@ -42,21 +44,31 @@
 
 <!-- Changes to the parser or to version autodetection -->
 
+- Fix parsing of unpacking on the right-hand side of an augmented assignment, such as
+  `x += *a, b` (#5844)
+
 ### Performance
 
 <!-- Changes that improve Black's performance. -->
+
+- Make the AST safety check faster: collect its lines in one list (#5892)
 
 ### Output
 
 <!-- Changes to Black's terminal output and error messages -->
 
+- Show only changed code cells in `--diff` when reading a Jupyter notebook from standard
+  input, just as when reading a notebook file (#5888)
 - Report a configuration error if `project` is not a table when inferring the target
   version from `pyproject.toml` (#5812)
+- Report a configuration error if `project.requires-python` is not a string (#5820)
 
 ### _Blackd_
 
 <!-- Changes to Blackd -->
 
+- Reject non-positive and non-finite `blackd-format --timeout` values before sending
+  requests (#5869)
 - Preserve CRLF line endings in `blackd-format --diff` output on Windows (#5814)
 - Return HTTP 400 for malformed patch versions in the `X-Python-Variant` request header,
   such as `3.6.invalid` (#5851)

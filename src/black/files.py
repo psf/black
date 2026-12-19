@@ -172,6 +172,8 @@ def infer_target_version(
         raise ValueError("Config key project must be a table")
     requires_python = project_metadata.get("requires-python", None)
     if requires_python is not None:
+        if not isinstance(requires_python, str):
+            raise ValueError("Config key project.requires-python must be a string")
         try:
             return parse_req_python_version(requires_python)
         except InvalidVersion:

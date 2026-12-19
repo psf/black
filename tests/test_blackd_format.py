@@ -109,6 +109,10 @@ def test_format_one_infers_pyi_from_filename(
         ["--fast", "--safe", "f.py"],
         ["-t", "3.12", "f.py"],
         ["--workers", "0", "f.py"],
+        ["--timeout", "-1", "f.py"],
+        ["--timeout", "0", "f.py"],
+        ["--timeout", "nan", "f.py"],
+        ["--timeout", "inf", "f.py"],
         ["-", "-"],
     ],
 )
