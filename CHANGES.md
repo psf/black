@@ -42,6 +42,9 @@
 
 <!-- Changes to the parser or to version autodetection -->
 
+- Fix parsing of unpacking on the right-hand side of an augmented assignment, such as
+  `x += *a, b` (#5844)
+
 ### Performance
 
 <!-- Changes that improve Black's performance. -->
@@ -54,6 +57,7 @@
   version from `pyproject.toml` (#5812)
 - Quote the right source line in parse errors when an earlier line contains a form feed
   (#5860)
+- Report a configuration error if `project.requires-python` is not a string (#5820)
 
 ### _Blackd_
 
