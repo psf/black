@@ -59,7 +59,7 @@
 
 - Preserve CRLF line endings in `blackd-format --diff` output on Windows (#5814)
 - Write the source back to stdout when `blackd-format -` can't format it, as `black -`
-  does, instead of writing nothing (#XXXX)
+  does, instead of writing nothing (#5763)
 
 ### Integrations
 
