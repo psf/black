@@ -709,6 +709,34 @@ def test_ipynb_diff_with_change() -> None:
     assert expected in result.output
 
 
+@pytest.mark.parametrize("option", ["--ipynb", "--stdin-filename=example.ipynb"])
+def test_ipynb_diff_from_stdin(option: str) -> None:
+    notebook = {
+        "cells": [
+            {"cell_type": "markdown", "source": ["# Title"]},
+            {"cell_type": "code", "source": ["x=1"], "outputs": [{"text": "output"}]},
+        ]
+    }
+    result = runner.invoke(
+        main,
+        ["-", option, "--diff", f"--config={EMPTY_CONFIG}"],
+        input=json.dumps(notebook),
+    )
+    assert result.exit_code == 0
+    assert ":cell_1" in result.stdout
+    assert "-x=1\n+x = 1\n" in result.stdout
+    assert "Title" not in result.stdout
+    assert "output" not in result.stdout
+
+
+def test_empty_ipynb_diff_from_stdin() -> None:
+    result = runner.invoke(
+        main, ["-", "--ipynb", "--diff", f"--config={EMPTY_CONFIG}"], input=""
+    )
+    assert result.exit_code == 0
+    assert result.stdout == ""
+
+
 def test_ipynb_diff_with_no_change() -> None:
     result = runner.invoke(
         main,
