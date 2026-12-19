@@ -2,6 +2,7 @@
 Generating lines of code.
 """
 
+import keyword
 import re
 import sys
 from collections.abc import Collection, Iterable, Iterator
@@ -2958,14 +2959,47 @@ def _atom_has_magic_trailing_comma(node: LN, mode: Mode) -> bool:
     return is_one_tuple(node)
 
 
+def _is_single_target(node: LN) -> bool:
+    """Does `node` match CPython's `single_target` grammar rule?
+
+    That rule covers a plain name, an attribute or subscript target, and any of
+    those wrapped in parentheses -- everything `'(' single_target ')'` accepts.
+    """
+    if isinstance(node, Leaf):
+        # Keywords such as `yield`, `None` and `True` are NAME leaves here, but
+        # CPython's NAME token is an identifier only.
+        return node.type == token.NAME and not keyword.iskeyword(node.value)
+
+    if node.type == syms.atom:
+        return (
+            len(node.children) == 3
+            and is_lpar_token(node.children[0])
+            and _is_single_target(node.children[1])
+        )
+
+    if node.type == syms.power and node.children[0].type != token.AWAIT:
+        trailer = node.children[-1]
+        return trailer.type == syms.trailer and trailer.children[0].type in (
+            token.DOT,
+            token.LSQB,
+        )
+
+    return False
+
+
 def _is_parenthesized_annotation_target(node: Node, child: Node) -> bool:
-    """Is `child` a parenthesized plain name that `node` annotates?
+    """Does `child` need its parentheses to stay the target that `node` annotates?
 
     `(x): int = 5` and `x: int = 5` do not do the same thing: only the second one
     records `x` in `__annotations__`, because the parentheses make the target
     non-simple (`AnnAssign.simple` is 0). Dropping them changes what the module
-    does at runtime, so they have to stay. Attribute and subscript targets are
-    non-simple either way, so those are left alone here.
+    does at runtime, so they have to stay.
+
+    An attribute or subscript target is non-simple with or without them, but it
+    still needs them when it begins with a parenthesized target of its own.
+    CPython's grammar tries `'(' single_target ')'` before
+    `single_subscript_attribute_target` and commits to the first match, so
+    `((obj).attr): int = 5` parses while `(obj).attr: int = 5` is a syntax error.
     """
     if len(node.children) < 2:
         return False
@@ -2983,7 +3017,20 @@ def _is_parenthesized_annotation_target(node: Node, child: Node) -> bool:
     ):
         target = target.children[1]
 
-    return isinstance(target, Leaf) and target.type == token.NAME
+    if isinstance(target, Leaf):
+        return target.type == token.NAME
+
+    if target.type != syms.power:
+        return False
+
+    base = target.children[0]
+    return (
+        isinstance(base, Node)
+        and base.type == syms.atom
+        and len(base.children) == 3
+        and is_lpar_token(base.children[0])
+        and _is_single_target(base.children[1])
+    )
 
 
 def _atom_has_inner_comments(node: LN) -> bool:
