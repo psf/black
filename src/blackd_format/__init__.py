@@ -9,6 +9,7 @@ import argparse
 import difflib
 import http.client
 import io
+import math
 import os
 import re
 import sys
@@ -302,7 +303,10 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         "--timeout",
         type=float,
         default=DEFAULT_TIMEOUT,
-        help=f"Seconds to wait for each response (default: {DEFAULT_TIMEOUT:g}).",
+        help=(
+            "Seconds to wait for each response (positive and finite, default:"
+            f" {DEFAULT_TIMEOUT:g})."
+        ),
     )
     parser.add_argument(
         "-q", "--quiet", action="store_true", help="Only report errors."
@@ -310,6 +314,8 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     args = parser.parse_args(argv)
     if args.workers < 1:
         parser.error("--workers must be at least 1")
+    if not math.isfinite(args.timeout) or args.timeout <= 0:
+        parser.error("--timeout must be a positive finite number")
     if args.src.count("-") > 1:
         parser.error("- (stdin) can only be passed once")
     for version in args.target_versions:
