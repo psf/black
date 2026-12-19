@@ -89,6 +89,13 @@ async def main():
     await (a[b])
     await (a[b ** c])
 
+# Keep brackets around an integer followed by an attribute access
+async def main():
+    await (1).real
+    await ((1).real)
+    await (1_000).real
+    await (1)[0]
+
 # output
 import asyncio
 
@@ -193,3 +200,11 @@ async def main():
     await (a + b)
     await a[b]
     await a[b**c]
+
+
+# Keep brackets around an integer followed by an attribute access
+async def main():
+    await (1).real
+    await (1).real
+    await (1_000).real
+    await 1[0]
