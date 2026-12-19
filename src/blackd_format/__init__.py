@@ -129,6 +129,7 @@ def diff(a: str, b: str, a_name: str, b_name: str) -> str:
 
 
 def format_one(src: str, args: argparse.Namespace, headers: dict[str, str]) -> Result:
+    data = b""
     try:
         if src == "-":
             data = sys.stdin.buffer.read()
@@ -149,7 +150,8 @@ def format_one(src: str, args: argparse.Namespace, headers: dict[str, str]) -> R
         then = datetime.now(timezone.utc)
         formatted = request_format(args.url, data, encoding, headers, args.timeout)
     except (OSError, SyntaxError, BlackdError) as e:
-        return Result(src, Changed.ERROR, message=str(e))
+        stdout = data if src == "-" else b""
+        return Result(src, Changed.ERROR, stdout=stdout, message=str(e))
 
     if formatted is None:
         return Result(src, Changed.NO, stdout=data if src == "-" else b"")
@@ -322,6 +324,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         results = list(pool.map(lambda src: format_one(src, args, headers), args.src))
 
     for result in results:
+        if result.stdout and not (args.check or args.diff):
+            sys.stdout.buffer.write(result.stdout)
         if result.changed is Changed.ERROR:
             print(
                 f"error: cannot format {result.src}: {result.message}", file=sys.stderr
@@ -338,8 +342,6 @@ def main(argv: Sequence[str] | None = None) -> int:
                         sys.stdout.encoding, sys.stdout.errors or "strict"
                     )
                 )
-        elif result.stdout and not (args.check or args.diff):
-            sys.stdout.buffer.write(result.stdout)
         if not args.quiet and result.changed is Changed.YES and result.src != "-":
             verb = "would reformat" if args.check or args.diff else "reformatted"
             print(f"{verb} {result.src}", file=sys.stderr)
