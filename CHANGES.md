@@ -13,10 +13,12 @@
 
 <!-- Changes that affect Black's stable style -->
 
-- Skip Jupyter notebooks whose `kernelspec` declares a non-Python language when the
-  optional `language_info` metadata is missing (#5832)
 - Fix crash on a docstring line that ends with a form feed, a vertical tab or a Unicode
   line separator (#5840)
+- Skip Jupyter notebooks whose `kernelspec` declares a non-Python language when the
+  optional `language_info` metadata is missing (#5832)
+- Fix unparseable output for an annotated assignment whose target starts with a
+  parenthesized target, such as `((obj).attr): int = 5` and `((obj)[0]): int` (#5813)
 
 ### Preview style
 
