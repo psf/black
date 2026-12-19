@@ -559,8 +559,14 @@ def _needs_newline_after(hidden: Leaf, next_node: LN | None) -> bool:
 
 
 def _is_in_fstring(leaf: Leaf) -> bool:
-    """Is `leaf` in an f-string or t-string field?"""
+    """Is `leaf` in an f-string or t-string field?
+
+    The opening quote of an f-string or t-string isn't in it: its prefix is the code
+    before the string, like a comment on the line above.
+    """
     node: LN | None = leaf.parent
+    if leaf.type in {token.FSTRING_START, token.TSTRING_START} and node is not None:
+        node = node.parent
     while node is not None:
         if node.type in {syms.fstring, syms.tstring}:
             return True
