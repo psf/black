@@ -396,15 +396,19 @@ def _handle_comment_only_fmt_block(
 
     assert leaf_idx is not None, "INTERNAL ERROR: fmt: on/off handling (leaf index)"
 
-    parent.insert_child(
-        leaf_idx,
-        Leaf(
-            STANDALONE_COMMENT,
-            hidden_value,
-            prefix=standalone_comment_prefix,
-            fmt_pass_converted_first_leaf=None,
-        ),
+    standalone_comment = Leaf(
+        STANDALONE_COMMENT,
+        hidden_value,
+        prefix=standalone_comment_prefix,
+        fmt_pass_converted_first_leaf=None,
     )
+    if leaf.lineno:
+        # Keep the source line the hidden region starts on, so that
+        # `--line-ranges` can see the lines a converted block covers. A
+        # `Leaf` created without a context defaults to line 0, which made
+        # the block invisible to line selection.
+        standalone_comment.lineno = leaf.lineno - comment.lines_before_leaf
+    parent.insert_child(leaf_idx, standalone_comment)
     return True
 
 
@@ -764,15 +768,19 @@ def _handle_regular_fmt_block(
     assert parent is not None, "INTERNAL ERROR: fmt: on/off handling (1)"
     assert first_idx is not None, "INTERNAL ERROR: fmt: on/off handling (2)"
 
-    parent.insert_child(
-        first_idx,
-        Leaf(
-            STANDALONE_COMMENT,
-            hidden_value,
-            prefix=standalone_comment_prefix,
-            fmt_pass_converted_first_leaf=first_leaf_of(first),
-        ),
+    standalone_comment = Leaf(
+        STANDALONE_COMMENT,
+        hidden_value,
+        prefix=standalone_comment_prefix,
+        fmt_pass_converted_first_leaf=first_leaf_of(first),
     )
+    if leaf.lineno:
+        # Keep the source line the hidden region starts on, so that
+        # `--line-ranges` can see the lines a converted block covers. A
+        # `Leaf` created without a context defaults to line 0, which made
+        # the block invisible to line selection.
+        standalone_comment.lineno = leaf.lineno - comment.lines_before_leaf
+    parent.insert_child(first_idx, standalone_comment)
 
 
 def _take_comments_ending_fmt_off(last_ignored: LN, mode: Mode) -> str:
