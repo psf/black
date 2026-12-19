@@ -55,6 +55,8 @@
 
 <!-- Changes to Black's terminal output and error messages -->
 
+- Show only changed code cells in `--diff` when reading a Jupyter notebook from standard
+  input, just as when reading a notebook file (#5888)
 - Report a configuration error if `project` is not a table when inferring the target
   version from `pyproject.toml` (#5812)
 - Report a configuration error if `project.requires-python` is not a string (#5820)
