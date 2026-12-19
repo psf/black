@@ -50,6 +50,8 @@
 
 <!-- Changes to Black's terminal output and error messages -->
 
+- Report the original line number in parse errors with `--skip-source-first-line`
+  (#5895)
 - Report a configuration error if `project` is not a table when inferring the target
   version from `pyproject.toml` (#5812)
 
