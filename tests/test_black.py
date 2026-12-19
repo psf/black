@@ -1942,12 +1942,27 @@ class BlackTestCase(BlackBaseTestCase):
         self.assertEqual(config["exclude"], r"\.pyi?$")
         self.assertEqual(config["include"], r"\.py?$")
 
-    def test_cli_rejects_non_table_config(self) -> None:
+    def test_cli_rejects_invalid_config_types(self) -> None:
         values = ('["--line-length", "88"]', '"line-length = 88"', "88", "false")
-        configs = [(f"[tool]\nblack = {value}\n", "tool.black") for value in values]
-        configs.append(("tool = 42\n", "tool"))
-        configs.append(("project = 42\n\n[tool.black]\nline-length = 88\n", "project"))
-        for contents, key in configs:
+        configs = [
+            (f"[tool]\nblack = {value}\n", "tool.black must be a table")
+            for value in values
+        ]
+        configs.extend([
+            ("tool = 42\n", "tool must be a table"),
+            (
+                "project = 42\n\n[tool.black]\nline-length = 88\n",
+                "project must be a table",
+            ),
+        ])
+        configs.extend(
+            (
+                f"[project]\nrequires-python = {value}\n",
+                "project.requires-python must be a string",
+            )
+            for value in ("3.14", "false", '[">=3.11"]', '{minimum = "3.11"}')
+        )
+        for contents, message in configs:
             for explicit_config in (True, False):
                 with self.subTest(contents=contents, explicit_config=explicit_config):
                     with TemporaryDirectory() as workspace:
@@ -1967,7 +1982,7 @@ class BlackTestCase(BlackBaseTestCase):
 
                         assert result.exit_code == 1
                         assert "Error reading configuration file" in result.stderr
-                        assert f"Config key {key} must be a table" in result.stderr
+                        assert f"Config key {message}" in result.stderr
                         assert source.read_text(encoding="utf-8") == "x=1\n"
 
     def test_cli_skips_non_table_tool_during_config_discovery(self) -> None:
