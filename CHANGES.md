@@ -15,6 +15,8 @@
 
 - Skip Jupyter notebooks whose `kernelspec` declares a non-Python language when the
   optional `language_info` metadata is missing (#5832)
+- Skip Jupyter notebook cells ending in an invalid standalone or double semicolon
+  instead of failing to reinstate the semicolon or mutating invalid syntax (#5878)
 - Fix unparseable output for an annotated assignment whose target starts with a
   parenthesized target, such as `((obj).attr): int = 5` and `((obj)[0]): int` (#5813)
 
