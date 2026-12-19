@@ -33,6 +33,8 @@
   schema, while still silently allowing them as no-ops on the CLI (#5818)
 - Fix `--force-exclude` not excluding a directory passed explicitly on the command line
   when the pattern matches only the directory, like `^/generated/$` (#5833)
+- Treat a cache file containing a valid pickle with an unexpected structure as a cache
+  miss instead of failing or crashing (#5898)
 
 ### Packaging
 
