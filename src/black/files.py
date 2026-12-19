@@ -33,6 +33,7 @@ def _cached_resolve(path: Path) -> Path:
     return path.resolve()
 
 
+@lru_cache
 def _resolve_or_absolute(path: Path) -> Path:
     """Resolve `path`, falling back to a lexical absolute path on failure.
 
