@@ -63,6 +63,8 @@
   input, just as when reading a notebook file (#5888)
 - Report a configuration error if `project` is not a table when inferring the target
   version from `pyproject.toml` (#5812)
+- Quote the right source line in parse errors when an earlier line contains a form feed
+  (#5860)
 - Report a configuration error if `project.requires-python` is not a string (#5820)
 
 ### _Blackd_
