@@ -359,10 +359,12 @@ and a `.ipynb` suffix enables notebook formatting. For example, use
 
 #### `--include`
 
-A regular expression that matches files and directories that should be included on
-recursive searches. An empty value means all files are included regardless of the name.
-Use forward slashes for directories on all platforms (Windows, too). Overrides all
-exclusions, including from `.gitignore` and command line options.
+A regular expression that selects files during recursive searches. Use forward slashes
+for paths on all platforms (Windows, too).
+
+_Black_ applies `--include` after exclusions from `.gitignore` and command line options.
+For example, `black --include '\.py$' .` still skips a `.py` file ignored by
+`.gitignore`. An empty value matches all remaining files.
 
 Default Inclusions: `['.py', '.pyi', '.ipynb']`
 
