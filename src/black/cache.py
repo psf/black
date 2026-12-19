@@ -72,16 +72,35 @@ class Cache:
 
         try:
             with cache_file.open("rb") as fobj:
-                data: dict[str, tuple[float, int, str]] = pickle.load(fobj)
-                file_data = {k: FileData(*v) for k, v in data.items()}
+                data: object = pickle.load(fobj)
         except (
             pickle.UnpicklingError,
             EOFError,
             ValueError,
             IndexError,
             OSError,
+            AttributeError,
+            TypeError,
         ):
             return cls(mode, cache_file)
+
+        if not isinstance(data, dict):
+            return cls(mode, cache_file)
+
+        file_data: dict[str, FileData] = {}
+        for key, value in data.items():
+            if not (
+                isinstance(key, str)
+                and isinstance(value, tuple)
+                and len(value) == 3
+                and isinstance(value[0], (int, float))
+                and not isinstance(value[0], bool)
+                and isinstance(value[1], int)
+                and not isinstance(value[1], bool)
+                and isinstance(value[2], str)
+            ):
+                return cls(mode, cache_file)
+            file_data[key] = FileData(value[0], value[1], value[2])
 
         return cls(mode, cache_file, file_data)
 
