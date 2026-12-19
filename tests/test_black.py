@@ -305,6 +305,25 @@ def test_invalid_input_error_line_number_with_leading_blank_lines(
     )
 
 
+@pytest.mark.parametrize("stdin", [False, True])
+def test_invalid_input_line_number_with_skipped_header(
+    tmp_path: Path, stdin: bool
+) -> None:
+    code = "ignored header\nx = 1\ny = )\n"
+    source = tmp_path / "invalid.py"
+    source.write_text(code, encoding="utf8")
+    path = "-" if stdin else str(source)
+
+    result = BlackRunner().invoke(
+        black.main,
+        ["--config", str(THIS_DIR / "empty.toml"), "-x", path],
+        input=code if stdin else None,
+    )
+
+    assert result.exit_code == 123
+    assert f"cannot parse: {path}:3:4\n    y = )" in result.stderr
+
+
 def test_form_feed_on_first_line_is_retained() -> None:
     # The parse tree keeps line 1, so a standalone form feed there survives (#4021).
     source = "\f\n\nprint ( 'a' )\n"
