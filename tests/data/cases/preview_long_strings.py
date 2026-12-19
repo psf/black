@@ -347,8 +347,6 @@ x = {
 }
 
 # output
-
-
 x = (
     "This is a really long string that can't possibly be expected to fit all together"
     " on one line. In fact it may even take up three or more lines... like four or"
@@ -421,8 +419,10 @@ D4 = {
         " dictionary. It is soooo bad."
     ),
     some_func("calling", "some", "stuff"): (
-        "This is a really really really long string that has to go inside of a"
-        " dictionary. It is {soooo} bad (#{x}).".format(sooo="soooo", x=2)
+        (
+            "This is a really really really long string that has to go inside of a"
+            " dictionary. It is {soooo} bad (#{x})."
+        ).format(sooo="soooo", x=2)
     ),
     "A %s %s" % ("formatted", "string"): (
         "This is a really really really long string that has to go inside of a"
@@ -607,8 +607,8 @@ raw_string = (
 
 fmt_string1 = (
     "We also need to be sure to preserve any and all {} which may or may not be"
-    " attached to the string in question.".format("method calls")
-)
+    " attached to the string in question."
+).format("method calls")
 
 fmt_string2 = "But what about when the string is {} but {}".format(
     "short",
@@ -679,8 +679,8 @@ assert some_type_of_boolean_expression, (
 
 assert some_type_of_boolean_expression, (
     "Followed by a really really really long string that is used to provide context to"
-    " the AssertionError exception, which uses dynamic string {}.".format("formatting")
-)
+    " the AssertionError exception, which uses dynamic string {}."
+).format("formatting")
 
 assert some_type_of_boolean_expression, (
     "Followed by a really really really long string that is used to provide context to"
@@ -713,8 +713,8 @@ some_function_call(
 
 return (
     "A really really really really really really really really really really really"
-    " really really long {} {}".format("return", "value")
-)
+    " really really long {} {}"
+).format("return", "value")
 
 func_with_bad_comma(
     "This is a really long string argument to a function that has a trailing comma"

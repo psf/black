@@ -1514,6 +1514,24 @@ class BaseStringSplitter(StringTransformer, CustomSplitMapMixin):
             ):
                 return 0
 
+        # A string with a trailer (e.g. ``"long...".format(x)``) that will be
+        # split should be wrapped in parens first, so the trailer ends up
+        # applying to the parenthesised concatenation instead of looking like
+        # it belongs to the last fragment. See #3410.
+        is_valid_index = is_valid_index_factory(LL)
+        trailer_end = StringParser().parse(LL, 0)
+        if trailer_end > 1 and LL[1].type == token.DOT:
+            idx = trailer_end
+            if is_valid_index(idx) and is_empty_rpar(LL[idx]):
+                idx += 1
+            if is_valid_index(idx) and LL[idx].type == token.COMMA:
+                idx += 1
+            if not is_valid_index(idx) and (
+                (line.depth + 1) * 4 + str_width(LL[0].value) > self.line_length
+                or self.has_custom_splits(LL[0].value)
+            ):
+                return 0
+
         return None
 
 
@@ -2084,7 +2102,9 @@ class StringParenWrapper(BaseStringSplitter, CustomSplitMapMixin):
         being placed on its own line.
 
         NOTE: For binary operands, subsequent operators stay outside the new
-        parentheses. Otherwise, leaves to the right of the chosen string are
+        parentheses. A trailer (e.g. `.format(...)`) also stays outside the
+        parentheses when the string will be split, so it applies to the whole
+        concatenation. Otherwise, leaves to the right of the chosen string are
         placed inside the parentheses, except for a trailing comma, which is
         placed after the RPAR. In effect, the chosen
         string is not necessarily being "wrapped" by parentheses. We can,
@@ -2520,6 +2540,35 @@ class StringParenWrapper(BaseStringSplitter, CustomSplitMapMixin):
 
         is_valid_index = is_valid_index_factory(LL)
 
+        # A trailer (e.g. `.format(...)`) should stay outside the new
+        # parentheses when the string will be split, so it applies to the
+        # whole concatenation rather than its last fragment. See #3410.
+        last_string_idx = string_idx
+        while (
+            is_valid_index(last_string_idx + 1)
+            and LL[last_string_idx + 1].type == token.STRING
+        ):
+            last_string_idx += 1
+        trailer_end = StringParser().parse(LL, last_string_idx)
+        trailer_leaves: list[Leaf] = []
+        if (
+            trailer_end > last_string_idx + 1
+            and LL[last_string_idx + 1].type == token.DOT
+            and (
+                (line.depth + 1) * 4 + str_width(LL[string_idx].value)
+                > self.line_length
+                or self.has_custom_splits(LL[string_idx].value)
+            )
+        ):
+            # Only move the trailer if nothing but an old RPAR, a trailing
+            # comma or a return-annotation colon follows it (e.g. a second
+            # chained trailer stays where it is).
+            rest = LL[trailer_end:]
+            while rest and rest[-1].type in {token.COMMA, token.COLON, token.RPAR}:
+                rest.pop()
+            if not rest:
+                trailer_leaves = LL[last_string_idx + 1 : trailer_end]
+
         comma_idx = -1
         ends_with_comma = False
         if LL[comma_idx].type == token.COMMA:
@@ -2618,6 +2667,12 @@ class StringParenWrapper(BaseStringSplitter, CustomSplitMapMixin):
                     ):
                         right_leaves.pop()
 
+            if trailer_leaves:
+                trailer_ids = {id(leaf) for leaf in trailer_leaves}
+                right_leaves = [
+                    leaf for leaf in right_leaves if id(leaf) not in trailer_ids
+                ]
+
             append_leaves(string_line, line, right_leaves)
 
         yield Ok(string_line)
@@ -2632,6 +2687,9 @@ class StringParenWrapper(BaseStringSplitter, CustomSplitMapMixin):
         else:
             insert_str_child(new_rpar_leaf)
         last_line.append(new_rpar_leaf)
+
+        if trailer_leaves:
+            append_leaves(last_line, line, trailer_leaves)
 
         # If the target string ended with a comma, we place this comma to the
         # right of the RPAR on the last line.
