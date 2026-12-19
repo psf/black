@@ -33,8 +33,8 @@
   schema, while still silently allowing them as no-ops on the CLI (#5818)
 - Fix `--force-exclude` not excluding a directory passed explicitly on the command line
   when the pattern matches only the directory, like `^/generated/$` (#5833)
-- Skip subdirectories that cannot be read during file discovery instead of crashing
-  with a `PermissionError` (#XXXX)
+- Skip subdirectories that cannot be read during file discovery instead of crashing with
+  a `PermissionError` (#XXXX)
 
 ### Packaging
 
