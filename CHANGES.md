@@ -78,6 +78,8 @@
 - Reject non-positive and non-finite `blackd-format --timeout` values before sending
   requests (#5869)
 - Preserve CRLF line endings in `blackd-format --diff` output on Windows (#5814)
+- Fix `blackd-format --diff` crashing when stdout can't encode the source, by writing
+  the diff in the source's encoding like `black --diff` does (#5847)
 - Return HTTP 400 for malformed patch versions in the `X-Python-Variant` request header,
   such as `3.6.invalid` (#5851)
 
