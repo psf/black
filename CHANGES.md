@@ -21,6 +21,9 @@ The following changes were not in any previous stable release:
 
 <!-- Changes that affect Black's stable style -->
 
+- Don't add trailing whitespace when standardizing a type comment with no value, such as
+  `#type:` (#5911)
+
 ### Preview style
 
 <!-- Changes that affect Black's preview style -->
