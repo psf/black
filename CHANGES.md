@@ -13,6 +13,8 @@
 
 <!-- Changes that affect Black's stable style -->
 
+- Avoid hitting Python's recursion limit when formatting deeply nested code (#5880)
+
 - Skip Jupyter notebooks whose `kernelspec` declares a non-Python language when the
   optional `language_info` metadata is missing (#5832)
 

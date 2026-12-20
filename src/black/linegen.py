@@ -3347,8 +3347,11 @@ def _drive_transform(
         try:
             if isinstance(send_value, _Thrown):
                 item = gen.throw(send_value.exception)
+            elif send_value is None:
+                # Prime the generator without casting None to a list in mypyc.
+                item = next(gen)
             else:
-                item = gen.send(cast(list[Line], send_value))
+                item = gen.send(send_value)
         except StopIteration as stop:
             stack.pop()
             send_value = stop.value
