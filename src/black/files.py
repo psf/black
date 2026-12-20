@@ -172,6 +172,8 @@ def infer_target_version(
         raise ValueError("Config key project must be a table")
     requires_python = project_metadata.get("requires-python", None)
     if requires_python is not None:
+        if not isinstance(requires_python, str):
+            raise ValueError("Config key project.requires-python must be a string")
         try:
             return parse_req_python_version(requires_python)
         except InvalidVersion:
@@ -417,17 +419,22 @@ def gen_python_files(
             continue
 
         if is_dir:
-            # If gitignore is None, gitignore usage is disabled, while a Falsey
-            # gitignore is when the directory doesn't have a .gitignore file.
-            if gitignore_dict is not None:
-                new_gitignore_dict = {
-                    **gitignore_dict,
-                    root / child: get_gitignore(child),
-                }
-            else:
-                new_gitignore_dict = None
+            try:
+                # If gitignore is None, gitignore usage is disabled, while a Falsey
+                # gitignore is when the directory doesn't have a .gitignore file.
+                if gitignore_dict is not None:
+                    new_gitignore_dict = {
+                        **gitignore_dict,
+                        root / child: get_gitignore(child),
+                    }
+                else:
+                    new_gitignore_dict = None
+                children = list(child.iterdir())
+            except OSError as e:
+                report.path_ignored(child, f"cannot be read because {e}")
+                continue
             yield from gen_python_files(
-                child.iterdir(),
+                children,
                 root,
                 include,
                 exclude,

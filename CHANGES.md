@@ -13,10 +13,21 @@
 
 <!-- Changes that affect Black's stable style -->
 
+- Fix crash on a docstring line that ends with a form feed, a vertical tab or a Unicode
+  line separator (#5840)
+- Skip Jupyter notebooks whose `kernelspec` declares a non-Python language when the
+  optional `language_info` metadata is missing (#5832)
+- Skip Jupyter notebook cells ending in an invalid standalone or double semicolon
+  instead of failing to reinstate the semicolon or mutating invalid syntax (#5878)
+- Fix unparseable output for an annotated assignment whose target starts with a
+  parenthesized target, such as `((obj).attr): int = 5` and `((obj)[0]): int` (#5813)
+
 ### Preview style
 
 <!-- Changes that affect Black's preview style -->
 
+- Keep hugging parentheses around a collection argument consistently when the collection
+  contains a magic trailing comma (#5837)
 - Don't wrap long dictionary values in parentheses if it introduces another level of
   splitting (#5817)
 
@@ -26,7 +37,11 @@
 
 - Remove preview features from the `--enable-unstable-feature` help text and JSON
   schema, while still silently allowing them as no-ops on the CLI (#5818)
+- Fix `--force-exclude` not excluding a directory passed explicitly on the command line
+  when the pattern matches only the directory, like `^/generated/$` (#5833)
 - Add `--ignore-fmt-comments` option (#5822)
+- Skip subdirectories that cannot be read during file discovery instead of crashing with
+  a `PermissionError` (#5897)
 
 ### Packaging
 
@@ -36,22 +51,38 @@
 
 <!-- Changes to the parser or to version autodetection -->
 
+- Fix parsing of unpacking on the right-hand side of an augmented assignment, such as
+  `x += *a, b` (#5844)
+
 ### Performance
 
 <!-- Changes that improve Black's performance. -->
+
+- Make the AST safety check faster: collect its lines in one list (#5892)
 
 ### Output
 
 <!-- Changes to Black's terminal output and error messages -->
 
+- Show only changed code cells in `--diff` when reading a Jupyter notebook from standard
+  input, just as when reading a notebook file (#5888)
 - Report a configuration error if `project` is not a table when inferring the target
   version from `pyproject.toml` (#5812)
+- Quote the right source line in parse errors when an earlier line contains a form feed
+  (#5860)
+- Report a configuration error if `project.requires-python` is not a string (#5820)
 
 ### _Blackd_
 
 <!-- Changes to Blackd -->
 
+- Reject non-positive and non-finite `blackd-format --timeout` values before sending
+  requests (#5869)
 - Preserve CRLF line endings in `blackd-format --diff` output on Windows (#5814)
+- Fix `blackd-format --diff` crashing when stdout can't encode the source, by writing
+  the diff in the source's encoding like `black --diff` does (#5847)
+- Return HTTP 400 for malformed patch versions in the `X-Python-Variant` request header,
+  such as `3.6.invalid` (#5851)
 
 ### Integrations
 
