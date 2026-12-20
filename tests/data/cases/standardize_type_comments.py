@@ -8,6 +8,7 @@ def foo(
     g, #  type : ignore
     h, #type:
     i, #   type:
+    j, # type:
 ):
     pass
     
@@ -22,5 +23,6 @@ def foo(
     g,  #  type : ignore
     h,  # type:
     i,  # type:
+    j,  # type:
 ):
     pass
