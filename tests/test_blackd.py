@@ -261,6 +261,14 @@ class BlackDTestCase(AioHTTPTestCase):
                 self.assertEqual(response.status, 400)
                 self.assertIn(blackd.FAST_OR_SAFE_HEADER, await response.text())
 
+    async def test_blackd_fast_or_safe_default(self) -> None:
+        # An omitted header and an explicit "safe" both take the default path.
+        for headers in ({}, {blackd.FAST_OR_SAFE_HEADER: "safe"}):
+            response = await self.client.post(
+                "/", data=b'print("hello")\n', headers=headers
+            )
+            self.assertEqual(response.status, 204)
+
     async def test_blackd_skip_first_source_line(self) -> None:
         invalid_first_line = b"Header will be skipped\r\ni = [1,2,3]\nj = [1,2,3]\n"
         expected_result = b"Header will be skipped\r\ni = [1, 2, 3]\nj = [1, 2, 3]\n"

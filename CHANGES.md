@@ -81,7 +81,7 @@
 
 - Reject invalid `X-Fast-Or-Safe` header values with HTTP 400 instead of silently
   treating them as `safe`, and mention `X-Line-Length` by name in its HTTP 400 error
-  message (#5901)
+  message. Values are case-sensitive: only `fast` and `safe` are accepted (#5901)
 - Reject non-positive and non-finite `blackd-format --timeout` values before sending
   requests (#5869)
 - Preserve CRLF line endings in `blackd-format --diff` output on Windows (#5814)
