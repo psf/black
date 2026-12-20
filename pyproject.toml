@@ -73,7 +73,7 @@ jupyter = ["ipython>=7.8.0", "tokenize-rt>=3.2.0"]
 
 [dependency-groups]
 hatch = ["hatch==1.18.2", "hatch-fancy-pypi-readme", "hatch-vcs>=0.3.0"]
-cibw = ["cibuildwheel==4.3.5"]
+cibw = ["cibuildwheel==4.4.0"]
 pyinstaller = ["pyinstaller"]
 
 dev = [{ include-group = "cov-tests" }, { include-group = "tox" }, "pre-commit"]
