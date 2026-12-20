@@ -9,6 +9,7 @@ from collections.abc import Collection, Iterator
 
 from black.mode import VERSION_TO_FEATURES, Feature, TargetVersion, supports_feature
 from black.nodes import syms
+from black.strings import LINE_BREAK_RE
 from blib2to3 import pygram
 from blib2to3.pgen2 import driver
 from blib2to3.pgen2.grammar import Grammar
@@ -97,7 +98,8 @@ def lib2to3_parse(
 
         except ParseError as pe:
             lineno, column = pe.context[1]
-            lines = src_txt.splitlines()
+            # Not splitlines(): the tokenizer doesn't count form feeds as line breaks.
+            lines = LINE_BREAK_RE.split(src_txt)[:-1]
             try:
                 faulty_line = lines[lineno - 1]
             except IndexError:
@@ -116,7 +118,7 @@ def lib2to3_parse(
 
         except TokenError as te:
             lineno, column = te.args[1]
-            lines = src_txt.splitlines()
+            lines = LINE_BREAK_RE.split(src_txt)[:-1]
             try:
                 faulty_line = lines[lineno - 1]
             except IndexError:
@@ -192,9 +194,11 @@ def parse_ast(src: str) -> ast.AST:
 
 
 def _normalize(lineend: str, value: str) -> str:
-    # To normalize, we strip any leading and trailing space from
-    # each line...
-    stripped: list[str] = [i.strip() for i in value.splitlines()]
+    # To normalize, we strip any leading and trailing space from each line,
+    # splitting into lines exactly as strings.lines_with_leading_tabs_expanded
+    # does (str.splitlines() would also split on a form feed, for example), so
+    # keep the two in sync...
+    stripped: list[str] = [i.strip() for i in LINE_BREAK_RE.split(value)]
     normalized = lineend.join(stripped)
     # ...and remove any blank lines at the beginning and end of
     # the whole string
@@ -203,18 +207,22 @@ def _normalize(lineend: str, value: str) -> str:
 
 def stringify_ast(node: ast.AST) -> Iterator[str]:
     """Simple visitor generating strings to compare ASTs by content."""
-    return _stringify_ast(node, [])
+    lines: list[str] = []
+    _stringify_ast(node, [], lines)
+    yield from lines
 
 
 def _stringify_ast_with_new_parent(
-    node: ast.AST, parent_stack: list[ast.AST], new_parent: ast.AST
-) -> Iterator[str]:
+    node: ast.AST, parent_stack: list[ast.AST], new_parent: ast.AST, lines: list[str]
+) -> None:
     parent_stack.append(new_parent)
-    yield from _stringify_ast(node, parent_stack)
+    _stringify_ast(node, parent_stack, lines)
     parent_stack.pop()
 
 
-def _stringify_ast(node: ast.AST, parent_stack: list[ast.AST]) -> Iterator[str]:
+def _stringify_ast(
+    node: ast.AST, parent_stack: list[ast.AST], lines: list[str]
+) -> None:
     if (
         isinstance(node, ast.Constant)
         and isinstance(node.value, str)
@@ -225,7 +233,9 @@ def _stringify_ast(node: ast.AST, parent_stack: list[ast.AST]) -> Iterator[str]:
         # over the kind
         node.kind = None
 
-    yield f"{'    ' * len(parent_stack)}{node.__class__.__name__}("
+    indent = "    " * len(parent_stack)
+    field_indent = indent + "    "
+    lines.append(f"{indent}{node.__class__.__name__}(")
 
     for field in sorted(node._fields):
         # TypeIgnore has only one field 'lineno' which breaks this comparison
@@ -237,7 +247,7 @@ def _stringify_ast(node: ast.AST, parent_stack: list[ast.AST]) -> Iterator[str]:
         except AttributeError:
             continue
 
-        yield f"{'    ' * (len(parent_stack) + 1)}{field}="
+        lines.append(f"{field_indent}{field}=")
 
         if isinstance(value, list):
             for item in value:
@@ -249,15 +259,13 @@ def _stringify_ast(node: ast.AST, parent_stack: list[ast.AST]) -> Iterator[str]:
                     and isinstance(item, ast.Tuple)
                 ):
                     for elt in _unwrap_tuples(item):
-                        yield from _stringify_ast_with_new_parent(
-                            elt, parent_stack, node
-                        )
+                        _stringify_ast_with_new_parent(elt, parent_stack, node, lines)
 
                 elif isinstance(item, ast.AST):
-                    yield from _stringify_ast_with_new_parent(item, parent_stack, node)
+                    _stringify_ast_with_new_parent(item, parent_stack, node, lines)
 
         elif isinstance(value, ast.AST):
-            yield from _stringify_ast_with_new_parent(value, parent_stack, node)
+            _stringify_ast_with_new_parent(value, parent_stack, node, lines)
 
         else:
             normalized: object
@@ -279,12 +287,9 @@ def _stringify_ast(node: ast.AST, parent_stack: list[ast.AST]) -> Iterator[str]:
                 normalized = value.rstrip()
             else:
                 normalized = value
-            yield (
-                f"{'    ' * (len(parent_stack) + 1)}{normalized!r},  #"
-                f" {value.__class__.__name__}"
-            )
+            lines.append(f"{field_indent}{normalized!r},  # {value.__class__.__name__}")
 
-    yield f"{'    ' * len(parent_stack)})  # /{node.__class__.__name__}"
+    lines.append(f"{indent})  # /{node.__class__.__name__}")
 
 
 def _unwrap_tuples(node: ast.Tuple) -> Iterator[ast.AST]:

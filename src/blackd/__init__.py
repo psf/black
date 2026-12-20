@@ -315,6 +315,10 @@ def parse_python_variant_header(value: str) -> tuple[bool, set[black.TargetVersi
                 raise InvalidVariantHeader("expected e.g. '3.7', 'py3.5'")
             if "." in version:
                 major_str, *rest = version.split(".")
+                if len(rest) > 1 and (
+                    len(rest) != 2 or not rest[1].isascii() or not rest[1].isdecimal()
+                ):
+                    raise InvalidVariantHeader("expected e.g. '3.7', 'py3.5', '3.6.4'")
             else:
                 major_str = version[0]
                 rest = [version[1:]] if len(version) > 1 else []
