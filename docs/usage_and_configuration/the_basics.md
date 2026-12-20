@@ -379,8 +379,8 @@ via this option or the environment variable, to work around
 
 #### `-q`, `--quiet`
 
-Stop emitting all non-critical output. Error messages are still emitted to stderr
-and can be silenced with `2>/dev/null`.
+Stop emitting all non-critical output. Error messages are still emitted to stderr and
+can be silenced with `2>/dev/null`.
 
 ```console
 $ printf 'def broken(:\n' > example.py
