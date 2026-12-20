@@ -16,6 +16,8 @@
 
 <!-- Changes that affect Black's stable style -->
 
+- Don't add trailing whitespace when standardizing a type comment with no value, such as
+  `#type:` (#5911)
 - Preserve the JSON indentation of Jupyter notebooks when formatting a cell (#6026)
 - Skip Jupyter code cells containing a lone surrogate instead of failing to format the
   rest of the notebook (#6045)
