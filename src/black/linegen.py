@@ -2750,8 +2750,20 @@ def normalize_invisible_parens(
                     and node.type == syms.guard
                 ):
                     mock_line = Line(mode=mode)
-                    for leaf in child.leaves():
+                    leaves = list(child.leaves())
+                    # `Line.append` clears the prefix of a standalone comment
+                    # (e.g. a `# fmt: skip` line), but here that prefix still
+                    # holds the comments before it, which haven't been emitted
+                    # yet. Restore it so that those comments aren't lost.
+                    standalone_prefixes = [
+                        (leaf, leaf.prefix)
+                        for leaf in leaves
+                        if leaf.type == STANDALONE_COMMENT
+                    ]
+                    for leaf in leaves:
                         mock_line.append(leaf)
+                    for leaf, prefix in standalone_prefixes:
+                        leaf.prefix = prefix
                     # If it's a guard AND it's short, we DON'T wrap
                     if not is_line_short_enough(mock_line, mode=mode):
                         wrap_in_parentheses(node, child, visible=False, index=index)
