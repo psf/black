@@ -194,9 +194,11 @@ def parse_ast(src: str) -> ast.AST:
 
 
 def _normalize(lineend: str, value: str) -> str:
-    # To normalize, we strip any leading and trailing space from
-    # each line...
-    stripped: list[str] = [i.strip() for i in value.splitlines()]
+    # To normalize, we strip any leading and trailing space from each line,
+    # splitting into lines exactly as strings.lines_with_leading_tabs_expanded
+    # does (str.splitlines() would also split on a form feed, for example), so
+    # keep the two in sync...
+    stripped: list[str] = [i.strip() for i in LINE_BREAK_RE.split(value)]
     normalized = lineend.join(stripped)
     # ...and remove any blank lines at the beginning and end of
     # the whole string

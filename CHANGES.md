@@ -13,6 +13,8 @@
 
 <!-- Changes that affect Black's stable style -->
 
+- Fix crash on a docstring line that ends with a form feed, a vertical tab or a Unicode
+  line separator (#5840)
 - Skip Jupyter notebooks whose `kernelspec` declares a non-Python language when the
   optional `language_info` metadata is missing (#5832)
 - Skip Jupyter notebook cells ending in an invalid standalone or double semicolon
