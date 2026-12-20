@@ -589,18 +589,8 @@ class StringMerger(StringTransformer, CustomSplitMapMixin):
         new_line = line.clone()
         previous_merged_string_idx = -1
         previous_merged_num_of_strings = -1
-        # Leaves outside any merged string group are copied in runs rather than
-        # one at a time. append_leaves resumes the search for each leaf's
-        # position from where the previous sibling of the same parent was found,
-        # so copying a run of leaves that share a parent (the operand tuple of
-        # "%s ..." % (a, b, c, ...)) stays linear; a fresh call per leaf restarts
-        # that search from the front every time and is quadratic in the operands.
-        pending: list[Leaf] = []
         for i, leaf in enumerate(LL):
             if i in merged_string_idx_dict:
-                if pending:
-                    append_leaves(new_line, line, pending)
-                    pending = []
                 previous_merged_string_idx = i
                 previous_merged_num_of_strings, string_leaf = merged_string_idx_dict[i]
                 new_line.append(string_leaf)
@@ -614,10 +604,15 @@ class StringMerger(StringTransformer, CustomSplitMapMixin):
                     new_line.append(comment_leaf, preformatted=True)
                 continue
 
-            pending.append(leaf)
-
-        if pending:
-            append_leaves(new_line, line, pending)
+            # Reuse the existing leaf instead of replacing it with a clone in the
+            # underlying Node structure. Orphaning the original leaf makes
+            # run_transformer() skip its FORCE_OPTIONAL_PARENTHESES fallback when
+            # the parent line still references it, which can leave raw string
+            # merges depending on the line split they happened to run under.
+            leaf.prefix = ""
+            new_line.append(leaf)
+            for comment_leaf in line.comments_after(leaf):
+                new_line.append(comment_leaf, preformatted=True)
 
         return Ok(new_line)
 
