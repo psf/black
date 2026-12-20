@@ -25,6 +25,7 @@ from black.brackets import (
 from black.comments import (
     FMT_OFF,
     FMT_ON,
+    FMT_SKIP,
     contains_fmt_directive,
     generate_comments,
     list_comments,
@@ -2835,6 +2836,21 @@ def _maybe_wrap_cms_in_parens(
         if node.children[i].type == token.COLON:
             colon_index = i
             break
+    # `# fmt: skip` on an opening bracket in the header collapses everything up
+    # to the closing bracket into a single leaf, so the first child is no longer
+    # the `with` keyword. The hidden text has to stay exactly where it is, which
+    # wrapping in new parentheses would break.
+    first_child = node.children[0]
+    if (
+        isinstance(first_child, Leaf)
+        and first_child.type != token.NAME
+        and any(
+            contains_fmt_directive(line[line.find("#") :], FMT_SKIP)
+            for line in first_child.value.splitlines()
+            if "#" in line
+        )
+    ):
+        return
     if colon_index is not None:
         lpar = Leaf(token.LPAR, "")
         rpar = Leaf(token.RPAR, "")
