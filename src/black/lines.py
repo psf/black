@@ -220,7 +220,13 @@ class Line:
     @property
     def is_chained_assignment(self) -> bool:
         """Is the line a chained assignment"""
-        return [leaf.type for leaf in self.leaves].count(token.EQUAL) > 1
+        seen_equal = False
+        for leaf in self.leaves:
+            if leaf.type == token.EQUAL:
+                if seen_equal:
+                    return True
+                seen_equal = True
+        return False
 
     @property
     def opens_block(self) -> bool:
@@ -312,15 +318,21 @@ class Line:
         return False
 
     def contains_multiple_type_ignores_at_current_depth(self) -> bool:
+        # Count real brackets instead of using `leaf.bracket_depth`, which is also
+        # raised for loop variables and lambda parameters.
         count = 0
+        depth = 0
         for leaf in self.leaves:
-            if leaf.bracket_depth != 0:
-                continue
-            for comment in self.comments_after(leaf):
-                if is_type_ignore_comment(comment, mode=self.mode):
-                    count += 1
-                    if count > 1:
-                        return True
+            if leaf.type in CLOSING_BRACKETS:
+                depth -= 1
+            if depth == 0:
+                for comment in self.comments_after(leaf):
+                    if is_type_ignore_comment(comment, mode=self.mode):
+                        count += 1
+                        if count > 1:
+                            return True
+            if leaf.type in OPENING_BRACKETS:
+                depth += 1
         return False
 
     def contains_unsplittable_type_ignore(self) -> bool:
@@ -372,6 +384,28 @@ class Line:
         ):
             return False
 
+        return self._has_magic_trailing_comma(closing)
+
+    def contains_magic_trailing_comma(self) -> bool:
+        """Return True if any bracket pair on this line has a magic trailing comma."""
+        if not self.mode.magic_trailing_comma:
+            return False
+
+        previous: Leaf | None = None
+        for leaf in self.leaves:
+            if (
+                previous is not None
+                and previous.type == token.COMMA
+                and leaf.type in CLOSING_BRACKETS
+                and self._has_magic_trailing_comma(leaf)
+            ):
+                return True
+            previous = leaf
+
+        return False
+
+    def _has_magic_trailing_comma(self, closing: Leaf) -> bool:
+        """Check a closing bracket already known to be preceded by a comma."""
         if closing.type == token.RBRACE:
             return True
 
@@ -521,18 +555,27 @@ class Line:
         indent = "    " * self.depth
         leaves = iter(self.leaves)
         first = next(leaves)
-        res = f"{first.prefix}{indent}{first.value}"
-        res += "".join(str(leaf) for leaf in leaves)
-        comments = list(itertools.chain.from_iterable(self.comments.values()))
-        if len(comments) > 1:
-            # Python only recognizes a `# type: ignore` at the start of a comment, so
-            # it has to come first when comments from several lines end up on one.
-            comments.sort(
-                key=lambda comment: not is_type_ignore_comment(comment, mode=self.mode)
-            )
-        res += "".join(str(comment) for comment in comments)
-
-        return res + "\n"
+        parts = [first.prefix, indent, first.value]
+        for leaf in leaves:
+            prefix = leaf.prefix
+            if prefix:
+                parts.append(prefix)
+            parts.append(leaf.value)
+        if self.comments:
+            comments = list(itertools.chain.from_iterable(self.comments.values()))
+            if len(comments) > 1:
+                # Python only recognizes a `# type: ignore` at the start of a comment,
+                # so it has to come first when comments from several lines end up on
+                # one.
+                comments.sort(
+                    key=lambda comment: not is_type_ignore_comment(
+                        comment, mode=self.mode
+                    )
+                )
+            for comment in comments:
+                parts.append(str(comment))
+        parts.append("\n")
+        return "".join(parts)
 
     def __bool__(self) -> bool:
         """Return True if the line has leaves or comments."""

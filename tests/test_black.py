@@ -45,7 +45,10 @@ from black.mode import Mode, Preview
 from black.output import color_diff, diff
 from black.parsing import ASTSafetyError, SourceASTParseError
 from black.report import Report
-from black.strings import lines_with_leading_tabs_expanded
+from black.strings import (
+    lines_with_leading_tabs_expanded,
+    normalize_string_quotes,
+)
 
 # Import other test classes
 from tests.util import (
@@ -309,6 +312,32 @@ def test_invalid_input_error_line_number_with_leading_blank_lines(
         "ParseError: bad input\n"
         in result.stderr
     )
+
+
+@pytest.mark.parametrize(
+    ("source", "location", "quoted_line"),
+    [
+        ("def f(:\n", "3:6", "def f(:"),
+        ("print(1\n", "3:7", "print(1"),
+        ("if x:\n", "4:0", "<line number missing in source>"),
+        ("x = [\\\n", "4:0", "<line number missing in source>"),
+    ],
+    ids=["parse-error", "token-error", "parse-error-at-eof", "token-error-at-eof"],
+)
+def test_invalid_input_error_quotes_the_right_line_after_a_form_feed(
+    tmp_path: Path, source: str, location: str, quoted_line: str
+) -> None:
+    # A form feed is not a line break, so it must not shift the quoted line.
+    path = tmp_path / "form_feed.py"
+    path.write_text("x = 1\n\f\n" + source, encoding="utf8")
+
+    result = BlackRunner().invoke(
+        black.main, ["--config", str(THIS_DIR / "empty.toml"), str(path)]
+    )
+
+    expected = f"error: cannot parse: {path}:{location}\n    {quoted_line}\n"
+    assert result.exit_code == 123
+    assert expected in result.stderr
 
 
 def test_form_feed_on_first_line_is_retained() -> None:
@@ -1194,6 +1223,8 @@ class BlackTestCase(BlackBaseTestCase):
 
         self.check_features_used("a[*b]", {Feature.VARIADIC_GENERICS})
         self.check_features_used("a[x, *y(), z] = t", {Feature.VARIADIC_GENERICS})
+        self.check_features_used("a[*b or c]", {Feature.VARIADIC_GENERICS})
+        self.check_features_used("a[x, *y if y else z]", {Feature.VARIADIC_GENERICS})
         self.check_features_used("def fn(*args: *T): pass", {Feature.VARIADIC_GENERICS})
         self.check_features_used(
             "def fn(*args: *tuple[*T]): pass", {Feature.VARIADIC_GENERICS}
@@ -1865,6 +1896,26 @@ class BlackTestCase(BlackBaseTestCase):
         self.assertEqual(result.exit_code, 123)
         self.assertEqual(result.stdout_bytes, contents + b"\r\n")
 
+    @event_loop()
+    def test_stdin_with_file(self) -> None:
+        with cache_dir() as workspace:
+            path = workspace / "disk.py"
+            named = ["--stdin-filename", str(workspace / "buffer.py")]
+            args = ["--config", str(EMPTY_CONFIG), "--workers", "1", str(path), "-"]
+            for options, expected in (
+                ([], b"y = 2\n"),
+                (named, b"y = 2\n"),
+                ([*named, "--force-exclude", r"buffer\.py"], b"y=2\n"),
+            ):
+                with self.subTest(options=options):
+                    path.write_bytes(b"x=1\n")
+                    result = BlackRunner().invoke(
+                        black.main, [*args, *options], input=BytesIO(b"y=2\n")
+                    )
+                    self.assertEqual(result.exit_code, 0, result.stderr_bytes)
+                    self.assertEqual(result.stdout_bytes, expected)
+                    self.assertEqual(path.read_bytes(), b"x = 1\n")
+
     def test_force_excluded_stdin_is_echoed_unchanged(self) -> None:
         # Content passed through stdin for a file that `--force-exclude` excludes is
         # written back byte for byte, whatever its line endings or encoding.
@@ -1946,17 +1997,34 @@ class BlackTestCase(BlackBaseTestCase):
         self.assertEqual(config["exclude"], r"\.pyi?$")
         self.assertEqual(config["include"], r"\.py?$")
 
-    def test_cli_rejects_non_table_black_config(self) -> None:
-        for value in ('["--line-length", "88"]', '"line-length = 88"', "88", "false"):
+    def test_cli_rejects_invalid_config_types(self) -> None:
+        values = ('["--line-length", "88"]', '"line-length = 88"', "88", "false")
+        configs = [
+            (f"[tool]\nblack = {value}\n", "tool.black must be a table")
+            for value in values
+        ]
+        configs.extend([
+            ("tool = 42\n", "tool must be a table"),
+            (
+                "project = 42\n\n[tool.black]\nline-length = 88\n",
+                "project must be a table",
+            ),
+        ])
+        configs.extend(
+            (
+                f"[project]\nrequires-python = {value}\n",
+                "project.requires-python must be a string",
+            )
+            for value in ("3.14", "false", '[">=3.11"]', '{minimum = "3.11"}')
+        )
+        for contents, message in configs:
             for explicit_config in (True, False):
-                with self.subTest(value=value, explicit_config=explicit_config):
+                with self.subTest(contents=contents, explicit_config=explicit_config):
                     with TemporaryDirectory() as workspace:
                         root = Path(workspace)
                         (root / ".git").mkdir()
                         config = root / "pyproject.toml"
-                        config.write_text(
-                            f"[tool]\nblack = {value}\n", encoding="utf-8"
-                        )
+                        config.write_text(contents, encoding="utf-8")
                         source = root / "example.py"
                         source.write_text("x=1\n", encoding="utf-8")
                         args = [str(source)]
@@ -1969,8 +2037,79 @@ class BlackTestCase(BlackBaseTestCase):
 
                         assert result.exit_code == 1
                         assert "Error reading configuration file" in result.stderr
-                        assert "Config key tool.black must be a table" in result.stderr
+                        assert f"Config key {message}" in result.stderr
                         assert source.read_text(encoding="utf-8") == "x=1\n"
+
+    def test_cli_skips_non_table_tool_during_config_discovery(self) -> None:
+        with TemporaryDirectory() as workspace, change_directory(Path(workspace)):
+            Path("pyproject.toml").write_text(
+                "[tool.black]\nskip-string-normalization = true\n", encoding="utf-8"
+            )
+            child = Path("child")
+            child.mkdir()
+            (child / "pyproject.toml").write_text('tool = "black"\n', encoding="utf-8")
+            source = child / "example.py"
+            source.write_text("value='hello'\n", encoding="utf-8")
+
+            result = BlackRunner().invoke(
+                black.main, [str(source)], catch_exceptions=False
+            )
+
+            assert result.exit_code == 0
+            assert source.read_text(encoding="utf-8") == "value = 'hello'\n"
+
+    def test_cli_rejects_malformed_pyproject_toml_without_traceback(self) -> None:
+        cases: list[tuple[str, bytes]] = [
+            ("malformed_black", b"[tool.black\nline-length = 88\n"),
+            ("malformed_project", b'[project\nname = "example"\n'),
+            ("invalid_utf8", b"# \xff\n"),
+        ]
+        for label, content in cases:
+            for explicit_config in (False, True):
+                with (
+                    self.subTest(label=label, explicit_config=explicit_config),
+                    TemporaryDirectory() as workspace,
+                ):
+                    root = Path(workspace)
+                    config = root / "pyproject.toml"
+                    config.write_bytes(content)
+                    source = root / "example.py"
+                    source.write_text("x=1\n", encoding="utf-8")
+                    args = ["--check", str(source)]
+                    if explicit_config:
+                        args = ["--config", str(config), *args]
+
+                    result = BlackRunner().invoke(
+                        black.main, args, catch_exceptions=False
+                    )
+
+                    assert result.exit_code == 1
+                    assert "Error reading configuration file:" in result.stderr
+                    assert "Traceback" not in result.stderr
+                    assert source.read_text(encoding="utf-8") == "x=1\n"
+
+    def test_cli_with_explicit_valid_config_ignores_malformed_project_toml(
+        self,
+    ) -> None:
+        with TemporaryDirectory() as workspace:
+            root = Path(workspace)
+            (root / "pyproject.toml").write_text(
+                "[tool.black\nline-length = 88\n", encoding="utf-8"
+            )
+            valid_config = root / "valid.toml"
+            valid_config.write_text(
+                "[tool.black]\nline-length = 88\n", encoding="utf-8"
+            )
+            source = root / "example.py"
+            source.write_text("x = 1\n", encoding="utf-8")
+
+            result = BlackRunner().invoke(
+                black.main,
+                ["--config", str(valid_config), "--check", str(source)],
+                catch_exceptions=False,
+            )
+
+            assert result.exit_code == 0
 
     def test_spellcheck_pyproject_toml(self) -> None:
         test_toml_file = THIS_DIR / "data" / "incorrect_spelling.toml"
@@ -2898,6 +3037,13 @@ class BlackTestCase(BlackBaseTestCase):
             b"Cannot use line-ranges in the pyproject.toml file." in result.stderr_bytes
         )
 
+    def test_code_in_pyproject_toml(self) -> None:
+        config = THIS_DIR / "data" / "invalid_code.toml"
+        result = BlackRunner().invoke(black.main, [".", "--config", str(config)])
+        assert result.exit_code == 2
+        assert result.stderr_bytes is not None
+        assert b"Cannot use code in the pyproject.toml file." in result.stderr_bytes
+
     def test_lines_with_leading_tabs_expanded(self) -> None:
         # See CVE-2024-21503. Mostly test that this completes in a reasonable
         # time.
@@ -2908,6 +3054,15 @@ class BlackTestCase(BlackBaseTestCase):
         assert lines_with_leading_tabs_expanded("\tx") == [f"{tab}x"]
         assert lines_with_leading_tabs_expanded("\t\tx") == [f"{tab}{tab}x"]
         assert lines_with_leading_tabs_expanded("\tx\n  y") == [f"{tab}x", "  y"]
+
+    def test_normalize_string_quotes_interpolated_edge_cases(self) -> None:
+        # Escaped quotes inside replacement fields must not be stripped.
+        assert normalize_string_quotes(r"""f'{"\""}'""") == r"""f'{"\""}'"""
+        # Escaped braces with no replacement fields still normalize.
+        assert normalize_string_quotes(r"f'{{a}} \'b\''") == '''f"{{a}} 'b'"'''
+        # Malformed interpolated input returns unchanged rather than crashing.
+        assert normalize_string_quotes(r"f'\'{x:{{}}'") == r"f'\'{x:{{}}'"
+        assert normalize_string_quotes(r"f'a\'b' + {1}") == r"f'a\'b' + {1}"
 
     def test_carriage_return_edge_cases(self) -> None:
         # These tests are here instead of in the normal cases because
@@ -2959,6 +3114,28 @@ class BlackTestCase(BlackBaseTestCase):
                 after = docstring_value(formatted)
                 assert before == after, f"{line_break!r}: {source!r} -> {formatted!r}"
                 assert black.format_str(formatted, mode=black.FileMode()) == formatted
+
+    def test_docstring_line_ending_in_non_newline_line_break(self) -> None:
+        # At the end of a docstring line, these characters are trailing whitespace
+        # that Black strips. The AST safety check has to split the docstring into
+        # lines the same way, or it reports the result as not equivalent.
+        expected = 'def f():\n    """\n    a\n\n    b\n    """\n'
+        # Every character str.splitlines() breaks on apart from \r and \n.
+        for line_break in (
+            "\x0b",
+            "\x0c",
+            "\x1c",
+            "\x1d",
+            "\x1e",
+            "\x85",
+            "\u2028",
+            "\u2029",
+        ):
+            source = expected.replace("a\n\n", f"a{line_break}\n    {line_break}\n")
+            formatted = black.format_file_contents(
+                source, fast=False, mode=black.FileMode()
+            )
+            assert formatted == expected, f"{line_break!r}: {formatted!r}"
 
     def test_docstring_still_splits_on_real_line_breaks(self) -> None:
         # The counterpart to the test above: CR and CRLF *are* line breaks for
@@ -4117,6 +4294,21 @@ class TestFileCollection:
             src, expected, exclude=r"\.pyi$", extend_exclude=r"\.definitely_exclude"
         )
 
+    @pytest.mark.skipif(
+        sys.platform == "win32" or os.geteuid() == 0,
+        reason="needs POSIX permissions that apply to the current user",
+    )
+    def test_unreadable_directory_is_skipped(self, tmp_path: Path) -> None:
+        (tmp_path / "a.py").write_text("print('hello')\n", encoding="utf-8")
+        locked = tmp_path / "locked"
+        locked.mkdir()
+        (locked / "b.py").write_text("print('hello')\n", encoding="utf-8")
+        locked.chmod(0)
+        try:
+            assert_collected_sources([tmp_path], [tmp_path / "a.py"], root=tmp_path)
+        finally:
+            locked.chmod(0o755)
+
     @pytest.mark.incompatible_with_mypyc
     def test_symlinks(self) -> None:
         root = THIS_DIR.resolve()
@@ -4275,6 +4467,31 @@ class TestFileCollection:
                     root=root,
                     force_exclude=r"^/generated/",
                     expected=["../other/ok.py"],
+                )
+
+    def test_get_sources_force_exclude_explicit_directory(self) -> None:
+        # A directory passed explicitly is excluded when the pattern matches the
+        # directory itself, not only the files in it.
+        with TemporaryDirectory() as tempdir:
+            root = Path(tempdir).resolve()
+            (root / "pyproject.toml").write_text("[tool.black]", encoding="utf-8")
+            (root / "generated").mkdir()
+            (root / "generated" / "gen.py").write_text("x = 1", encoding="utf-8")
+            (root / "src").mkdir()
+            (root / "src" / "ok.py").write_text("x = 1", encoding="utf-8")
+
+            with change_directory(root):
+                assert_collected_sources(
+                    src=["generated", "src"],
+                    root=root,
+                    force_exclude=r"^/generated/$",
+                    expected=[root / "src" / "ok.py"],
+                )
+                assert_collected_sources(
+                    src=["."],
+                    root=root,
+                    force_exclude=r"^/generated/$",
+                    expected=[root / "src" / "ok.py"],
                 )
 
     def test_get_sources_parent_dir_path_through_symlink(self) -> None:
@@ -4557,6 +4774,15 @@ class TestASTSafety(BlackBaseTestCase):
             'def foo(): return " x "', 'def foo(): return "x"', should_fail=True
         )
 
+    def test_assert_equivalent_docstring_non_newline_line_break(self) -> None:
+        # A form feed doesn't end a line, so turning it into a newline changes the
+        # docstring (#5460).
+        self.check_ast_equivalence(
+            'def f():\n    """a\x0cb\n    c"""\n',
+            'def f():\n    """a\n    b\n        c"""\n',
+            should_fail=True,
+        )
+
     def test_assert_equivalent_fstring(self) -> None:
         major, minor = sys.version_info[:2]
         if major < 3 or (major == 3 and minor < 12):
@@ -4680,3 +4906,21 @@ def tracefunc(
     if "black/__init__.py" in filename:
         print(f"{' ' * stack}{lineno}:{funcname}")
     return tracefunc
+
+
+def test_supports_feature_requires_target_version() -> None:
+    from black.mode import Feature, supports_feature
+
+    with pytest.raises(ValueError, match="At least one target Python version"):
+        supports_feature(set(), Feature.TRAILING_COMMA_IN_CALL)
+
+
+def test_cache_stat_error_is_a_miss(tmp_path: Path) -> None:
+    """An OSError when checking the cache file (e.g. file name too long,
+    see #4172 and #4174) must be a cache miss, not a formatting failure."""
+    from unittest.mock import patch
+
+    cache_file = get_cache_file(DEFAULT_MODE, tmp_path)
+    with patch.object(type(cache_file), "exists", side_effect=OSError("too long")):
+        cache = black.Cache.read(DEFAULT_MODE, tmp_path)
+    assert cache.file_data == {}

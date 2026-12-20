@@ -180,9 +180,8 @@ async def handle(
 
         header = ""
         if mode.skip_source_first_line:
-            first_newline_position: int = req_str.find("\n") + 1
-            header = req_str[:first_newline_position]
-            req_str = req_str[first_newline_position:]
+            first_line, newline, req_str = req_str.partition("\n")
+            header = first_line + newline
 
         only_diff = bool(request.headers.get(DIFF_HEADER, False))
         formatted_str = await format_code(
@@ -254,6 +253,8 @@ def parse_mode(headers: MultiMapping[str]) -> black.Mode:
         line_length = int(headers.get(LINE_LENGTH_HEADER, black.DEFAULT_LINE_LENGTH))
     except ValueError:
         raise HeaderError("Invalid line length header value") from None
+    if line_length < 1:
+        raise HeaderError(f"{LINE_LENGTH_HEADER} must be a positive integer")
 
     if PYTHON_VARIANT_HEADER in headers:
         value = headers[PYTHON_VARIANT_HEADER]
@@ -314,6 +315,10 @@ def parse_python_variant_header(value: str) -> tuple[bool, set[black.TargetVersi
                 raise InvalidVariantHeader("expected e.g. '3.7', 'py3.5'")
             if "." in version:
                 major_str, *rest = version.split(".")
+                if len(rest) > 1 and (
+                    len(rest) != 2 or not rest[1].isascii() or not rest[1].isdecimal()
+                ):
+                    raise InvalidVariantHeader("expected e.g. '3.7', 'py3.5', '3.6.4'")
             else:
                 major_str = version[0]
                 rest = [version[1:]] if len(version) > 1 else []

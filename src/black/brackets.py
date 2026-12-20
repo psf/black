@@ -314,7 +314,7 @@ def is_split_before_delimiter(
     if (
         leaf.type in MATH_OPERATORS
         and leaf.parent
-        and leaf.parent.type not in {syms.factor, syms.star_expr}
+        and leaf.parent.type not in {syms.factor, syms.star_expr, syms.subscript_star}
     ):
         return MATH_PRIORITIES[leaf.type]
 

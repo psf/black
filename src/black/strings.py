@@ -8,6 +8,9 @@ from functools import lru_cache
 from re import Match, Pattern
 from typing import Final
 
+import pytokens
+from pytokens import TokenType
+
 from black._width_table import WIDTH_TABLE
 from black.mode import Mode, Preview
 from blib2to3.pgen2 import token
@@ -202,6 +205,56 @@ def _ends_with_unescaped_quote(body: str) -> bool:
     return backslashes % 2 == 0
 
 
+def _split_interpolated_body(
+    s: str, body_start: int, body_end: int
+) -> tuple[list[str], list[str]] | None:
+    """Split an f-string or t-string body into literal segments and replacement fields.
+
+    Returns `(literals, fields)` where `len(literals) == len(fields) + 1`, so
+    interleaving them reconstructs `s[body_start:body_end]`. Returns `None` if
+    `s` cannot be tokenized as a single interpolated string literal.
+    """
+    spans: list[tuple[int, int]] = []
+    depth = 0
+    start = 0
+    try:
+        for tok in pytokens.tokenize(s):
+            if tok.type == TokenType.lbrace:
+                if depth == 0:
+                    start = tok.start_index
+                depth += 1
+            elif tok.type == TokenType.rbrace:
+                depth -= 1
+                if depth < 0:
+                    return None
+                if depth == 0:
+                    if start < body_start or tok.end_index > body_end:
+                        return None
+                    spans.append((start, tok.end_index))
+    except pytokens.TokenizeError:
+        return None
+    if depth != 0:
+        return None
+
+    literals: list[str] = []
+    fields: list[str] = []
+    cursor = body_start
+    for span_start, span_end in spans:
+        literals.append(s[cursor:span_start])
+        fields.append(s[span_start:span_end])
+        cursor = span_end
+    literals.append(s[cursor:body_end])
+    return literals, fields
+
+
+def _join_interpolated_body(literals: list[str], fields: list[str]) -> str:
+    parts = [literals[0]]
+    for field, literal in zip(fields, literals[1:], strict=True):
+        parts.append(field)
+        parts.append(literal)
+    return "".join(parts)
+
+
 def normalize_string_quotes(s: str) -> str:
     """Prefer double quotes but only if it doesn't cause more escaping.
 
@@ -224,7 +277,9 @@ def normalize_string_quotes(s: str) -> str:
     assert first_quote_pos != -1, f"INTERNAL ERROR: Malformed string {s!r}"
 
     prefix = s[:first_quote_pos]
-    body = s[first_quote_pos + len(orig_quote) : -len(orig_quote)]
+    body_start = first_quote_pos + len(orig_quote)
+    body_end = len(s) - len(orig_quote)
+    body = s[body_start:body_end]
     if "\\" not in body and new_quote[0] not in body:
         # Nothing to escape or unescape, so the only change is the quotes.
         if orig_quote == '"':
@@ -235,7 +290,8 @@ def normalize_string_quotes(s: str) -> str:
     unescaped_new_quote = _cached_compile(rf"(([^\\]|^)(\\\\)*){new_quote}")
     escaped_new_quote = _cached_compile(rf"([^\\]|^)\\((?:\\\\)*){new_quote}")
     escaped_orig_quote = _cached_compile(rf"([^\\]|^)\\((?:\\\\)*){orig_quote}")
-    if "r" in prefix.casefold():
+    prefix_folded = prefix.casefold()
+    if "r" in prefix_folded:
         if unescaped_new_quote.search(body):
             # There's at least one unescaped new_quote in this raw string
             # so converting is impossible
@@ -243,6 +299,35 @@ def normalize_string_quotes(s: str) -> str:
 
         # Do not introduce or remove backslashes in raw strings
         new_body = body
+    elif ("f" in prefix_folded or "t" in prefix_folded) and "{" in body:
+        split = _split_interpolated_body(s, body_start, body_end)
+        if split is None:
+            return s
+        literals, fields = split
+        # Remove unnecessary escapes only in literal segments; never modify
+        # replacement fields.
+        cleaned_literals = [
+            sub_twice(escaped_new_quote, rf"\1\2{new_quote}", seg) for seg in literals
+        ]
+        if cleaned_literals != literals:
+            literals = cleaned_literals
+            body = _join_interpolated_body(literals, fields)
+            s = f"{prefix}{orig_quote}{body}{orig_quote}"
+
+        if any(new_quote in field for field in fields):
+            # Requoting would either reuse the outer quote inside a replacement
+            # field or require introducing backslashes there.
+            return s
+
+        new_literals = [
+            sub_twice(
+                unescaped_new_quote,
+                rf"\1\\{new_quote}",
+                sub_twice(escaped_orig_quote, rf"\1\2{orig_quote}", seg),
+            )
+            for seg in literals
+        ]
+        new_body = _join_interpolated_body(new_literals, fields)
     else:
         # remove unnecessary escapes
         new_body = sub_twice(escaped_new_quote, rf"\1\2{new_quote}", body)
@@ -252,21 +337,6 @@ def normalize_string_quotes(s: str) -> str:
             s = f"{prefix}{orig_quote}{body}{orig_quote}"
         new_body = sub_twice(escaped_orig_quote, rf"\1\2{orig_quote}", new_body)
         new_body = sub_twice(unescaped_new_quote, rf"\1\\{new_quote}", new_body)
-
-    if "f" in prefix.casefold() or "t" in prefix.casefold():
-        matches = re.findall(
-            r"""
-            (?:(?<!\{)|^)\{  # start of the string or a non-{ followed by a single {
-                ([^{].*?)  # contents of the brackets except if begins with {{
-            \}(?:(?!\})|$)  # A } followed by end of the string or a non-}
-            """,
-            new_body,
-            re.VERBOSE,
-        )
-        for m in matches:
-            if "\\" in str(m):
-                # Do not introduce backslashes in interpolated expressions
-                return s
 
     if new_quote == '"""' and _ends_with_unescaped_quote(new_body):
         # edge case:
@@ -427,12 +497,11 @@ def normalize_fstring_unicode_escape_sequences(node: Node) -> None:
             if not is_raw_fstring:
                 assert isinstance(child, Leaf)
                 child.value = _normalize_unicode_escape_sequences_in_text(child.value)
-        elif child.type in (
-            syms.fstring_replacement_field,
-            syms.tstring_replacement_field,
-        ):
+        elif child.type == syms.fstring_replacement_field:
             # If this is a debug f-string (e.g. f"{foo=}"), do not touch the
             # expression before '=', as Python preserves the exact source expression.
+            # t-string replacement fields are skipped altogether because Python
+            # preserves every interpolation's exact source expression (PEP 750).
             if any(
                 isinstance(c, Leaf) and c.type == token.EQUAL and c.value == "="
                 for c in child.children
