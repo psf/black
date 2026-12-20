@@ -17,6 +17,8 @@
   line separator (#5840)
 - Skip Jupyter notebooks whose `kernelspec` declares a non-Python language when the
   optional `language_info` metadata is missing (#5832)
+- Fix quote normalization escaping quotes inside f-string and t-string replacement
+  fields with nested braces, preceding escaped braces, or multiline expressions (#5793)
 - Skip Jupyter notebook cells ending in an invalid standalone or double semicolon
   instead of failing to reinstate the semicolon or mutating invalid syntax (#5878)
 - Fix unparseable output for an annotated assignment whose target starts with a
