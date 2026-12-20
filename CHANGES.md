@@ -79,6 +79,8 @@
 
 <!-- Changes to Blackd -->
 
+- Reject non-positive `blackd-format --line-length` values before sending requests
+  (#5900)
 - Reject non-positive and non-finite `blackd-format --timeout` values before sending
   requests (#5869)
 - Preserve CRLF line endings in `blackd-format --diff` output on Windows (#5814)
