@@ -96,12 +96,8 @@ class BracketTracker:
         ):
             return
 
-        # The for-loop and lambda bookkeeping below only acts on a few leaf types,
-        # so skip the method calls for every other leaf (most of them).
-        if self._for_loop_depths:
-            self.maybe_decrement_after_for_loop_variable(leaf)
-        if self._lambda_argument_depths:
-            self.maybe_decrement_after_lambda_arguments(leaf)
+        self.maybe_decrement_after_for_loop_variable(leaf)
+        self.maybe_decrement_after_lambda_arguments(leaf)
         if leaf.type in CLOSING_BRACKETS:
             self.depth -= 1
             try:
@@ -129,9 +125,8 @@ class BracketTracker:
             if not leaf.value:
                 self.invisible.append(leaf)
         self.previous = leaf
-        if leaf.type == token.NAME:
-            self.maybe_increment_lambda_arguments(leaf)
-            self.maybe_increment_for_loop_variable(leaf)
+        self.maybe_increment_lambda_arguments(leaf)
+        self.maybe_increment_for_loop_variable(leaf)
 
     def any_open_for_or_lambda(self) -> bool:
         """Return True if there is an open for or lambda expression on the line.

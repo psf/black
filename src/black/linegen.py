@@ -989,20 +989,15 @@ def transform_line(
     if not line_str:
         line_str = line_to_string(line)
 
-    # `hug_power_op` only applies to lines with a power operator, so look for one
-    # once instead of letting each call scan the line just to bail out.
-    has_power_op = Preview.simplify_power_operator_hugging not in mode and any(
-        leaf.type == token.DOUBLESTAR for leaf in line.leaves
-    )
-    if has_power_op:
+    if Preview.simplify_power_operator_hugging in mode:
+        line_str_hugging_power_ops = line_str
+    else:
         # We need the line string when power operators are hugging to determine if we
         # should split the line. Default to line_str, if no power operator are present
         # on the line.
         line_str_hugging_power_ops = (
             _hugging_power_ops_line_to_string(line, features, mode) or line_str
         )
-    else:
-        line_str_hugging_power_ops = line_str
 
     ll = mode.line_length
     sn = mode.string_normalization
@@ -1074,7 +1069,7 @@ def transform_line(
             else:
                 transformers = [right_hand_split_with_omits]
 
-    if has_power_op:
+    if Preview.simplify_power_operator_hugging not in mode:
         # It's always safe to attempt hugging of power operations and pretty much every
         # line could match.
         transformers.append(hug_power_op)
@@ -2032,17 +2027,7 @@ def delimiter_split(
 
     last_non_comment_leaf = _get_last_non_comment_leaf(line)
     for leaf_idx, leaf in enumerate(line.leaves):
-        # Same as `yield from append_to_line(leaf)`, without creating a generator
-        # for every leaf.
-        try:
-            current_line.append_safe(leaf, preformatted=True)
-        except ValueError:
-            yield current_line
-
-            current_line = Line(
-                mode=line.mode, depth=line.depth, inside_brackets=line.inside_brackets
-            )
-            current_line.append(leaf)
+        yield from append_to_line(leaf)
 
         if id(leaf) in line.comments:
             previous_priority = leaf_idx > 0 and bt.delimiters.get(
