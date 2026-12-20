@@ -218,7 +218,13 @@ class Line:
     @property
     def is_chained_assignment(self) -> bool:
         """Is the line a chained assignment"""
-        return [leaf.type for leaf in self.leaves].count(token.EQUAL) > 1
+        seen_equal = False
+        for leaf in self.leaves:
+            if leaf.type == token.EQUAL:
+                if seen_equal:
+                    return True
+                seen_equal = True
+        return False
 
     @property
     def opens_block(self) -> bool:
@@ -547,18 +553,27 @@ class Line:
         indent = "    " * self.depth
         leaves = iter(self.leaves)
         first = next(leaves)
-        res = f"{first.prefix}{indent}{first.value}"
-        res += "".join(str(leaf) for leaf in leaves)
-        comments = list(itertools.chain.from_iterable(self.comments.values()))
-        if len(comments) > 1:
-            # Python only recognizes a `# type: ignore` at the start of a comment, so
-            # it has to come first when comments from several lines end up on one.
-            comments.sort(
-                key=lambda comment: not is_type_ignore_comment(comment, mode=self.mode)
-            )
-        res += "".join(str(comment) for comment in comments)
-
-        return res + "\n"
+        parts = [first.prefix, indent, first.value]
+        for leaf in leaves:
+            prefix = leaf.prefix
+            if prefix:
+                parts.append(prefix)
+            parts.append(leaf.value)
+        if self.comments:
+            comments = list(itertools.chain.from_iterable(self.comments.values()))
+            if len(comments) > 1:
+                # Python only recognizes a `# type: ignore` at the start of a comment,
+                # so it has to come first when comments from several lines end up on
+                # one.
+                comments.sort(
+                    key=lambda comment: not is_type_ignore_comment(
+                        comment, mode=self.mode
+                    )
+                )
+            for comment in comments:
+                parts.append(str(comment))
+        parts.append("\n")
+        return "".join(parts)
 
     def __bool__(self) -> bool:
         """Return True if the line has leaves or comments."""
