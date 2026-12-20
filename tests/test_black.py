@@ -45,7 +45,10 @@ from black.mode import Mode, Preview
 from black.output import color_diff, diff
 from black.parsing import ASTSafetyError, SourceASTParseError
 from black.report import Report
-from black.strings import lines_with_leading_tabs_expanded
+from black.strings import (
+    lines_with_leading_tabs_expanded,
+    normalize_string_quotes,
+)
 
 # Import other test classes
 from tests.util import (
@@ -322,6 +325,32 @@ def test_invalid_input_line_number_with_skipped_header(
 
     assert result.exit_code == 123
     assert f"cannot parse: {path}:3:4\n    y = )" in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("source", "location", "quoted_line"),
+    [
+        ("def f(:\n", "3:6", "def f(:"),
+        ("print(1\n", "3:7", "print(1"),
+        ("if x:\n", "4:0", "<line number missing in source>"),
+        ("x = [\\\n", "4:0", "<line number missing in source>"),
+    ],
+    ids=["parse-error", "token-error", "parse-error-at-eof", "token-error-at-eof"],
+)
+def test_invalid_input_error_quotes_the_right_line_after_a_form_feed(
+    tmp_path: Path, source: str, location: str, quoted_line: str
+) -> None:
+    # A form feed is not a line break, so it must not shift the quoted line.
+    path = tmp_path / "form_feed.py"
+    path.write_text("x = 1\n\f\n" + source, encoding="utf8")
+
+    result = BlackRunner().invoke(
+        black.main, ["--config", str(THIS_DIR / "empty.toml"), str(path)]
+    )
+
+    expected = f"error: cannot parse: {path}:{location}\n    {quoted_line}\n"
+    assert result.exit_code == 123
+    assert expected in result.stderr
 
 
 def test_form_feed_on_first_line_is_retained() -> None:
@@ -1880,6 +1909,26 @@ class BlackTestCase(BlackBaseTestCase):
         self.assertEqual(result.exit_code, 123)
         self.assertEqual(result.stdout_bytes, contents + b"\r\n")
 
+    @event_loop()
+    def test_stdin_with_file(self) -> None:
+        with cache_dir() as workspace:
+            path = workspace / "disk.py"
+            named = ["--stdin-filename", str(workspace / "buffer.py")]
+            args = ["--config", str(EMPTY_CONFIG), "--workers", "1", str(path), "-"]
+            for options, expected in (
+                ([], b"y = 2\n"),
+                (named, b"y = 2\n"),
+                ([*named, "--force-exclude", r"buffer\.py"], b"y=2\n"),
+            ):
+                with self.subTest(options=options):
+                    path.write_bytes(b"x=1\n")
+                    result = BlackRunner().invoke(
+                        black.main, [*args, *options], input=BytesIO(b"y=2\n")
+                    )
+                    self.assertEqual(result.exit_code, 0, result.stderr_bytes)
+                    self.assertEqual(result.stdout_bytes, expected)
+                    self.assertEqual(path.read_bytes(), b"x = 1\n")
+
     def test_force_excluded_stdin_is_echoed_unchanged(self) -> None:
         # Content passed through stdin for a file that `--force-exclude` excludes is
         # written back byte for byte, whatever its line endings or encoding.
@@ -3019,6 +3068,15 @@ class BlackTestCase(BlackBaseTestCase):
         assert lines_with_leading_tabs_expanded("\t\tx") == [f"{tab}{tab}x"]
         assert lines_with_leading_tabs_expanded("\tx\n  y") == [f"{tab}x", "  y"]
 
+    def test_normalize_string_quotes_interpolated_edge_cases(self) -> None:
+        # Escaped quotes inside replacement fields must not be stripped.
+        assert normalize_string_quotes(r"""f'{"\""}'""") == r"""f'{"\""}'"""
+        # Escaped braces with no replacement fields still normalize.
+        assert normalize_string_quotes(r"f'{{a}} \'b\''") == '''f"{{a}} 'b'"'''
+        # Malformed interpolated input returns unchanged rather than crashing.
+        assert normalize_string_quotes(r"f'\'{x:{{}}'") == r"f'\'{x:{{}}'"
+        assert normalize_string_quotes(r"f'a\'b' + {1}") == r"f'a\'b' + {1}"
+
     def test_carriage_return_edge_cases(self) -> None:
         # These tests are here instead of in the normal cases because
         # of git's newline normalization and because it's hard to
@@ -3069,6 +3127,28 @@ class BlackTestCase(BlackBaseTestCase):
                 after = docstring_value(formatted)
                 assert before == after, f"{line_break!r}: {source!r} -> {formatted!r}"
                 assert black.format_str(formatted, mode=black.FileMode()) == formatted
+
+    def test_docstring_line_ending_in_non_newline_line_break(self) -> None:
+        # At the end of a docstring line, these characters are trailing whitespace
+        # that Black strips. The AST safety check has to split the docstring into
+        # lines the same way, or it reports the result as not equivalent.
+        expected = 'def f():\n    """\n    a\n\n    b\n    """\n'
+        # Every character str.splitlines() breaks on apart from \r and \n.
+        for line_break in (
+            "\x0b",
+            "\x0c",
+            "\x1c",
+            "\x1d",
+            "\x1e",
+            "\x85",
+            "\u2028",
+            "\u2029",
+        ):
+            source = expected.replace("a\n\n", f"a{line_break}\n    {line_break}\n")
+            formatted = black.format_file_contents(
+                source, fast=False, mode=black.FileMode()
+            )
+            assert formatted == expected, f"{line_break!r}: {formatted!r}"
 
     def test_docstring_still_splits_on_real_line_breaks(self) -> None:
         # The counterpart to the test above: CR and CRLF *are* line breaks for
@@ -4227,6 +4307,21 @@ class TestFileCollection:
             src, expected, exclude=r"\.pyi$", extend_exclude=r"\.definitely_exclude"
         )
 
+    @pytest.mark.skipif(
+        sys.platform == "win32" or os.geteuid() == 0,
+        reason="needs POSIX permissions that apply to the current user",
+    )
+    def test_unreadable_directory_is_skipped(self, tmp_path: Path) -> None:
+        (tmp_path / "a.py").write_text("print('hello')\n", encoding="utf-8")
+        locked = tmp_path / "locked"
+        locked.mkdir()
+        (locked / "b.py").write_text("print('hello')\n", encoding="utf-8")
+        locked.chmod(0)
+        try:
+            assert_collected_sources([tmp_path], [tmp_path / "a.py"], root=tmp_path)
+        finally:
+            locked.chmod(0o755)
+
     @pytest.mark.incompatible_with_mypyc
     def test_symlinks(self) -> None:
         root = THIS_DIR.resolve()
@@ -4690,6 +4785,15 @@ class TestASTSafety(BlackBaseTestCase):
 
         self.check_ast_equivalence(
             'def foo(): return " x "', 'def foo(): return "x"', should_fail=True
+        )
+
+    def test_assert_equivalent_docstring_non_newline_line_break(self) -> None:
+        # A form feed doesn't end a line, so turning it into a newline changes the
+        # docstring (#5460).
+        self.check_ast_equivalence(
+            'def f():\n    """a\x0cb\n    c"""\n',
+            'def f():\n    """a\n    b\n        c"""\n',
+            should_fail=True,
         )
 
     def test_assert_equivalent_fstring(self) -> None:
