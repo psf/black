@@ -163,9 +163,13 @@ async def handle(
                 status=501, text="This server only supports protocol version 1"
             )
 
-        fast = False
-        if request.headers.get(FAST_OR_SAFE_HEADER, "safe") == "fast":
-            fast = True
+        fast_or_safe = request.headers.get(FAST_OR_SAFE_HEADER, "safe")
+        if fast_or_safe not in ("safe", "fast"):
+            return web.Response(
+                status=400,
+                text=f"Invalid value for {FAST_OR_SAFE_HEADER}: {fast_or_safe}",
+            )
+        fast = fast_or_safe == "fast"
         try:
             mode = parse_mode(request.headers)
         except HeaderError as e:
@@ -252,7 +256,9 @@ def parse_mode(headers: MultiMapping[str]) -> black.Mode:
     try:
         line_length = int(headers.get(LINE_LENGTH_HEADER, black.DEFAULT_LINE_LENGTH))
     except ValueError:
-        raise HeaderError("Invalid line length header value") from None
+        raise HeaderError(
+            f"Invalid value for {LINE_LENGTH_HEADER}: {headers.get(LINE_LENGTH_HEADER)}"
+        ) from None
     if line_length < 1:
         raise HeaderError(f"{LINE_LENGTH_HEADER} must be a positive integer")
 
