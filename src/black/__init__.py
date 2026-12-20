@@ -1490,7 +1490,7 @@ def _format_str_with_stability(
     if lines:
         lines = sanitized_lines(lines, src_contents)
         if not lines:
-            return src_contents, False  # Nothing to format
+            return src_contents, True  # Nothing to format
         # Keep the ranges exactly as the caller asked for them. `lines` is
         # narrowed below to follow the code through the first pass, but deciding
         # whether a dropped trailing blank line was selected has to be done
@@ -1511,7 +1511,7 @@ def _format_str_with_stability(
                 dst_contents = _restore_unselected_trailing_blank_lines(
                     src_contents, dst_contents, requested_lines
                 )
-                return dst_contents, False
+                return dst_contents, True
         try:
             second_pass = _format_str_once(dst_contents, mode=mode, lines=lines)
         except InvalidInput as exc:
