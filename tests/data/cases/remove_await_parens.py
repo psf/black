@@ -89,11 +89,12 @@ async def main():
     await (a[b])
     await (a[b ** c])
 
-# Keep brackets around an integer followed by an attribute access
+# Keep brackets around a number followed by an attribute access
 async def main():
     await (1).real
     await ((1).real)
     await (1_000).real
+    await (1.0).real
     await (1)[0]
 
 # output
@@ -202,9 +203,10 @@ async def main():
     await a[b**c]
 
 
-# Keep brackets around an integer followed by an attribute access
+# Keep brackets around a number followed by an attribute access
 async def main():
     await (1).real
     await (1).real
     await (1_000).real
+    await (1.0).real
     await 1[0]
