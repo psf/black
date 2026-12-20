@@ -211,7 +211,7 @@ def make_comment(content: str, mode: Mode) -> str:
         and is_type_comment_string("#" + content, mode=mode)
     ):
         type_part, value_part = content.split(":", 1)
-        content = type_part.strip() + ": " + value_part.strip()
+        content = f"{type_part.strip()}: {value_part.strip()}".rstrip()
 
     if content and content[0] not in COMMENT_EXCEPTIONS:
         content = " " + content
