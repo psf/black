@@ -502,11 +502,10 @@ class LenientChoice(click.Choice[str | None]):
     default=DEFAULT_INCLUDES,
     callback=validate_regex,
     help=(
-        "A regular expression that matches files and directories that should be"
-        " included on recursive searches. An empty value means all files are included"
-        " regardless of the name. Use forward slashes for directories on all platforms"
-        " (Windows, too). Overrides all exclusions, including from .gitignore and"
-        " command line options."
+        "A regular expression that selects files during recursive searches."
+        " Black applies it after exclusions from .gitignore and command line options."
+        " An empty value matches all remaining files. Use forward slashes for paths"
+        " on all platforms (Windows, too)."
     ),
     show_default=True,
 )
@@ -1203,20 +1202,22 @@ def format_stdin_to_stdout(
         return False
 
     finally:
-        src = header_str + src
-        dst = header_str + dst
         if write_back == WriteBack.YES:
+            dst = header_str + dst
             # Make sure there's a newline after the content. `_write_to_stdout()`
             # translates "\n" into `newline` itself, so append a bare "\n" here;
             # appending `newline` would write e.g. "\r\r\n" for CRLF input.
             if dst and dst[-1] != "\n" and dst[-1] != "\r":
                 dst += "\n"
             _write_to_stdout(dst, encoding=encoding, newline=newline)
-        elif write_back in (WriteBack.DIFF, WriteBack.COLOR_DIFF):
+        elif write_back in (WriteBack.DIFF, WriteBack.COLOR_DIFF) and src != dst:
             now = datetime.now(timezone.utc)
             src_name = f"STDIN\t{then}"
             dst_name = f"STDOUT\t{now}"
-            d = diff(src, dst, src_name, dst_name)
+            if mode.is_ipynb:
+                d = ipynb_diff(src, dst, src_name, dst_name)
+            else:
+                d = diff(header_str + src, header_str + dst, src_name, dst_name)
             if write_back == WriteBack.COLOR_DIFF:
                 d = color_diff(d)
             _write_to_stdout(
