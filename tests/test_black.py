@@ -305,6 +305,32 @@ def test_invalid_input_error_line_number_with_leading_blank_lines(
     )
 
 
+@pytest.mark.parametrize(
+    ("source", "location", "quoted_line"),
+    [
+        ("def f(:\n", "3:6", "def f(:"),
+        ("print(1\n", "3:7", "print(1"),
+        ("if x:\n", "4:0", "<line number missing in source>"),
+        ("x = [\\\n", "4:0", "<line number missing in source>"),
+    ],
+    ids=["parse-error", "token-error", "parse-error-at-eof", "token-error-at-eof"],
+)
+def test_invalid_input_error_quotes_the_right_line_after_a_form_feed(
+    tmp_path: Path, source: str, location: str, quoted_line: str
+) -> None:
+    # A form feed is not a line break, so it must not shift the quoted line.
+    path = tmp_path / "form_feed.py"
+    path.write_text("x = 1\n\f\n" + source, encoding="utf8")
+
+    result = BlackRunner().invoke(
+        black.main, ["--config", str(THIS_DIR / "empty.toml"), str(path)]
+    )
+
+    expected = f"error: cannot parse: {path}:{location}\n    {quoted_line}\n"
+    assert result.exit_code == 123
+    assert expected in result.stderr
+
+
 def test_form_feed_on_first_line_is_retained() -> None:
     # The parse tree keeps line 1, so a standalone form feed there survives (#4021).
     source = "\f\n\nprint ( 'a' )\n"
@@ -1942,12 +1968,27 @@ class BlackTestCase(BlackBaseTestCase):
         self.assertEqual(config["exclude"], r"\.pyi?$")
         self.assertEqual(config["include"], r"\.py?$")
 
-    def test_cli_rejects_non_table_config(self) -> None:
+    def test_cli_rejects_invalid_config_types(self) -> None:
         values = ('["--line-length", "88"]', '"line-length = 88"', "88", "false")
-        configs = [(f"[tool]\nblack = {value}\n", "tool.black") for value in values]
-        configs.append(("tool = 42\n", "tool"))
-        configs.append(("project = 42\n\n[tool.black]\nline-length = 88\n", "project"))
-        for contents, key in configs:
+        configs = [
+            (f"[tool]\nblack = {value}\n", "tool.black must be a table")
+            for value in values
+        ]
+        configs.extend([
+            ("tool = 42\n", "tool must be a table"),
+            (
+                "project = 42\n\n[tool.black]\nline-length = 88\n",
+                "project must be a table",
+            ),
+        ])
+        configs.extend(
+            (
+                f"[project]\nrequires-python = {value}\n",
+                "project.requires-python must be a string",
+            )
+            for value in ("3.14", "false", '[">=3.11"]', '{minimum = "3.11"}')
+        )
+        for contents, message in configs:
             for explicit_config in (True, False):
                 with self.subTest(contents=contents, explicit_config=explicit_config):
                     with TemporaryDirectory() as workspace:
@@ -1967,7 +2008,7 @@ class BlackTestCase(BlackBaseTestCase):
 
                         assert result.exit_code == 1
                         assert "Error reading configuration file" in result.stderr
-                        assert f"Config key {key} must be a table" in result.stderr
+                        assert f"Config key {message}" in result.stderr
                         assert source.read_text(encoding="utf-8") == "x=1\n"
 
     def test_cli_skips_non_table_tool_during_config_discovery(self) -> None:
@@ -3035,6 +3076,28 @@ class BlackTestCase(BlackBaseTestCase):
                 after = docstring_value(formatted)
                 assert before == after, f"{line_break!r}: {source!r} -> {formatted!r}"
                 assert black.format_str(formatted, mode=black.FileMode()) == formatted
+
+    def test_docstring_line_ending_in_non_newline_line_break(self) -> None:
+        # At the end of a docstring line, these characters are trailing whitespace
+        # that Black strips. The AST safety check has to split the docstring into
+        # lines the same way, or it reports the result as not equivalent.
+        expected = 'def f():\n    """\n    a\n\n    b\n    """\n'
+        # Every character str.splitlines() breaks on apart from \r and \n.
+        for line_break in (
+            "\x0b",
+            "\x0c",
+            "\x1c",
+            "\x1d",
+            "\x1e",
+            "\x85",
+            "\u2028",
+            "\u2029",
+        ):
+            source = expected.replace("a\n\n", f"a{line_break}\n    {line_break}\n")
+            formatted = black.format_file_contents(
+                source, fast=False, mode=black.FileMode()
+            )
+            assert formatted == expected, f"{line_break!r}: {formatted!r}"
 
     def test_docstring_still_splits_on_real_line_breaks(self) -> None:
         # The counterpart to the test above: CR and CRLF *are* line breaks for
@@ -4193,6 +4256,21 @@ class TestFileCollection:
             src, expected, exclude=r"\.pyi$", extend_exclude=r"\.definitely_exclude"
         )
 
+    @pytest.mark.skipif(
+        sys.platform == "win32" or os.geteuid() == 0,
+        reason="needs POSIX permissions that apply to the current user",
+    )
+    def test_unreadable_directory_is_skipped(self, tmp_path: Path) -> None:
+        (tmp_path / "a.py").write_text("print('hello')\n", encoding="utf-8")
+        locked = tmp_path / "locked"
+        locked.mkdir()
+        (locked / "b.py").write_text("print('hello')\n", encoding="utf-8")
+        locked.chmod(0)
+        try:
+            assert_collected_sources([tmp_path], [tmp_path / "a.py"], root=tmp_path)
+        finally:
+            locked.chmod(0o755)
+
     @pytest.mark.incompatible_with_mypyc
     def test_symlinks(self) -> None:
         root = THIS_DIR.resolve()
@@ -4351,6 +4429,31 @@ class TestFileCollection:
                     root=root,
                     force_exclude=r"^/generated/",
                     expected=["../other/ok.py"],
+                )
+
+    def test_get_sources_force_exclude_explicit_directory(self) -> None:
+        # A directory passed explicitly is excluded when the pattern matches the
+        # directory itself, not only the files in it.
+        with TemporaryDirectory() as tempdir:
+            root = Path(tempdir).resolve()
+            (root / "pyproject.toml").write_text("[tool.black]", encoding="utf-8")
+            (root / "generated").mkdir()
+            (root / "generated" / "gen.py").write_text("x = 1", encoding="utf-8")
+            (root / "src").mkdir()
+            (root / "src" / "ok.py").write_text("x = 1", encoding="utf-8")
+
+            with change_directory(root):
+                assert_collected_sources(
+                    src=["generated", "src"],
+                    root=root,
+                    force_exclude=r"^/generated/$",
+                    expected=[root / "src" / "ok.py"],
+                )
+                assert_collected_sources(
+                    src=["."],
+                    root=root,
+                    force_exclude=r"^/generated/$",
+                    expected=[root / "src" / "ok.py"],
                 )
 
     def test_get_sources_parent_dir_path_through_symlink(self) -> None:
@@ -4683,6 +4786,15 @@ class TestASTSafety(BlackBaseTestCase):
 
         self.check_ast_equivalence(
             'def foo(): return " x "', 'def foo(): return "x"', should_fail=True
+        )
+
+    def test_assert_equivalent_docstring_non_newline_line_break(self) -> None:
+        # A form feed doesn't end a line, so turning it into a newline changes the
+        # docstring (#5460).
+        self.check_ast_equivalence(
+            'def f():\n    """a\x0cb\n    c"""\n',
+            'def f():\n    """a\n    b\n        c"""\n',
+            should_fail=True,
         )
 
     def test_assert_equivalent_fstring(self) -> None:
