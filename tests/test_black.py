@@ -2550,6 +2550,31 @@ class BlackTestCase(BlackBaseTestCase):
                 black.files.find_user_pyproject_toml(), fallback_user_config.resolve()
             )
 
+    def test_find_user_pyproject_toml_xdg_fallback_when_empty(self) -> None:
+        self.addCleanup(black.files.find_user_pyproject_toml.cache_clear)
+        self.addCleanup(black.files._cached_resolve.cache_clear)
+        fallback_user_config = (Path("~/.config").expanduser() / "black").resolve()
+
+        with patch("black.files.sys.platform", "linux"):
+            with patch.dict("os.environ", {"XDG_CONFIG_HOME": ""}):
+                black.files.find_user_pyproject_toml.cache_clear()
+                self.assertEqual(
+                    black.files.find_user_pyproject_toml(), fallback_user_config
+                )
+
+            with patch.dict("os.environ"):
+                os.environ.pop("XDG_CONFIG_HOME", None)
+                black.files.find_user_pyproject_toml.cache_clear()
+                self.assertEqual(
+                    black.files.find_user_pyproject_toml(), fallback_user_config
+                )
+
+            with TemporaryDirectory() as workspace:
+                expected = (Path(workspace) / "black").resolve()
+                with patch.dict("os.environ", {"XDG_CONFIG_HOME": workspace}):
+                    black.files.find_user_pyproject_toml.cache_clear()
+                    self.assertEqual(black.files.find_user_pyproject_toml(), expected)
+
     def test_find_user_pyproject_toml_windows(self) -> None:
         if system() != "Windows":
             return
