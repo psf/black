@@ -813,11 +813,23 @@ def main(
         except GitIgnorePatternError:
             ctx.exit(1)
 
+        if lines and len(sources) > 1:
+            err("Cannot use --line-ranges to format multiple files.")
+            ctx.exit(1)
+
+        if "-" in src:
+            stdin_path = _stdin_path(stdin_filename)
+            if stdin_path not in sources:
+                if write_back is WriteBack.YES:
+                    _echo_stdin_unchanged()
+            elif len(sources) > 1:
+                # Workers can only read files. Format stdin in the parent process.
+                sources.remove(stdin_path)
+                reformat_one(stdin_path, fast, write_back, mode, report)
+
         if not sources:
             if verbose or not quiet:
                 out("No Python files are present to be formatted. Nothing to do 😴")
-            if "-" in src and write_back is WriteBack.YES:
-                _echo_stdin_unchanged()
             if "GITHUB_OUTPUT" in os.environ:
                 report.write_github_outputs(Path(os.environ["GITHUB_OUTPUT"]))
             ctx.exit(0)
@@ -842,9 +854,6 @@ def main(
         else:
             from black.concurrency import reformat_many
 
-            if lines:
-                err("Cannot use --line-ranges to format multiple files.")
-                ctx.exit(1)
             reformat_many(
                 sources=sources,
                 fast=fast,
@@ -865,6 +874,12 @@ def main(
     if "GITHUB_OUTPUT" in os.environ:
         report.write_github_outputs(Path(os.environ["GITHUB_OUTPUT"]))
     ctx.exit(report.return_code)
+
+
+def _stdin_path(stdin_filename: str | None) -> Path:
+    if stdin_filename:
+        return Path(f"{STDIN_PLACEHOLDER}{Path(stdin_filename)}")
+    return Path("-")
 
 
 def get_sources(
@@ -931,7 +946,7 @@ def get_sources(
                 continue
 
             if is_stdin:
-                path = Path(f"{STDIN_PLACEHOLDER}{path}")
+                path = _stdin_path(stdin_filename)
 
             if path.suffix == ".ipynb" and not jupyter_dependencies_are_installed(
                 warn=verbose or not quiet

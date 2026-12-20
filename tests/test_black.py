@@ -1890,6 +1890,26 @@ class BlackTestCase(BlackBaseTestCase):
         self.assertEqual(result.exit_code, 123)
         self.assertEqual(result.stdout_bytes, contents + b"\r\n")
 
+    @event_loop()
+    def test_stdin_with_file(self) -> None:
+        with cache_dir() as workspace:
+            path = workspace / "disk.py"
+            named = ["--stdin-filename", str(workspace / "buffer.py")]
+            args = ["--config", str(EMPTY_CONFIG), "--workers", "1", str(path), "-"]
+            for options, expected in (
+                ([], b"y = 2\n"),
+                (named, b"y = 2\n"),
+                ([*named, "--force-exclude", r"buffer\.py"], b"y=2\n"),
+            ):
+                with self.subTest(options=options):
+                    path.write_bytes(b"x=1\n")
+                    result = BlackRunner().invoke(
+                        black.main, [*args, *options], input=BytesIO(b"y=2\n")
+                    )
+                    self.assertEqual(result.exit_code, 0, result.stderr_bytes)
+                    self.assertEqual(result.stdout_bytes, expected)
+                    self.assertEqual(path.read_bytes(), b"x = 1\n")
+
     def test_force_excluded_stdin_is_echoed_unchanged(self) -> None:
         # Content passed through stdin for a file that `--force-exclude` excludes is
         # written back byte for byte, whatever its line endings or encoding.
