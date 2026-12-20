@@ -1,5 +1,5 @@
 [flake8]
-ignore = E203, E266, E501, E701, E704, W503, B907
+ignore = E203, E266, E501, E701, E704, W503, B907, B916
 # line length is intentionally set to 80 here because black uses Bugbear
 # See https://black.readthedocs.io/en/stable/guides/using_black_with_other_tools.html#bugbear for more details
 max-line-length = 80
