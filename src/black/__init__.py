@@ -502,11 +502,10 @@ class LenientChoice(click.Choice[str | None]):
     default=DEFAULT_INCLUDES,
     callback=validate_regex,
     help=(
-        "A regular expression that matches files and directories that should be"
-        " included on recursive searches. An empty value means all files are included"
-        " regardless of the name. Use forward slashes for directories on all platforms"
-        " (Windows, too). Overrides all exclusions, including from .gitignore and"
-        " command line options."
+        "A regular expression that selects files during recursive searches."
+        " Black applies it after exclusions from .gitignore and command line options."
+        " An empty value matches all remaining files. Use forward slashes for paths"
+        " on all platforms (Windows, too)."
     ),
     show_default=True,
 )
@@ -814,11 +813,23 @@ def main(
         except GitIgnorePatternError:
             ctx.exit(1)
 
+        if lines and len(sources) > 1:
+            err("Cannot use --line-ranges to format multiple files.")
+            ctx.exit(1)
+
+        if "-" in src:
+            stdin_path = _stdin_path(stdin_filename)
+            if stdin_path not in sources:
+                if write_back is WriteBack.YES:
+                    _echo_stdin_unchanged()
+            elif len(sources) > 1:
+                # Workers can only read files. Format stdin in the parent process.
+                sources.remove(stdin_path)
+                reformat_one(stdin_path, fast, write_back, mode, report)
+
         if not sources:
             if verbose or not quiet:
                 out("No Python files are present to be formatted. Nothing to do 😴")
-            if "-" in src and write_back is WriteBack.YES:
-                _echo_stdin_unchanged()
             if "GITHUB_OUTPUT" in os.environ:
                 report.write_github_outputs(Path(os.environ["GITHUB_OUTPUT"]))
             ctx.exit(0)
@@ -843,9 +854,6 @@ def main(
         else:
             from black.concurrency import reformat_many
 
-            if lines:
-                err("Cannot use --line-ranges to format multiple files.")
-                ctx.exit(1)
             reformat_many(
                 sources=sources,
                 fast=fast,
@@ -866,6 +874,12 @@ def main(
     if "GITHUB_OUTPUT" in os.environ:
         report.write_github_outputs(Path(os.environ["GITHUB_OUTPUT"]))
     ctx.exit(report.return_code)
+
+
+def _stdin_path(stdin_filename: str | None) -> Path:
+    if stdin_filename:
+        return Path(f"{STDIN_PLACEHOLDER}{Path(stdin_filename)}")
+    return Path("-")
 
 
 def get_sources(
@@ -932,7 +946,7 @@ def get_sources(
                 continue
 
             if is_stdin:
-                path = Path(f"{STDIN_PLACEHOLDER}{path}")
+                path = _stdin_path(stdin_filename)
 
             if path.suffix == ".ipynb" and not jupyter_dependencies_are_installed(
                 warn=verbose or not quiet
@@ -1203,20 +1217,22 @@ def format_stdin_to_stdout(
         return False
 
     finally:
-        src = header_str + src
-        dst = header_str + dst
         if write_back == WriteBack.YES:
+            dst = header_str + dst
             # Make sure there's a newline after the content. `_write_to_stdout()`
             # translates "\n" into `newline` itself, so append a bare "\n" here;
             # appending `newline` would write e.g. "\r\r\n" for CRLF input.
             if dst and dst[-1] != "\n" and dst[-1] != "\r":
                 dst += "\n"
             _write_to_stdout(dst, encoding=encoding, newline=newline)
-        elif write_back in (WriteBack.DIFF, WriteBack.COLOR_DIFF):
+        elif write_back in (WriteBack.DIFF, WriteBack.COLOR_DIFF) and src != dst:
             now = datetime.now(timezone.utc)
             src_name = f"STDIN\t{then}"
             dst_name = f"STDOUT\t{now}"
-            d = diff(src, dst, src_name, dst_name)
+            if mode.is_ipynb:
+                d = ipynb_diff(src, dst, src_name, dst_name)
+            else:
+                d = diff(header_str + src, header_str + dst, src_name, dst_name)
             if write_back == WriteBack.COLOR_DIFF:
                 d = color_diff(d)
             _write_to_stdout(

@@ -120,7 +120,7 @@
     },
     "include": {
       "type": "string",
-      "description": "A regular expression that matches files and directories that should be included on recursive searches. An empty value means all files are included regardless of the name. Use forward slashes for directories on all platforms (Windows, too). Overrides all exclusions, including from .gitignore and command line options.",
+      "description": "A regular expression that selects files during recursive searches. Black applies it after exclusions from .gitignore and command line options. An empty value matches all remaining files. Use forward slashes for paths on all platforms (Windows, too).",
       "default": "(\\.pyi?|\\.ipynb)$"
     },
     "workers": {
