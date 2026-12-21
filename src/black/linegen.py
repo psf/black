@@ -296,18 +296,10 @@ class LineGenerator(Visitor[Line]):
                     # Allow parens around the value if otherwise the key would split
                     key and max_delimiter_priority(key.children) > 0
                 ):
-                    while (
-                        child
-                        and len(child.children) == 3
-                        and is_lpar_token(child.children[0])
-                        and is_rpar_token(child.children[-1])
-                        # Only look through invisible parens; visible ones here
-                        # are required (e.g. around a tuple, walrus or `yield`)
-                        and not child.children[0].value
-                    ):
-                        child = child.children[1]
-
-                    wrap_in_parentheses(node, child, visible=False, index=i)
+                    # Parens made invisible above already wrap the value. Replacing
+                    # them with new ones would drop the comments in their prefixes.
+                    if not is_atom_with_invisible_parens(child):
+                        wrap_in_parentheses(node, child, visible=False, index=i)
 
         yield from self.visit_default(node)
 
