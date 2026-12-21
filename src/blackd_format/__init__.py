@@ -89,6 +89,8 @@ def request_format(
         with urllib.request.urlopen(request, timeout=timeout) as response:
             if response.status == 204:
                 return None
+            if response.status != 200:
+                raise BlackdError(f"blackd returned unexpected HTTP {response.status}")
             formatted: bytes = response.read()
             return formatted
     except urllib.error.HTTPError as e:
