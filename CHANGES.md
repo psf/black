@@ -11,7 +11,6 @@
 
 Introduces the 2027 stable style (#5790), stabilizing the following changes:
 
-
 The following changes were not in any previous stable release:
 
 - Bump build dependency `wcwidth` to `0.9.6` with improved string length data, including
