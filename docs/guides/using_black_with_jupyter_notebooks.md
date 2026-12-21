@@ -113,7 +113,7 @@ Simply replace the `black` hook with `black-jupyter`.
 ```yaml
 repos:
   - repo: https://github.com/psf/black-pre-commit-mirror
-    rev: 26.12.0
+    rev: 27.1.0
     hooks:
       - id: black-jupyter
         language_version: python3.11
