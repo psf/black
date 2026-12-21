@@ -43,6 +43,8 @@
   when the pattern matches only the directory, like `^/generated/$` (#5833)
 - Skip subdirectories that cannot be read during file discovery instead of crashing with
   a `PermissionError` (#5897)
+- Fix target version inference from `requires-python` for exclusive `>` specifiers
+  without a patch component, such as `>3.7` (#5912)
 
 ### Packaging
 
