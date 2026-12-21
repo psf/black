@@ -734,7 +734,7 @@ def test_empty_ipynb_diff_from_stdin() -> None:
         main, ["-", "--ipynb", "--diff", f"--config={EMPTY_CONFIG}"], input=""
     )
     assert result.exit_code == 0
-    assert result.stdout == ""
+    assert result.output.startswith("All done!")
 
 
 def test_ipynb_diff_with_no_change() -> None:
