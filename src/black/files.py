@@ -234,9 +234,9 @@ def strip_specifier_set(specifier_set: SpecifierSet) -> SpecifierSet:
             specifiers.append(stripped)
         elif s.operator == ">":
             version = Version(s.version)
-            if len(version.release) > 2:
-                s = Specifier(f">={version.major}.{version.minor}")
-            specifiers.append(s)
+            # In PEP 440, trailing zeros are implicit (e.g. >3.7 == >3.7.0),
+            # so patch releases like 3.7.1 match >3.7.
+            specifiers.append(Specifier(f">={version.major}.{version.minor}"))
         else:
             specifiers.append(s)
 
