@@ -6,6 +6,7 @@ import dataclasses
 import re
 import secrets
 import string
+import warnings
 from collections.abc import Collection
 from functools import lru_cache
 from importlib.util import find_spec
@@ -161,6 +162,14 @@ def put_trailing_semicolon_back(src: str, has_trailing_semicolon: bool) -> str:
     return str(tokens_to_src(tokens))
 
 
+def _parse_cell(src: str) -> ast.Module:
+    """Parse `src`, ignoring warnings such as for invalid escape sequences."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", SyntaxWarning)
+        warnings.simplefilter("ignore", DeprecationWarning)
+        return ast.parse(src)
+
+
 def mask_cell(src: str) -> tuple[str, list[Replacement]]:
     """Mask IPython magics so content becomes parseable Python code.
 
@@ -178,7 +187,7 @@ def mask_cell(src: str) -> tuple[str, list[Replacement]]:
     """
     replacements: list[Replacement] = []
     try:
-        ast.parse(src)
+        _parse_cell(src)
     except SyntaxError:
         # Might have IPython magics, will process below.
         pass
@@ -269,7 +278,7 @@ def replace_cell_magics(src: str) -> tuple[str, list[Replacement]]:
     """
     replacements: list[Replacement] = []
 
-    tree = ast.parse(src)
+    tree = _parse_cell(src)
 
     cell_magic_finder = CellMagicFinder()
     cell_magic_finder.visit(tree)
@@ -302,7 +311,7 @@ def replace_magics(src: str) -> tuple[str, list[Replacement]]:
     replacements = []
     existing_tokens: set[str] = set()
     magic_finder = MagicFinder()
-    magic_finder.visit(ast.parse(src))
+    magic_finder.visit(_parse_cell(src))
     new_srcs = []
     for i, line in enumerate(src.split("\n"), start=1):
         if i in magic_finder.magics:

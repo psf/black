@@ -1,6 +1,7 @@
 import json
 import pathlib
 import re
+import warnings
 from contextlib import AbstractContextManager
 from contextlib import ExitStack as does_not_raise
 from dataclasses import replace
@@ -497,6 +498,22 @@ def test_cell_magic_with_invalid_body() -> None:
 def test_cell_that_cant_be_tokenized_noop(src: str) -> None:
     with pytest.raises(NothingChanged):
         format_cell(src, fast=True, mode=JUPYTER_MODE)
+
+
+@pytest.mark.parametrize(
+    "src, expected",
+    (
+        ('x="\\s"', 'x = "\\s"'),
+        ('%matplotlib inline\nx="\\s"', '%matplotlib inline\nx = "\\s"'),
+        ('%%time\nx="\\s"', '%%time\nx = "\\s"'),
+    ),
+)
+def test_invalid_escape_sequence_does_not_warn(src: str, expected: str) -> None:
+    with warnings.catch_warnings(record=True) as shown:
+        warnings.simplefilter("always")
+        result = format_cell(src, fast=False, mode=JUPYTER_MODE)
+    assert result == expected
+    assert not shown
 
 
 def test_empty_cell() -> None:
