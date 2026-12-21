@@ -3043,7 +3043,8 @@ def _is_atom_multiline(node: LN, *, ignore_trailing_comments: bool = False) -> b
 
     With `ignore_trailing_comments`, a newline that only ends a comment trailing
     the previous token does not count: Black may move that comment out of the
-    brackets, and the next pass would then see a one-line atom.
+    brackets, and the next pass would then see a one-line atom. A comment on its own
+    line before the closing bracket does count, since it always stays on its own line.
     """
     if not isinstance(node, Node) or len(node.children) < 3:
         return False
@@ -3058,6 +3059,10 @@ def _is_atom_multiline(node: LN, *, ignore_trailing_comments: bool = False) -> b
                 if first_line.lstrip().startswith("#") and "\n" not in rest:
                     continue
             return True
+
+    if ignore_trailing_comments:
+        _, *own_lines = node.children[-1].prefix.split("\n")
+        return any(line.lstrip().startswith("#") for line in own_lines)
 
     return False
 

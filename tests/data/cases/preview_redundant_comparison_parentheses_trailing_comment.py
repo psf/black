@@ -18,6 +18,23 @@ assert (
     value
 ) is not other
 
+# A comment on its own line before the closing paren does.
+if value == (  # comment
+    other
+    # comment
+):
+    pass
+
+assert (value  # comment
+) == (other
+# comment
+)
+
+assert (
+    value  # comment
+    # comment
+) is not other
+
 # output
 # A comment right after the opening paren does not make the operand multiline:
 # Black can move it out of the parens, so the next pass would remove them.
@@ -44,4 +61,21 @@ assert (  # comment
 assert (
     # comment
     value
+) is not other
+
+# A comment on its own line before the closing paren does.
+if value == (  # comment
+    other
+    # comment
+):
+    pass
+
+assert value == (  # comment
+    other
+    # comment
+)
+
+assert (
+    value  # comment
+    # comment
 ) is not other
