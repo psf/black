@@ -41,13 +41,15 @@ func({
     "long long long long line",
     "long long long long long line",
 })
-func({{
-    "long line",
-    "long long line",
-    "long long long line",
-    "long long long long line",
-    "long long long long long line",
-}})
+func({
+    {
+        "long line",
+        "long long line",
+        "long long long line",
+        "long long long long line",
+        "long long long long long line",
+    }
+})
 func((
     "long line",
     "long long line",
@@ -55,20 +57,24 @@ func((
     "long long long long line",
     "long long long long long line",
 ))
-func(((
-    "long line",
-    "long long line",
-    "long long long line",
-    "long long long long line",
-    "long long long long long line",
-)))
-func([[
-    "long line",
-    "long long line",
-    "long long long line",
-    "long long long long line",
-    "long long long long long line",
-]])
+func((
+    (
+        "long line",
+        "long long line",
+        "long long long line",
+        "long long long long line",
+        "long long long long long line",
+    )
+))
+func([
+    [
+        "long line",
+        "long long line",
+        "long long long line",
+        "long long long long line",
+        "long long long long long line",
+    ]
+])
 
 
 # Do not hug if the argument fits on a single line.
@@ -97,10 +103,12 @@ array = [
     ["fit line", "fit line", "fit line", "fit line", "fit line", "fit line", "fit line"]
 ]
 
-nested_array = [[[
-    "long line",
-    "long long line",
-    "long long long line",
-    "long long long long line",
-    "long long long long long line",
-]]]
+nested_array = [[
+    [
+        "long line",
+        "long long line",
+        "long long long line",
+        "long long long long line",
+        "long long long long long line",
+    ]
+]]
