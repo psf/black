@@ -48,6 +48,7 @@ from blib2to3.pgen2.token import (
     NL,
     NUMBER,
     OP,
+    QUESTION,
     STRING,
     TSTRING_END,
     TSTRING_MIDDLE,
@@ -57,6 +58,8 @@ from blib2to3.pgen2.token import (
 
 __author__ = "Ka-Ping Yee <ping@lfw.org>"
 __credits__ = "GvR, ESR, Tim Peters, Thomas Wouters, Fred Drake, Skip Montanaro"
+
+import re
 
 import pytokens
 from pytokens import TokenType
@@ -115,6 +118,10 @@ _STMT_KEEP_TOKENS: Final = {TokenType.comment, TokenType.nl}
 
 
 class TokenError(Exception): ...
+
+
+# The `?` of Cython's `except? -1`
+EXCEPT_QUESTION_RE = re.compile(r"(\bexcept[ \t]*)\?")
 
 
 def transform_whitespace(
@@ -185,8 +192,15 @@ def tokenize(source: str, grammar: Grammar | None = None) -> Iterator[TokenInfo]
     tt_op = TokenType.op
     tt_nl = TokenType.nl
 
+    # pytokens cannot tokenize `?`. In a grammar that has it (Cython's), tokenize a copy
+    # of the source with `~` in its place, which splits the line the same way, and take
+    # the text of the tokens from the source itself.
+    tokenizer_source = source
+    if grammar is not None and QUESTION in grammar.tokens and "?" in source:
+        tokenizer_source = EXCEPT_QUESTION_RE.sub(r"\1~", source)
+
     try:
-        for token in pytokens.tokenize(source):
+        for token in pytokens.tokenize(tokenizer_source):
             ttype = token.type
             if ttype is tt_whitespace:
                 token = transform_whitespace(

@@ -74,7 +74,8 @@ BANG: Final = 64
 TSTRING_START: Final = 65
 TSTRING_MIDDLE: Final = 66
 TSTRING_END: Final = 67
-N_TOKENS: Final = 68
+QUESTION: Final = 68
+N_TOKENS: Final = 69
 NT_OFFSET: Final = 256
 # --end constants--
 
