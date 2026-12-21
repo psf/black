@@ -47,6 +47,7 @@
   when the pattern matches only the directory, like `^/generated/$` (#5833)
 - Skip subdirectories that cannot be read during file discovery instead of crashing with
   a `PermissionError` (#5897)
+- Honor `--skip-source-first-line` when formatting a string with `--code` (#5914)
 
 ### Packaging
 

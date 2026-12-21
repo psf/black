@@ -1207,6 +1207,10 @@ def format_stdin_to_stdout(
             header_str = header_str[: -len(newline)] + "\n"
     else:
         src, encoding, newline = content, "utf-8", "\n"
+        if mode.skip_source_first_line:
+            stream = io.StringIO(content, newline="")
+            header_str = stream.readline()
+            src = stream.read()
 
     dst = src
     try:
