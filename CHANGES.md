@@ -84,6 +84,8 @@
 
 <!-- Changes to Blackd -->
 
+- Prevent `blackd-format` from overwriting input files when the server returns an
+  unexpected successful HTTP status (#5908)
 - Reject non-positive and non-finite `blackd-format --timeout` values before sending
   requests (#5869)
 - Preserve CRLF line endings in `blackd-format --diff` output on Windows (#5814)
