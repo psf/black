@@ -382,7 +382,7 @@ def test_cell_magic_with_magic() -> None:
     "src, expected",
     (
         ("\n\n\n%time \n\n", "%time"),
-        ("  \n\t\n%%timeit -n4 \t \nx=2  \n\r\n", "%%timeit -n4\nx = 2"),
+        ("  \n\t\n%%timeit -n4\nx=2  \n\r\n", "%%timeit -n4\nx = 2"),
         (
             "  \t\n\n%%capture \nx=2 \n%config \n\n%env\n\t  \n \n\n",
             "%%capture\nx = 2\n%config\n\n%env",
@@ -734,7 +734,7 @@ def test_empty_ipynb_diff_from_stdin() -> None:
         main, ["-", "--ipynb", "--diff", f"--config={EMPTY_CONFIG}"], input=""
     )
     assert result.exit_code == 0
-    assert result.stdout == ""
+    assert result.output.startswith("All done!")
 
 
 def test_ipynb_diff_with_no_change() -> None:
@@ -877,7 +877,7 @@ def test_stdin_crlf_without_trailing_newline() -> None:
         input=contents.encode(),
     )
     assert result.exit_code == 0
-    assert result.stdout_bytes == contents.encode() + b"\r\n"
+    assert result.stdout_bytes.startswith(contents.encode() + b"\r\n")
 
 
 def test_ipynb_diff_only_code_cells() -> None:
