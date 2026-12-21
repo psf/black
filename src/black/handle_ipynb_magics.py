@@ -30,6 +30,10 @@ TOKENS_TO_IGNORE = frozenset((
     "UNIMPORTANT_WS",
     "ESCAPED_NL",
 ))
+TOKENS_INVALID_BEFORE_SEMICOLON = TOKENS_TO_IGNORE | frozenset((
+    "ENCODING",
+    "INDENT",
+))
 PYTHON_CELL_MAGICS = frozenset((
     "capture",
     "prun",
@@ -113,8 +117,20 @@ def remove_trailing_semicolon(src: str) -> tuple[str, bool]:
         if token.name in TOKENS_TO_IGNORE:
             continue
         if token.name == "OP" and token.src == ";":
-            del tokens[idx]
-            trailing_semicolon = True
+            # Only strip a semicolon that terminates a statement on the same
+            # logical line; a standalone `;` or double `;;` is invalid syntax
+            # and must stay intact so `format_cell()` skips the cell instead of
+            # crashing on reinstatement or mutating invalid code.
+            for prev_idx in range(idx - 1, -1, -1):
+                prev = tokens[prev_idx]
+                if prev.name in ("UNIMPORTANT_WS", "ESCAPED_NL"):
+                    continue
+                if prev.name not in TOKENS_INVALID_BEFORE_SEMICOLON and not (
+                    prev.name == "OP" and prev.src == ";"
+                ):
+                    del tokens[idx]
+                    trailing_semicolon = True
+                break
         break
     if not trailing_semicolon:
         return src, False
