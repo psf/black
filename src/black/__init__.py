@@ -283,7 +283,7 @@ def validate_regex(
         raise click.BadParameter(f"Not a valid regular expression: {e}") from None
 
 
-class LenientChoice(click.Choice[str | None]):
+class LenientChoice(click.Choice):  # type: ignore[type-arg]
     """
     Silently ignores invalid parameters while passing through valid ones. Allows the
     schema to only list UNSTABLE_FEATURES, while the CLI still accepts any Feature.
@@ -291,7 +291,7 @@ class LenientChoice(click.Choice[str | None]):
 
     def convert(
         self, value: Any, param: click.Parameter | None, ctx: click.Context | None
-    ) -> str | None:
+    ) -> Any:
         try:
             return super().convert(value, param, ctx)
         except click.BadParameter:

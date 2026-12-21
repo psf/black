@@ -2445,7 +2445,7 @@ class BlackTestCase(BlackBaseTestCase):
                     [str(project1), str(project2), *args],
                     catch_exceptions=False,
                 )
-                return result.exit_code, result.output
+                return result.exit_code, result.stderr
 
             exit_code, output = invoke([])
             assert exit_code == 0, output
@@ -2650,7 +2650,7 @@ class BlackTestCase(BlackBaseTestCase):
             args = ["--safe", "--code", code]
             result = BlackRunner().invoke(black.main, args)
 
-            assert error_msg == result.output
+            assert error_msg == result.stdout + result.stderr
             assert result.exit_code == 123
 
     def test_code_option_fast(self) -> None:
@@ -3526,7 +3526,7 @@ class TestCaching:
                 cmd.append("--color")
             result = BlackRunner().invoke(black.main, cmd)
             assert result.exit_code == 0
-            assert "1 file would be left unchanged" in result.output
+            assert "1 file would be left unchanged" in result.stderr
             assert "@@" not in result.output
 
     @pytest.mark.parametrize("color", [False, True], ids=["no-color", "with-color"])
@@ -3549,7 +3549,7 @@ class TestCaching:
             result = BlackRunner().invoke(black.main, cmd)
             assert result.exit_code == 0
             expected = "1 file would be reformatted, 1 file would be left unchanged."
-            assert expected in result.output
+            assert expected in result.stderr
             cache = black.Cache.read(mode, workspace)
             assert not cache.is_changed(one)
             assert cache.is_changed(two)
