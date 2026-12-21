@@ -36,6 +36,8 @@
   splitting (#5817)
 - Fix crash on a comparison operand whose opening parenthesis is followed by a comment
   (#5910)
+- Fix crash and extra parentheses on a comparison operand with a comment on its own line
+  before the closing parenthesis (#5916)
 
 ### Configuration
 
