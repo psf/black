@@ -1204,6 +1204,11 @@ class BaseStringSplitter(StringTransformer, CustomSplitMapMixin):
                     end = end_idx
                     break
             else:
+                prefix = get_string_prefix(string).lower()
+                if "r" in prefix or "b" in prefix:
+                    # Raw and bytes literals have no named escapes, so there a \N
+                    # does not have to be followed by a "}".
+                    return
                 # malformed nameescape expression?
                 # should have been detected by AST parsing earlier...
                 raise RuntimeError(f"{self.__class__.__name__} LOGIC ERROR!")
