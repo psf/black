@@ -34,6 +34,8 @@
   contains a magic trailing comma (#5837)
 - Don't wrap long dictionary values in parentheses if it introduces another level of
   splitting (#5817)
+- Fix crash on a comparison operand whose opening parenthesis is followed by a comment
+  (#5910)
 
 ### Configuration
 
