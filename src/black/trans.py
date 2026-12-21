@@ -1818,8 +1818,12 @@ class StringSplitter(BaseStringSplitter, CustomSplitMapMixin):
                     count_chars_in_width(rest_value, max_break_width)
                     - string_op_leaves_length
                 )
-                maybe_break_idx = self._get_break_idx(
-                    rest_value, max_bidx, has_named_escape
+                # The string operator (e.g. `+` or `%`) can take up all of the
+                # room on the line, in which case there is no index to break at.
+                maybe_break_idx = (
+                    self._get_break_idx(rest_value, max_bidx, has_named_escape)
+                    if max_bidx >= 0
+                    else None
                 )
                 if maybe_break_idx is None:
                     # If we are unable to algorithmically determine a good split
