@@ -646,6 +646,21 @@ class BlackTestCase(BlackBaseTestCase):
             self.assertIn(" Header will be skipped\r\n-i = [1,2,3]\r\n", actual)
             self.assertNotIn("\r\r\n", actual)
 
+    def test_skip_source_first_line_via_code(self) -> None:
+        header = "This is not valid Python syntax"
+        for nl in ["\n", "\r\n"]:
+            code = nl.join([header, "i = [1,2,3]", ""])
+            args = ["--code", code, "-x", f"--config={EMPTY_CONFIG}"]
+            result = BlackRunner().invoke(black.main, args)
+            self.assertEqual(result.exit_code, 0)
+            self.assertEqual(
+                result.stdout_bytes, nl.join([header, "i = [1, 2, 3]", ""]).encode()
+            )
+
+            result = BlackRunner().invoke(black.main, [*args, "--diff"])
+            self.assertEqual(result.exit_code, 0)
+            self.assertIn(f" {header}\n-i = [1,2,3]\n+i = [1, 2, 3]", result.stdout)
+
     def test_skip_source_first_line_via_stdin(self) -> None:
         for nl in ["\n", "\r\n"]:
             code = nl.join(["This is not valid Python syntax", "i = [1,2,3]", ""])
