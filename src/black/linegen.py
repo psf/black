@@ -86,6 +86,7 @@ from black.nodes import (
 )
 from black.numerics import normalize_numeric_literal
 from black.strings import (
+    LINE_BREAK_RE,
     STRING_PREFIX_CHARS,
     fix_multiline_docstring,
     get_string_prefix,
@@ -296,18 +297,10 @@ class LineGenerator(Visitor[Line]):
                     # Allow parens around the value if otherwise the key would split
                     key and max_delimiter_priority(key.children) > 0
                 ):
-                    while (
-                        child
-                        and len(child.children) == 3
-                        and is_lpar_token(child.children[0])
-                        and is_rpar_token(child.children[-1])
-                        # Only look through invisible parens; visible ones here
-                        # are required (e.g. around a tuple, walrus or `yield`)
-                        and not child.children[0].value
-                    ):
-                        child = child.children[1]
-
-                    wrap_in_parentheses(node, child, visible=False, index=i)
+                    # Parens made invisible above already wrap the value. Replacing
+                    # them with new ones would drop the comments in their prefixes.
+                    if not is_atom_with_invisible_parens(child):
+                        wrap_in_parentheses(node, child, visible=False, index=i)
 
         yield from self.visit_default(node)
 
@@ -558,7 +551,9 @@ class LineGenerator(Visitor[Line]):
         # lose indentation. Normal STANDALONE_COMMENT nodes go through
         # visit_default.
         value = leaf.value
-        lines = value.splitlines()
+        # Not splitlines(): match list_comments() and treat non-newline separators
+        # like form feeds as part of the same line.
+        lines = LINE_BREAK_RE.split(value)
         is_fmt_off_block = (
             len(lines) >= 2
             and contains_fmt_directive(lines[0], FMT_OFF)
@@ -697,7 +692,9 @@ class LineGenerator(Visitor[Line]):
                 # exceeding the maximum line length.
                 # If docstring is one line, we don't put the closing quotes on a
                 # separate line because it looks ugly (#3320).
-                lines = docstring.splitlines()
+                # Match lines_with_leading_tabs_expanded(): str.splitlines() also breaks
+                # on form feeds and other separators that aren't line breaks here.
+                lines = LINE_BREAK_RE.split(docstring)
                 last_line_length = (
                     len(lines[-1]) if docstring and not docstring.endswith("\n") else 0
                 )
@@ -2520,7 +2517,9 @@ def _normalize_comparison_operands(
     """Remove redundant parentheses around operands in a comparison expression."""
     for i in range(0, len(node.children), 2):
         operand = node.children[i]
-        if operand.type == syms.atom and not _is_atom_multiline(operand):
+        if operand.type == syms.atom and not _is_atom_multiline(
+            operand, ignore_trailing_comments=True
+        ):
             maybe_make_parens_invisible_in_atom(
                 operand, parent=node, mode=mode, features=features
             )
@@ -3044,8 +3043,14 @@ def _atom_has_inner_comments(node: LN) -> bool:
     )
 
 
-def _is_atom_multiline(node: LN) -> bool:
-    """Check if an atom node is multiline (indicating intentional formatting)."""
+def _is_atom_multiline(node: LN, *, ignore_trailing_comments: bool = False) -> bool:
+    """Check if an atom node is multiline (indicating intentional formatting).
+
+    With `ignore_trailing_comments`, a newline that only ends a comment trailing
+    the previous token does not count: Black may move that comment out of the
+    brackets, and the next pass would then see a one-line atom. A comment on its own
+    line before the closing bracket does count, since it always stays on its own line.
+    """
     if not isinstance(node, Node) or len(node.children) < 3:
         return False
 
@@ -3054,7 +3059,15 @@ def _is_atom_multiline(node: LN) -> bool:
     middle = node.children[1]
     for child in middle.pre_order():
         if isinstance(child, Leaf) and "\n" in child.prefix:
+            if ignore_trailing_comments:
+                first_line, rest = child.prefix.split("\n", 1)
+                if first_line.lstrip().startswith("#") and "\n" not in rest:
+                    continue
             return True
+
+    if ignore_trailing_comments:
+        _, *own_lines = node.children[-1].prefix.split("\n")
+        return any(line.lstrip().startswith("#") for line in own_lines)
 
     return False
 

@@ -208,6 +208,18 @@ def gen():
     sent = {a + b: (yield)}
 
 
+# Comments around a value whose parentheses are made invisible are kept
+ranges = {
+    name + "_range":  # comment
+    (lo),
+}
+ranges = {
+    name + "_range": (
+        lo  # comment
+    ),
+}
+
+
 # output
 x = {
     "xx_xxxxx_xxxxxxxxxx_xxxxxxxxx_xx": "xx:xxxxxxxxxxxxxxxxx_xxxxx_xxxxxxx_xxxxxxxxxxx{xx}xxx_xxxxx_xxxxxxxxx_xxxxxxxxxxxx_xxxx"
@@ -444,3 +456,12 @@ result = {key + suffix: (n := compute())}
 
 def gen():
     sent = {a + b: (yield)}
+
+
+# Comments around a value whose parentheses are made invisible are kept
+ranges = {
+    name + "_range": lo,  # comment
+}
+ranges = {
+    name + "_range": lo,  # comment
+}

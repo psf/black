@@ -13,6 +13,8 @@
 
 <!-- Changes that affect Black's stable style -->
 
+- Fix crashes and misformatting when docstrings or comment-only `# fmt: off` /
+  `# fmt: on` blocks contain form feeds or other non-newline separators (#5917)
 - Fix crash on a docstring line that ends with a form feed, a vertical tab or a Unicode
   line separator (#5840)
 - Skip Jupyter notebooks whose `kernelspec` declares a non-Python language when the
@@ -29,10 +31,16 @@
 <!-- Changes that affect Black's preview style -->
 
 - Align the first method call with subsequent calls in multiline chains (#5729)
+- Fix comments being removed from a dict value in redundant parentheses when the key
+  contains an operator, such as `a + b:  # comment` followed by `(c),` (#5870)
 - Keep hugging parentheses around a collection argument consistently when the collection
   contains a magic trailing comma (#5837)
 - Don't wrap long dictionary values in parentheses if it introduces another level of
   splitting (#5817)
+- Fix crash on a comparison operand whose opening parenthesis is followed by a comment
+  (#5910)
+- Fix crash and extra parentheses on a comparison operand with a comment on its own line
+  before the closing parenthesis (#5916)
 
 ### Configuration
 
@@ -44,6 +52,9 @@
   when the pattern matches only the directory, like `^/generated/$` (#5833)
 - Skip subdirectories that cannot be read during file discovery instead of crashing with
   a `PermissionError` (#5897)
+- Fall back to `~/.config/black` when `XDG_CONFIG_HOME` is set to an empty string
+  (#5903)
+- Honor `--skip-source-first-line` when formatting a string with `--code` (#5914)
 
 ### Packaging
 
@@ -75,11 +86,19 @@
 - Quote the right source line in parse errors when an earlier line contains a form feed
   (#5860)
 - Report a configuration error if `project.requires-python` is not a string (#5820)
+- Don't print `SyntaxWarning`s, such as for invalid escape sequences, when formatting
+  Jupyter notebooks (#5915)
 
 ### _Blackd_
 
 <!-- Changes to Blackd -->
 
+- Reject non-positive `blackd-format --line-length` values before sending requests
+  (#5900)
+- Reject invalid `X-Fast-Or-Safe` header values with HTTP 400 instead of silently
+  treating them as `safe` (#5901)
+- Prevent `blackd-format` from overwriting input files when the server returns an
+  unexpected successful HTTP status (#5908)
 - Reject non-positive and non-finite `blackd-format --timeout` values before sending
   requests (#5869)
 - Preserve CRLF line endings in `blackd-format --diff` output on Windows (#5814)

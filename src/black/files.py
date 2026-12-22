@@ -258,7 +258,7 @@ def find_user_pyproject_toml() -> Path:
         # Windows
         user_config_path = Path.home() / ".black"
     else:
-        config_root = os.environ.get("XDG_CONFIG_HOME", "~/.config")
+        config_root = os.environ.get("XDG_CONFIG_HOME") or "~/.config"
         user_config_path = Path(config_root).expanduser() / "black"
     return _cached_resolve(user_config_path)
 

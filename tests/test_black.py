@@ -652,6 +652,21 @@ class BlackTestCase(BlackBaseTestCase):
             self.assertIn(" Header will be skipped\r\n-i = [1,2,3]\r\n", actual)
             self.assertNotIn("\r\r\n", actual)
 
+    def test_skip_source_first_line_via_code(self) -> None:
+        header = "This is not valid Python syntax"
+        for nl in ["\n", "\r\n"]:
+            code = nl.join([header, "i = [1,2,3]", ""])
+            args = ["--code", code, "-x", f"--config={EMPTY_CONFIG}"]
+            result = BlackRunner().invoke(black.main, args)
+            self.assertEqual(result.exit_code, 0)
+            self.assertEqual(
+                result.stdout_bytes, nl.join([header, "i = [1, 2, 3]", ""]).encode()
+            )
+
+            result = BlackRunner().invoke(black.main, [*args, "--diff"])
+            self.assertEqual(result.exit_code, 0)
+            self.assertIn(f" {header}\n-i = [1,2,3]\n+i = [1, 2, 3]", result.stdout)
+
     def test_skip_source_first_line_via_stdin(self) -> None:
         for nl in ["\n", "\r\n"]:
             code = nl.join(["This is not valid Python syntax", "i = [1,2,3]", ""])
@@ -2500,7 +2515,7 @@ class BlackTestCase(BlackBaseTestCase):
                     [str(project1), str(project2), *args],
                     catch_exceptions=False,
                 )
-                return result.exit_code, result.output
+                return result.exit_code, result.stderr
 
             exit_code, output = invoke([])
             assert exit_code == 0, output
@@ -2555,6 +2570,31 @@ class BlackTestCase(BlackBaseTestCase):
             self.assertEqual(
                 black.files.find_user_pyproject_toml(), fallback_user_config.resolve()
             )
+
+    def test_find_user_pyproject_toml_xdg_fallback_when_empty(self) -> None:
+        self.addCleanup(black.files.find_user_pyproject_toml.cache_clear)
+        self.addCleanup(black.files._cached_resolve.cache_clear)
+        fallback_user_config = (Path("~/.config").expanduser() / "black").resolve()
+
+        with patch("black.files.sys.platform", "linux"):
+            with patch.dict("os.environ", {"XDG_CONFIG_HOME": ""}):
+                black.files.find_user_pyproject_toml.cache_clear()
+                self.assertEqual(
+                    black.files.find_user_pyproject_toml(), fallback_user_config
+                )
+
+            with patch.dict("os.environ"):
+                os.environ.pop("XDG_CONFIG_HOME", None)
+                black.files.find_user_pyproject_toml.cache_clear()
+                self.assertEqual(
+                    black.files.find_user_pyproject_toml(), fallback_user_config
+                )
+
+            with TemporaryDirectory() as workspace:
+                expected = (Path(workspace) / "black").resolve()
+                with patch.dict("os.environ", {"XDG_CONFIG_HOME": workspace}):
+                    black.files.find_user_pyproject_toml.cache_clear()
+                    self.assertEqual(black.files.find_user_pyproject_toml(), expected)
 
     def test_find_user_pyproject_toml_windows(self) -> None:
         if system() != "Windows":
@@ -2705,7 +2745,7 @@ class BlackTestCase(BlackBaseTestCase):
             args = ["--safe", "--code", code]
             result = BlackRunner().invoke(black.main, args)
 
-            assert error_msg == result.output
+            assert error_msg == result.stdout + result.stderr
             assert result.exit_code == 123
 
     def test_code_option_fast(self) -> None:
@@ -3137,6 +3177,65 @@ class BlackTestCase(BlackBaseTestCase):
             )
             assert formatted == expected, f"{line_break!r}: {formatted!r}"
 
+    def test_single_line_docstring_non_newline_line_break_near_limit(self) -> None:
+        # Closing-quote length measurement must split on the same line breaks as
+        # lines_with_leading_tabs_expanded(); otherwise single-line docstrings
+        # wrap closing quotes onto a new line (oscillating on module docstrings
+        # and changing function docstring values), and multiline docstrings
+        # undercount their last line.
+        non_newline_breaks = (
+            "\x0b",
+            "\x0c",
+            "\x1c",
+            "\x1d",
+            "\x1e",
+            "\x85",
+            "\u2028",
+            "\u2029",
+        )
+        for line_break in non_newline_breaks:
+            # Module docstring normalized from ''' to """: used to oscillate
+            # between passes and fail assert_stable(). The same happened when a
+            # double-quoted module docstring preceded a formatted statement.
+            for mod_src, mod_expected in (
+                (
+                    f"'''{'a' * 10}{line_break}{'b' * 90}'''\n",
+                    f'"""{"a" * 10}{line_break}{"b" * 90}"""\n',
+                ),
+                (
+                    f'"""{"a" * 10}{line_break}{"b" * 90}"""\nx=1\n',
+                    f'"""{"a" * 10}{line_break}{"b" * 90}"""\n\nx = 1\n',
+                ),
+            ):
+                assert (
+                    black.format_file_contents(mod_src, fast=False, mode=DEFAULT_MODE)
+                    == mod_expected
+                )
+
+            # Function docstring: closing quotes stay on the same line (#3320)
+            # and the docstring value must not change.
+            func_src = f'def f():\n    """{"a" * 10}{line_break}{"b" * 90}"""\n'
+            with self.assertRaises(black.NothingChanged):
+                black.format_file_contents(func_src, fast=False, mode=DEFAULT_MODE)
+            assert docstring_value(
+                black.format_str(func_src, mode=DEFAULT_MODE)
+            ) == docstring_value(func_src)
+
+            # Multiline docstring whose last line exceeds line_length across a
+            # non-newline separator: closing quotes must still wrap.
+            multi_src = (
+                'def f():\n    """\n    first\n'
+                f'    {"a" * 80}{line_break}{"b" * 10}"""\n'
+            )
+            multi_expected = (
+                'def f():\n    """\n    first\n'
+                f'    {"a" * 80}{line_break}{"b" * 10}\n    """\n'
+            )
+            assert (
+                black.format_file_contents(multi_src, fast=False, mode=DEFAULT_MODE)
+                == multi_expected
+            )
+
     def test_docstring_still_splits_on_real_line_breaks(self) -> None:
         # The counterpart to the test above: CR and CRLF *are* line breaks for
         # the Python parser, so they must keep being treated as line endings.
@@ -3312,6 +3411,44 @@ class BlackTestCase(BlackBaseTestCase):
             black.format_file_contents(source, fast=False, mode=DEFAULT_MODE),
             expected,
         )
+
+    def test_fmt_off_comment_only_with_non_newline_line_break(self) -> None:
+        # Comment-only fmt: off/on blocks must split on the same line breaks as
+        # list_comments(), not str.splitlines(); otherwise non-newline separators
+        # split the directive line and misclassify the block.
+        for line_break in (
+            "\x0b",
+            "\x0c",
+            "\x1c",
+            "\x1d",
+            "\x1e",
+            "\x85",
+            "\u2028",
+            "\u2029",
+        ):
+            for nl in ("\n", "\r\n", "\r"):
+                for tmpl in (
+                    (
+                        "def f():{nl}    # fmt: off{nl}"
+                        "    # fmt: on{sep}# trailing{nl}    {stmt1}{nl}    {stmt2}{nl}"
+                    ),
+                    (
+                        "def f():{nl}    # note{sep}; # fmt: off{nl}"
+                        "    # fmt: on{nl}    {stmt1}{nl}    {stmt2}{nl}"
+                    ),
+                ):
+                    source = tmpl.format(
+                        nl=nl, sep=line_break, stmt1="x=1", stmt2="y=2"
+                    )
+                    expected = tmpl.format(
+                        nl=nl, sep=line_break, stmt1="x = 1", stmt2="y = 2"
+                    )
+                    self.assertEqual(
+                        black.format_file_contents(
+                            source, fast=False, mode=DEFAULT_MODE
+                        ),
+                        expected,
+                    )
 
 
 class TestCaching:
@@ -3612,7 +3749,7 @@ class TestCaching:
                 cmd.append("--color")
             result = BlackRunner().invoke(black.main, cmd)
             assert result.exit_code == 0
-            assert "1 file would be left unchanged" in result.output
+            assert "1 file would be left unchanged" in result.stderr
             assert "@@" not in result.output
 
     @pytest.mark.parametrize("color", [False, True], ids=["no-color", "with-color"])
@@ -3635,7 +3772,7 @@ class TestCaching:
             result = BlackRunner().invoke(black.main, cmd)
             assert result.exit_code == 0
             expected = "1 file would be reformatted, 1 file would be left unchanged."
-            assert expected in result.output
+            assert expected in result.stderr
             cache = black.Cache.read(mode, workspace)
             assert not cache.is_changed(one)
             assert cache.is_changed(two)
