@@ -266,7 +266,7 @@ async def schedule_formatting(
             elif exc := task.exception():
                 if report.verbose:
                     traceback.print_exception(type(exc), exc, exc.__traceback__)
-                report.failed(src, exc)
+                report.failed(src, exc, line_offset=int(mode.skip_source_first_line))
             else:
                 changed = Changed.YES if task.result() else Changed.NO
                 can_cache_unmodified = (
