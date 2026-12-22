@@ -54,7 +54,7 @@
 - Fall back to `~/.config/black` when `XDG_CONFIG_HOME` is set to an empty string
   (#5903)
 - Honor `--skip-source-first-line` when formatting a string with `--code` (#5914)
-- Fix crash when a `.gitignore` file is not encoded in UTF-8 (#5928)
+- Fix crash when a `.gitignore` file is not encoded in UTF-8 (#5929)
 
 ### Packaging
 
