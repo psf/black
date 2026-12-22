@@ -272,9 +272,11 @@ def get_gitignore(root: Path | None) -> GitIgnoreSpec:
     lines: list[str] = []
     if gitignore.is_file():
         # Like git, skip a UTF-8 byte order mark. Otherwise it becomes part of the
-        # first pattern, which then never matches.
-        with gitignore.open(encoding="utf-8-sig") as gf:
-            lines = gf.readlines()
+        # first pattern, which then never matches. Git doesn't decode the file, so other
+        # encodings are fine too. pathspec's optional backends can't handle surrogates,
+        # and hyperscan stops at the NULs of a UTF-16 file.
+        with gitignore.open(encoding="utf-8-sig", errors="replace") as gf:
+            lines = [line for line in gf if "\0" not in line]
     try:
         return GitIgnoreSpec.from_lines(lines)
     except GitIgnorePatternError as e:
