@@ -13,6 +13,8 @@
 
 <!-- Changes that affect Black's stable style -->
 
+- Fix crashes and misformatting when docstrings or comment-only `# fmt: off` /
+  `# fmt: on` blocks contain form feeds or other non-newline separators (#5917)
 - Fix crash on a docstring line that ends with a form feed, a vertical tab or a Unicode
   line separator (#5840)
 - Skip Jupyter notebooks whose `kernelspec` declares a non-Python language when the
