@@ -54,6 +54,8 @@
 - Fall back to `~/.config/black` when `XDG_CONFIG_HOME` is set to an empty string
   (#5903)
 - Honor `--skip-source-first-line` when formatting a string with `--code` (#5914)
+- Remove the temporary file when replacing a cache file fails, such as on Windows when
+  another process has the cache open (#5925)
 
 ### Packaging
 
