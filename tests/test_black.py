@@ -3244,6 +3244,28 @@ class BlackTestCase(BlackBaseTestCase):
             assert value.count("\n") == 1, f"{newline!r}: {value!r}"
             assert formatted == black.format_str(formatted, mode=black.FileMode())
 
+    def test_raw_string_merge_stability(self) -> None:
+        # Regression test for https://github.com/psf/black/issues/5905.
+        source = (
+            "def f():\n"
+            '    return self.assertRaisesRegex(ValueError, r"Invalid file object")\n'
+        )
+        expected = (
+            "def f():\n"
+            "    return (\n"
+            "        self.assertRaisesRegex(\n"
+            "            ValueError,\n"
+            '            r"Invalid file"\n'
+            '            r" object",\n'
+            "        )\n"
+            "    )\n"
+        )
+        for line_length in (31, 32, 33):
+            mode = Mode(line_length=line_length, unstable=True)
+            formatted = black.format_file_contents(source, fast=False, mode=mode)
+            assert formatted == expected
+            black.assert_stable(source, formatted, mode)
+
     def test_newline_type_detection(self) -> None:
         mode = Mode()
         newline_types = ["A\n", "A\r\n", "A\r"]

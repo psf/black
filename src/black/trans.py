@@ -921,9 +921,48 @@ class StringMerger(StringTransformer, CustomSplitMapMixin):
             # Keep long raw groups intact: merging and splitting them again can
             # introduce unnecessary parentheses around an existing concatenation.
             prefix = next(iter(set_of_prefixes))
-            merged_length = str_width(str(line).rstrip()) - (num_of_strings - 1) * (
-                len(prefix) + 3
-            )
+            group_end = string_idx + num_of_strings
+            # Walk backward to the start of the enclosing argument/item so the
+            # estimate does not depend on whether surrounding arguments have
+            # already been split onto separate lines (#5905).
+            group_start = string_idx
+            paren_depth = 0
+            while group_start > 0:
+                prev = line.leaves[group_start - 1]
+                if prev.type in CLOSING_BRACKETS:
+                    if prev.value:
+                        paren_depth += 1
+                elif prev.type in OPENING_BRACKETS:
+                    if prev.value:
+                        if paren_depth == 0:
+                            break
+                        paren_depth -= 1
+                elif prev.type == token.COMMA and paren_depth == 0:
+                    break
+                group_start -= 1
+            if group_start == 0:
+                merged_length = str_width(str(line).rstrip()) - (
+                    num_of_strings - 1
+                ) * (len(prefix) + 3)
+            else:
+                enclosing_depth = 0
+                for prev in line.leaves[:group_start]:
+                    if prev.type in OPENING_BRACKETS and prev.value:
+                        enclosing_depth += 1
+                    elif prev.type in CLOSING_BRACKETS and prev.value:
+                        enclosing_depth -= 1
+                item_str = "".join(
+                    str(leaf) for leaf in line.leaves[group_start:group_end]
+                )
+                if group_end < len(line.leaves) and (
+                    line.leaves[group_end].type == token.COMMA
+                ):
+                    item_str += str(line.leaves[group_end])
+                merged_length = (
+                    (line.depth + enclosing_depth) * 4
+                    + str_width(item_str.lstrip())
+                    - (num_of_strings - 1) * (len(prefix) + 3)
+                )
             if merged_length > self.line_length:
                 return TErr(
                     "Cannot merge a raw string group exceeding the line length."
