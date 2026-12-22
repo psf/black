@@ -955,13 +955,19 @@ def _hugging_power_ops_line_to_string(
 
 
 def transform_line(
-    line: Line, mode: Mode, features: Collection[Feature] = ()
+    line: Line,
+    mode: Mode,
+    features: Collection[Feature] = (),
+    *,
+    line_str: str = "",
 ) -> Iterator[Line]:
     """Transform a `line`, potentially splitting it into many lines.
 
     They should fit in the allotted `line_length` but might not be able to.
 
     `features` are syntactical features that may be used in the output.
+
+    `line_str` is `line_to_string(line)` if the caller already computed it.
     """
     if line.is_comment:
         yield line
@@ -978,7 +984,8 @@ def transform_line(
         yield line
         return
 
-    line_str = line_to_string(line)
+    if not line_str:
+        line_str = line_to_string(line)
 
     if Preview.simplify_power_operator_hugging in mode:
         line_str_hugging_power_ops = line_str
@@ -1731,14 +1738,16 @@ def bracket_split_build_line(
     if component is _BracketSplitComponent.head:
         leaves_to_track = get_leaves_inside_matching_brackets(leaves)
     # Populate the line
+    comments = original.comments
     for leaf in leaves:
         result.append(
             leaf,
             preformatted=True,
             track_bracket=id(leaf) in leaves_to_track,
         )
-        for comment_after in original.comments_after(leaf):
-            result.append(comment_after, preformatted=True)
+        if comments:
+            for comment_after in original.comments_after(leaf):
+                result.append(comment_after, preformatted=True)
     if component is _BracketSplitComponent.body and should_split_line(
         result, opening_bracket
     ):
@@ -2018,14 +2027,15 @@ def delimiter_split(
     for leaf_idx, leaf in enumerate(line.leaves):
         yield from append_to_line(leaf)
 
-        previous_priority = leaf_idx > 0 and bt.delimiters.get(
-            id(line.leaves[leaf_idx - 1])
-        )
-        if (
-            previous_priority != delimiter_priority
-            or delimiter_priority in MIGRATE_COMMENT_DELIMITERS
-        ):
-            yield from append_comments(leaf)
+        if id(leaf) in line.comments:
+            previous_priority = leaf_idx > 0 and bt.delimiters.get(
+                id(line.leaves[leaf_idx - 1])
+            )
+            if (
+                previous_priority != delimiter_priority
+                or delimiter_priority in MIGRATE_COMMENT_DELIMITERS
+            ):
+                yield from append_comments(leaf)
 
         lowest_depth = min(lowest_depth, leaf.bracket_depth)
         if trailing_comma_safe and leaf.bracket_depth == lowest_depth:
@@ -2041,6 +2051,7 @@ def delimiter_split(
             if (
                 leaf_idx + 1 < len(line.leaves)
                 and delimiter_priority not in MIGRATE_COMMENT_DELIMITERS
+                and id(line.leaves[leaf_idx + 1]) in line.comments
             ):
                 yield from append_comments(line.leaves[leaf_idx + 1])
 
@@ -3377,10 +3388,18 @@ def run_transformer(
     ]
     result: list[Line] = []
     for transformed_line in transform(line, features, mode):
-        if str(transformed_line).strip("\n") == line_str:
+        transformed_line_str = line_to_string(transformed_line)
+        if transformed_line_str == line_str:
             raise CannotTransform("Line transformer returned an unchanged result")
 
-        result.extend(transform_line(transformed_line, mode=mode, features=features))
+        result.extend(
+            transform_line(
+                transformed_line,
+                mode=mode,
+                features=features,
+                line_str=transformed_line_str,
+            )
+        )
 
     features_set = set(features)
     if (

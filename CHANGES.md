@@ -80,6 +80,8 @@
 
 <!-- Changes that improve Black's performance. -->
 
+- Speed up splitting long lines, especially deeply nested collections such as large
+  dictionary literals (#5859)
 - Make the AST safety check faster: collect its lines in one list (#5892)
 
 ### Output
