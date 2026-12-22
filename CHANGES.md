@@ -25,6 +25,9 @@
   instead of failing to reinstate the semicolon or mutating invalid syntax (#5878)
 - Fix unparseable output for an annotated assignment whose target starts with a
   parenthesized target, such as `((obj).attr): int = 5` and `((obj)[0]): int` (#5813)
+- Fix crash and changed meaning when `# fmt: skip` on an opening bracket hides code that
+  ends in the middle of a conditional expression, as in `x = a if (  # fmt: skip`
+  (#5919)
 
 ### Preview style
 
