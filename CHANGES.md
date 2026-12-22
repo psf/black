@@ -40,6 +40,8 @@
   (#5910)
 - Fix crash and extra parentheses on a comparison operand with a comment on its own line
   before the closing parenthesis (#5916)
+- Keep parentheses around an implicitly concatenated string that is the only element of a
+  collection when hugging brackets (#5926)
 
 ### Configuration
 
