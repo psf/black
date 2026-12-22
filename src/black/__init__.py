@@ -1106,7 +1106,7 @@ def reformat_one(
     except Exception as exc:
         if report.verbose:
             traceback.print_exc()
-        report.failed(src, exc)
+        report.failed(src, exc, line_offset=int(mode.skip_source_first_line))
 
 
 def format_file_in_place(

@@ -308,6 +308,25 @@ def test_invalid_input_error_line_number_with_leading_blank_lines(
     )
 
 
+@pytest.mark.parametrize("stdin", [False, True])
+def test_invalid_input_line_number_with_skipped_header(
+    tmp_path: Path, stdin: bool
+) -> None:
+    code = "ignored header\nx = 1\ny = )\n"
+    source = tmp_path / "invalid.py"
+    source.write_text(code, encoding="utf8")
+    path = "-" if stdin else str(source)
+
+    result = BlackRunner().invoke(
+        black.main,
+        ["--config", str(THIS_DIR / "empty.toml"), "-x", path],
+        input=code if stdin else None,
+    )
+
+    assert result.exit_code == 123
+    assert f"cannot parse: {path}:3:4\n    y = )" in result.stderr
+
+
 @pytest.mark.parametrize(
     ("source", "location", "quoted_line"),
     [

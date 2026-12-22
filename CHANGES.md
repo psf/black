@@ -86,6 +86,8 @@
 
 <!-- Changes to Black's terminal output and error messages -->
 
+- Report the original line number in parse errors with `--skip-source-first-line`
+  (#5895)
 - Show only changed code cells in `--diff` when reading a Jupyter notebook from standard
   input, just as when reading a notebook file (#5888)
 - Format stdin alongside files in the same command and echo excluded stdin unchanged
