@@ -453,6 +453,27 @@ def test_cell_magic_nested() -> None:
     assert result == expected
 
 
+@pytest.mark.parametrize(
+    "src",
+    (
+        "%%time\n%%bash\nN=4",
+        "%%capture out\n \n%%R\nx <- c(1,2)",
+        "%%time\n# comment\n%%bash\nN=4",
+        "%%time\n%%capture\n%%bash\nN=4",
+    ),
+)
+def test_non_python_cell_magic_nested_noop(src: str) -> None:
+    with pytest.raises(NothingChanged):
+        format_cell(src, fast=True, mode=JUPYTER_MODE)
+
+
+def test_cell_magic_with_non_python_cell_magic_in_string() -> None:
+    src = '%%time\ns="""\n%%bash\n"""'
+    result = format_cell(src, fast=True, mode=JUPYTER_MODE)
+    expected = '%%time\ns = """\n%%bash\n"""'
+    assert result == expected
+
+
 def test_cell_magic_with_magic_noop() -> None:
     src = "%%t -n1\nls = !ls"
     with pytest.raises(NothingChanged):
