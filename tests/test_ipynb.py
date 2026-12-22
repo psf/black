@@ -382,6 +382,36 @@ def test_cell_magic_with_magic() -> None:
 @pytest.mark.parametrize(
     "src, expected",
     (
+        ("x=1\r\ny =  2", "x = 1\r\ny = 2"),
+        ("x=1\r\ny =  2\r\n", "x = 1\r\ny = 2"),
+        ("x=1\r\ny =  2\r\n\r\n", "x = 1\r\ny = 2"),
+    ),
+)
+def test_cell_crlf_has_no_trailing_carriage_return(src: str, expected: str) -> None:
+    result = format_cell(src, fast=True, mode=JUPYTER_MODE)
+    assert result == expected
+
+
+def test_notebook_crlf_cell_source_has_no_trailing_carriage_return() -> None:
+    notebook = {
+        "cells": [{
+            "cell_type": "code",
+            "execution_count": None,
+            "metadata": {},
+            "outputs": [],
+            "source": ["x=1\r\n", "y =  2"],
+        }],
+        "metadata": {},
+        "nbformat": 4,
+        "nbformat_minor": 4,
+    }
+    result = format_file_contents(json.dumps(notebook), fast=True, mode=JUPYTER_MODE)
+    assert json.loads(result)["cells"][0]["source"] == ["x = 1\r\n", "y = 2"]
+
+
+@pytest.mark.parametrize(
+    "src, expected",
+    (
         ("\n\n\n%time \n\n", "%time"),
         ("  \n\t\n%%timeit -n4\nx=2  \n\r\n", "%%timeit -n4\nx = 2"),
         (
