@@ -657,6 +657,25 @@ def test_entire_notebook_without_changes() -> None:
         format_file_contents(content, fast=True, mode=JUPYTER_MODE)
 
 
+@pytest.mark.parametrize("surrogate", ["\\ud83d", "\\udcff"])
+def test_notebook_with_lone_surrogate(tmp_path: pathlib.Path, surrogate: str) -> None:
+    nb = (
+        '{"cells": [{"cell_type": "code", "metadata": {}, "outputs": [{"name": '
+        f'"stdout", "output_type": "stream", "text": ["{surrogate} \\u00e9"]}}], '
+        '"source": ["x=1"]}], "metadata": {}, "nbformat": 4, "nbformat_minor": 5}'
+    )
+    path = tmp_path / "notebook.ipynb"
+    path.write_text(nb, encoding="utf-8")
+
+    result = runner.invoke(main, [str(path), f"--config={EMPTY_CONFIG}"])
+
+    assert result.exit_code == 0, result.output
+    content = path.read_text(encoding="utf-8")
+    assert surrogate in content
+    assert "\u00e9" in content
+    assert json.loads(content)["cells"][0]["source"] == ["x = 1"]
+
+
 def test_non_python_notebook() -> None:
     content = read_jupyter_notebook("jupyter", "non_python_notebook")
 

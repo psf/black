@@ -1430,6 +1430,8 @@ def format_ipynb_string(src_contents: str, *, fast: bool, mode: Mode) -> FileCon
                 modified = True
     if modified:
         dst_contents = json.dumps(nb, indent=1, ensure_ascii=False)
+        # A lone surrogate has no UTF-8 encoding, so it must stay escaped.
+        dst_contents = dst_contents.encode("utf-8", "backslashreplace").decode("utf-8")
         if trailing_newline:
             dst_contents = dst_contents + "\n"
         return dst_contents
