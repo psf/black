@@ -86,6 +86,8 @@
 
 <!-- Changes to Blackd -->
 
+- Reject non-positive `blackd-format --line-length` values before sending requests
+  (#5900)
 - Reject invalid `X-Fast-Or-Safe` header values with HTTP 400 instead of silently
   treating them as `safe` (#5901)
 - Prevent `blackd-format` from overwriting input files when the server returns an
