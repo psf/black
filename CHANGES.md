@@ -81,6 +81,8 @@
 - Quote the right source line in parse errors when an earlier line contains a form feed
   (#5860)
 - Report a configuration error if `project.requires-python` is not a string (#5820)
+- Don't print `SyntaxWarning`s, such as for invalid escape sequences, when formatting
+  Jupyter notebooks (#5915)
 
 ### _Blackd_
 
