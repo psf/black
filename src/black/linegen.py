@@ -1568,7 +1568,23 @@ def _prefer_split_rhs_oop_over_rhs(
         )
 
     # the split is right after `=`
-    if not (len(rhs.head.leaves) >= 2 and rhs.head.leaves[-2].type == token.EQUAL):
+    before_opening_bracket = rhs.head.leaves[:-1]
+    if (
+        Preview.remove_redundant_list_parentheses in mode
+        and rhs.opening_bracket.parent is not None
+        and _has_redundant_list_parentheses(rhs.opening_bracket.parent)
+    ):
+        # Skip optional parens that were already omitted, like the ones around the
+        # right-hand side of `x = ([...]).method()` once the redundant parens around
+        # the list are invisible too, so that the split is treated the same as when
+        # the list had no parens.
+        while (
+            before_opening_bracket
+            and before_opening_bracket[-1].type == token.LPAR
+            and not before_opening_bracket[-1].value
+        ):
+            before_opening_bracket = before_opening_bracket[:-1]
+    if not (before_opening_bracket and before_opening_bracket[-1].type == token.EQUAL):
         # Unless omitting them would make the assignment head overlong
         if (
             Preview.parenthesize_expressions_with_comments in mode
