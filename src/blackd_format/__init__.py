@@ -91,6 +91,8 @@ def request_format(
         with urllib.request.urlopen(request, timeout=timeout) as response:
             if response.status == 204:
                 return None
+            if response.status != 200:
+                raise BlackdError(f"blackd returned unexpected HTTP {response.status}")
             formatted: bytes = response.read()
             return formatted
     except urllib.error.HTTPError as e:
@@ -134,6 +136,7 @@ def diff(a: str, b: str, a_name: str, b_name: str) -> str:
 
 
 def format_one(src: str, args: argparse.Namespace, headers: dict[str, str]) -> Result:
+    data = b""
     try:
         if src == "-":
             data = sys.stdin.buffer.read()
@@ -154,7 +157,8 @@ def format_one(src: str, args: argparse.Namespace, headers: dict[str, str]) -> R
         then = datetime.now(timezone.utc)
         formatted = request_format(args.url, data, encoding, headers, args.timeout)
     except (OSError, SyntaxError, BlackdError) as e:
-        return Result(src, Changed.ERROR, message=str(e))
+        stdout = data if src == "-" else b""
+        return Result(src, Changed.ERROR, stdout=stdout, message=str(e))
 
     if formatted is None:
         return Result(src, Changed.NO, stdout=data if src == "-" else b"")
@@ -321,6 +325,8 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     args = parser.parse_args(argv)
     if args.workers < 1:
         parser.error("--workers must be at least 1")
+    if args.line_length is not None and args.line_length < 1:
+        parser.error("--line-length must be at least 1")
     if not math.isfinite(args.timeout) or args.timeout <= 0:
         parser.error("--timeout must be a positive finite number")
     if args.src.count("-") > 1:
@@ -338,6 +344,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         results = list(pool.map(lambda src: format_one(src, args, headers), args.src))
 
     for result in results:
+        if result.stdout and not (args.check or args.diff):
+            sys.stdout.buffer.write(result.stdout)
         if result.changed is Changed.ERROR:
             print(
                 f"error: cannot format {result.src}: {result.message}", file=sys.stderr
@@ -352,8 +360,6 @@ def main(argv: Sequence[str] | None = None) -> int:
                 # stdout's, which can't represent every character on Windows.
                 # The diff already includes the source line endings.
                 stdout_buffer.write(result.diff.encode(result.encoding))
-        elif result.stdout and not (args.check or args.diff):
-            sys.stdout.buffer.write(result.stdout)
         if not args.quiet and result.changed is Changed.YES and result.src != "-":
             verb = "would reformat" if args.check or args.diff else "reformatted"
             print(f"{verb} {result.src}", file=sys.stderr)
