@@ -29,6 +29,9 @@
   instead of failing to reinstate the semicolon or mutating invalid syntax (#5878)
 - Fix unparseable output for an annotated assignment whose target starts with a
   parenthesized target, such as `((obj).attr): int = 5` and `((obj)[0]): int` (#5813)
+- Fix `--line-ranges` dropping unselected blank lines at the end of a file when
+  formatting the selected lines shortens the file, or when some of the trailing blank
+  lines are selected (#5831)
 
 ### Preview style
 
