@@ -308,12 +308,6 @@ class LineGenerator(Visitor[Line]):
         """Visit function definition."""
         yield from self.line()
 
-        header = (
-            ""
-            if Preview.wrap_long_string_return_type in self.mode
-            else str(self.current_line).removesuffix("\n")
-        )
-
         # Remove redundant brackets around return type annotation.
         is_return_annotation = False
         for child in node.children:
@@ -327,11 +321,14 @@ class LineGenerator(Visitor[Line]):
                         Preview.wrap_long_string_return_type not in self.mode
                         and len(child.children) == 3
                         and child.children[1].type == token.STRING
+                        # Comments above or below the string keep the parentheses
+                        and not child.children[1].prefix.strip()
+                        and "#" not in child.children[2].prefix.partition("\n")[2]
                     ):
-                        inner = (
-                            child.children[0].prefix + str(child.children[1]).strip()
-                        )
-                        candidate = (header + inner).split("\n", 1)[0]
+                        # Any parameters are split before the annotation is
+                        indent = "    " * self.current_line.depth
+                        first_line = str(child.children[1]).strip().split("\n")[0]
+                        candidate = f"{indent}) -> {first_line}"
                         keep_single_as_written = (
                             str_width(candidate) > self.mode.line_length
                         )
@@ -349,13 +346,6 @@ class LineGenerator(Visitor[Line]):
                 else:
                     wrap_in_parentheses(node, child, visible=False)
                 is_return_annotation = False
-
-            if Preview.wrap_long_string_return_type not in self.mode:
-                lines = str(child).split("\n")
-                if len(lines) > 1:
-                    header = lines[-1]
-                else:
-                    header += lines[0]
 
         for child in node.children:
             yield from self.visit(child)
