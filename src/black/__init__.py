@@ -1382,7 +1382,7 @@ def format_cell(src: str, *, fast: bool, mode: Mode) -> str:
     except tokenize.TokenError:
         # Python 3.11 sees the `;` in `!find . -exec rm {} \;` as a trailing semicolon
         raise NothingChanged from None
-    dst = dst.rstrip("\n")
+    dst = dst.rstrip("\r\n")
     if dst == src:
         raise NothingChanged from None
     return dst
