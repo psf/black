@@ -29,6 +29,8 @@
   instead of failing to reinstate the semicolon or mutating invalid syntax (#5878)
 - Fix unparseable output for an annotated assignment whose target starts with a
   parenthesized target, such as `((obj).attr): int = 5` and `((obj)[0]): int` (#5813)
+- Skip Jupyter notebook cells with a non-Python cell magic below a Python one, such as
+  `%%bash` below `%%time`, instead of formatting their body as Python (#5930)
 
 ### Preview style
 
