@@ -86,6 +86,7 @@ from black.nodes import (
 )
 from black.numerics import normalize_numeric_literal
 from black.strings import (
+    LINE_BREAK_RE,
     STRING_PREFIX_CHARS,
     fix_multiline_docstring,
     get_string_prefix,
@@ -550,7 +551,9 @@ class LineGenerator(Visitor[Line]):
         # lose indentation. Normal STANDALONE_COMMENT nodes go through
         # visit_default.
         value = leaf.value
-        lines = value.splitlines()
+        # Not splitlines(): match list_comments() and treat non-newline separators
+        # like form feeds as part of the same line.
+        lines = LINE_BREAK_RE.split(value)
         is_fmt_off_block = (
             len(lines) >= 2
             and contains_fmt_directive(lines[0], FMT_OFF)
@@ -689,7 +692,9 @@ class LineGenerator(Visitor[Line]):
                 # exceeding the maximum line length.
                 # If docstring is one line, we don't put the closing quotes on a
                 # separate line because it looks ugly (#3320).
-                lines = docstring.splitlines()
+                # Match lines_with_leading_tabs_expanded(): str.splitlines() also breaks
+                # on form feeds and other separators that aren't line breaks here.
+                lines = LINE_BREAK_RE.split(docstring)
                 last_line_length = (
                     len(lines[-1]) if docstring and not docstring.endswith("\n") else 0
                 )
