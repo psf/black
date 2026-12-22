@@ -379,14 +379,15 @@ via this option or the environment variable, to work around
 
 #### `-q`, `--quiet`
 
-Stop emitting all non-critical output. Error messages will still be emitted (which can
-silenced by `2>/dev/null`).
+Stop emitting all non-critical output. Error messages are still emitted to stderr and
+can be silenced with `2>/dev/null`.
 
 ```console
-$ black src/ -q
-error: cannot parse: src/black_primer/cli.py:5:6
-    mport asyncio
-         ^
+$ printf 'def broken(:\n' > example.py
+$ black --quiet example.py
+error: cannot parse: example.py:1:11
+    def broken(:
+              ^
 ParseError: bad input
 ```
 

@@ -88,6 +88,11 @@ assert a == (
     # comment
     b
 )
+result = (  # comment
+    (  # pylint: disable=x
+    xs
+) >= (threshold_value_name := some_function_with_a_long_name(argument_one))
+)
 
 # Multiline operands
 assert (
@@ -202,6 +207,11 @@ assert (
 assert a == (
     # comment
     b
+)
+result = (  # comment
+    xs >= (  # pylint: disable=x
+        threshold_value_name := some_function_with_a_long_name(argument_one)
+    )
 )
 
 # Multiline operands
