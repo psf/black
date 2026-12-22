@@ -258,7 +258,7 @@ def find_user_pyproject_toml() -> Path:
         # Windows
         user_config_path = Path.home() / ".black"
     else:
-        config_root = os.environ.get("XDG_CONFIG_HOME", "~/.config")
+        config_root = os.environ.get("XDG_CONFIG_HOME") or "~/.config"
         user_config_path = Path(config_root).expanduser() / "black"
     return _cached_resolve(user_config_path)
 
@@ -270,14 +270,14 @@ def get_gitignore(root: Path | None) -> GitIgnoreSpec:
         return GitIgnoreSpec.from_lines([])
     gitignore = root / ".gitignore"
     lines: list[str] = []
-    if gitignore.is_file():
-        # Like git, skip a UTF-8 byte order mark. Otherwise it becomes part of the
-        # first pattern, which then never matches.
-        with gitignore.open(encoding="utf-8-sig") as gf:
-            lines = gf.readlines()
     try:
+        if gitignore.is_file():
+            # Like git, skip a UTF-8 byte order mark. Otherwise it becomes part of the
+            # first pattern, which then never matches.
+            with gitignore.open(encoding="utf-8-sig") as gf:
+                lines = gf.readlines()
         return GitIgnoreSpec.from_lines(lines)
-    except GitIgnorePatternError as e:
+    except (GitIgnorePatternError, UnicodeDecodeError) as e:
         err(f"Could not parse {gitignore}: {e}")
         raise
 
@@ -419,17 +419,22 @@ def gen_python_files(
             continue
 
         if is_dir:
-            # If gitignore is None, gitignore usage is disabled, while a Falsey
-            # gitignore is when the directory doesn't have a .gitignore file.
-            if gitignore_dict is not None:
-                new_gitignore_dict = {
-                    **gitignore_dict,
-                    root / child: get_gitignore(child),
-                }
-            else:
-                new_gitignore_dict = None
+            try:
+                # If gitignore is None, gitignore usage is disabled, while a Falsey
+                # gitignore is when the directory doesn't have a .gitignore file.
+                if gitignore_dict is not None:
+                    new_gitignore_dict = {
+                        **gitignore_dict,
+                        root / child: get_gitignore(child),
+                    }
+                else:
+                    new_gitignore_dict = None
+                children = list(child.iterdir())
+            except OSError as e:
+                report.path_ignored(child, f"cannot be read because {e}")
+                continue
             yield from gen_python_files(
-                child.iterdir(),
+                children,
                 root,
                 include,
                 exclude,

@@ -123,8 +123,8 @@ The headers controlling how source code is formatted are:
   a set of comma-separated Python versions, optionally prefixed with `py`. For example,
   to request code that is compatible with Python 3.5 and 3.6, set the header to
   `py3.5,py3.6`.
-- `X-Diff`: corresponds to the `--diff` command line flag. If present, a diff of the
-  formats will be output.
+- `X-Diff`: corresponds to the `--diff` command line flag. If present and its value is
+  not an empty string, a diff of the formats will be output.
 
 If any of these headers are set to invalid values, `blackd` returns a `HTTP 400` error
 response, mentioning the name of the problematic header in the message body.
@@ -139,6 +139,8 @@ Apart from the above, `blackd` can produce the following response codes:
   in the response body.
 - `HTTP 500`: If there was any other kind of error while trying to format the input. The
   response body contains a textual representation of the error.
+- `HTTP 501`: If the `X-Protocol-Version` header is present and is not `1` (Not
+  Implemented).
 
-The response headers include a `X-Black-Version` header containing the version of
-_Black_.
+Well-formed requests are answered with an `X-Black-Version` response header containing
+the version of _Black_.

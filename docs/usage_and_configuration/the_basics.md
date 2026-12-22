@@ -359,10 +359,12 @@ and a `.ipynb` suffix enables notebook formatting. For example, use
 
 #### `--include`
 
-A regular expression that matches files and directories that should be included on
-recursive searches. An empty value means all files are included regardless of the name.
-Use forward slashes for directories on all platforms (Windows, too). Overrides all
-exclusions, including from `.gitignore` and command line options.
+A regular expression that selects files during recursive searches. Use forward slashes
+for paths on all platforms (Windows, too).
+
+_Black_ applies `--include` after exclusions from `.gitignore` and command line options.
+For example, `black --include '\.py$' .` still skips a `.py` file ignored by
+`.gitignore`. An empty value matches all remaining files.
 
 Default Inclusions: `['.py', '.pyi', '.ipynb']`
 
@@ -377,14 +379,15 @@ via this option or the environment variable, to work around
 
 #### `-q`, `--quiet`
 
-Stop emitting all non-critical output. Error messages will still be emitted (which can
-silenced by `2>/dev/null`).
+Stop emitting all non-critical output. Error messages are still emitted to stderr and
+can be silenced with `2>/dev/null`.
 
 ```console
-$ black src/ -q
-error: cannot parse: src/black_primer/cli.py:5:6
-    mport asyncio
-         ^
+$ printf 'def broken(:\n' > example.py
+$ black --quiet example.py
+error: cannot parse: example.py:1:11
+    def broken(:
+              ^
 ParseError: bad input
 ```
 

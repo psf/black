@@ -13,8 +13,20 @@
 
 <!-- Changes that affect Black's stable style -->
 
+- Fix a crash that emptied a Jupyter notebook containing a lone surrogate, such as half
+  of an emoji in a cell output (#5918)
+- Fix crashes and misformatting when docstrings or comment-only `# fmt: off` /
+  `# fmt: on` blocks contain form feeds or other non-newline separators (#5917)
+- Fix crash on a docstring line that ends with a form feed, a vertical tab or a Unicode
+  line separator (#5840)
 - Skip Jupyter notebooks whose `kernelspec` declares a non-Python language when the
   optional `language_info` metadata is missing (#5832)
+- Fix quote normalization escaping quotes inside f-string and t-string replacement
+  fields with nested braces, preceding escaped braces, or multiline expressions (#5793)
+- Fix Jupyter notebook cells with CRLF line endings ending in a stray carriage return
+  after formatting (#5920)
+- Skip Jupyter notebook cells ending in an invalid standalone or double semicolon
+  instead of failing to reinstate the semicolon or mutating invalid syntax (#5878)
 - Fix unparseable output for an annotated assignment whose target starts with a
   parenthesized target, such as `((obj).attr): int = 5` and `((obj)[0]): int` (#5813)
 
@@ -22,12 +34,18 @@
 
 <!-- Changes that affect Black's preview style -->
 
+- Fix comments being removed from a dict value in redundant parentheses when the key
+  contains an operator, such as `a + b:  # comment` followed by `(c),` (#5870)
 - Keep hugging parentheses around a collection argument consistently when the collection
   contains a magic trailing comma (#5837)
 - Don't wrap long dictionary values in parentheses if it introduces another level of
   splitting (#5817)
 - Keep trailing comments on their own lines in an attribute chain instead of joining the
   chain and merging the comments (#5862)
+- Fix crash on a comparison operand whose opening parenthesis is followed by a comment
+  (#5910)
+- Fix crash and extra parentheses on a comparison operand with a comment on its own line
+  before the closing parenthesis (#5916)
 
 ### Configuration
 
@@ -37,6 +55,13 @@
   schema, while still silently allowing them as no-ops on the CLI (#5818)
 - Fix `--force-exclude` not excluding a directory passed explicitly on the command line
   when the pattern matches only the directory, like `^/generated/$` (#5833)
+- Skip subdirectories that cannot be read during file discovery instead of crashing with
+  a `PermissionError` (#5897)
+- Fall back to `~/.config/black` when `XDG_CONFIG_HOME` is set to an empty string
+  (#5903)
+- Honor `--skip-source-first-line` when formatting a string with `--code` (#5914)
+- Show an error that names the file instead of crashing when a `.gitignore` is not UTF-8
+  (#5929)
 
 ### Packaging
 
@@ -61,17 +86,33 @@
 
 - Show only changed code cells in `--diff` when reading a Jupyter notebook from standard
   input, just as when reading a notebook file (#5888)
+- Format stdin alongside files in the same command and echo excluded stdin unchanged
+  (#5894)
 - Report a configuration error if `project` is not a table when inferring the target
   version from `pyproject.toml` (#5812)
+- Quote the right source line in parse errors when an earlier line contains a form feed
+  (#5860)
 - Report a configuration error if `project.requires-python` is not a string (#5820)
+- Don't print `SyntaxWarning`s, such as for invalid escape sequences, when formatting
+  Jupyter notebooks (#5915)
 
 ### _Blackd_
 
 <!-- Changes to Blackd -->
 
+- Reject non-positive `blackd-format --line-length` values before sending requests
+  (#5900)
+- Reject invalid `X-Fast-Or-Safe` header values with HTTP 400 instead of silently
+  treating them as `safe` (#5901)
+- Prevent `blackd-format` from overwriting input files when the server returns an
+  unexpected successful HTTP status (#5908)
 - Reject non-positive and non-finite `blackd-format --timeout` values before sending
   requests (#5869)
 - Preserve CRLF line endings in `blackd-format --diff` output on Windows (#5814)
+- Fix `blackd-format --diff` crashing when stdout can't encode the source, by writing
+  the diff in the source's encoding like `black --diff` does (#5847)
+- Return HTTP 400 for malformed patch versions in the `X-Python-Variant` request header,
+  such as `3.6.invalid` (#5851)
 
 ### Integrations
 

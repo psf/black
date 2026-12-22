@@ -42,6 +42,8 @@ class Result(NamedTuple):
     # What to write to stdout when formatting stdin.
     stdout: bytes = b""
     message: str = ""
+    # The source's encoding, which black also writes the diff in.
+    encoding: str = "utf-8"
 
 
 class BlackdError(Exception):
@@ -87,6 +89,8 @@ def request_format(
         with urllib.request.urlopen(request, timeout=timeout) as response:
             if response.status == 204:
                 return None
+            if response.status != 200:
+                raise BlackdError(f"blackd returned unexpected HTTP {response.status}")
             formatted: bytes = response.read()
             return formatted
     except urllib.error.HTTPError as e:
@@ -168,6 +172,7 @@ def format_one(src: str, args: argparse.Namespace, headers: dict[str, str]) -> R
                 f"{a_name}\t{then}",
                 f"{b_name}\t{now}",
             ),
+            encoding=encoding,
         )
     if src == "-":
         return Result(src, Changed.YES, stdout=formatted)
@@ -311,6 +316,8 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     args = parser.parse_args(argv)
     if args.workers < 1:
         parser.error("--workers must be at least 1")
+    if args.line_length is not None and args.line_length < 1:
+        parser.error("--line-length must be at least 1")
     if not math.isfinite(args.timeout) or args.timeout <= 0:
         parser.error("--timeout must be a positive finite number")
     if args.src.count("-") > 1:
@@ -338,12 +345,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             if stdout_buffer is None:
                 sys.stdout.write(result.diff)
             else:
+                # Like black, write the diff in the source's encoding rather than
+                # stdout's, which can't represent every character on Windows.
                 # The diff already includes the source line endings.
-                stdout_buffer.write(
-                    result.diff.encode(
-                        sys.stdout.encoding, sys.stdout.errors or "strict"
-                    )
-                )
+                stdout_buffer.write(result.diff.encode(result.encoding))
         elif result.stdout and not (args.check or args.diff):
             sys.stdout.buffer.write(result.stdout)
         if not args.quiet and result.changed is Changed.YES and result.src != "-":

@@ -6,6 +6,7 @@ import dataclasses
 import re
 import secrets
 import string
+import warnings
 from collections.abc import Collection
 from functools import lru_cache
 from importlib.util import find_spec
@@ -29,6 +30,10 @@ TOKENS_TO_IGNORE = frozenset((
     "DEDENT",
     "UNIMPORTANT_WS",
     "ESCAPED_NL",
+))
+TOKENS_INVALID_BEFORE_SEMICOLON = TOKENS_TO_IGNORE | frozenset((
+    "ENCODING",
+    "INDENT",
 ))
 PYTHON_CELL_MAGICS = frozenset((
     "capture",
@@ -113,8 +118,20 @@ def remove_trailing_semicolon(src: str) -> tuple[str, bool]:
         if token.name in TOKENS_TO_IGNORE:
             continue
         if token.name == "OP" and token.src == ";":
-            del tokens[idx]
-            trailing_semicolon = True
+            # Only strip a semicolon that terminates a statement on the same
+            # logical line; a standalone `;` or double `;;` is invalid syntax
+            # and must stay intact so `format_cell()` skips the cell instead of
+            # crashing on reinstatement or mutating invalid code.
+            for prev_idx in range(idx - 1, -1, -1):
+                prev = tokens[prev_idx]
+                if prev.name in ("UNIMPORTANT_WS", "ESCAPED_NL"):
+                    continue
+                if prev.name not in TOKENS_INVALID_BEFORE_SEMICOLON and not (
+                    prev.name == "OP" and prev.src == ";"
+                ):
+                    del tokens[idx]
+                    trailing_semicolon = True
+                break
         break
     if not trailing_semicolon:
         return src, False
@@ -145,6 +162,14 @@ def put_trailing_semicolon_back(src: str, has_trailing_semicolon: bool) -> str:
     return str(tokens_to_src(tokens))
 
 
+def _parse_cell(src: str) -> ast.Module:
+    """Parse `src`, ignoring warnings such as for invalid escape sequences."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", SyntaxWarning)
+        warnings.simplefilter("ignore", DeprecationWarning)
+        return ast.parse(src)
+
+
 def mask_cell(src: str) -> tuple[str, list[Replacement]]:
     """Mask IPython magics so content becomes parseable Python code.
 
@@ -162,7 +187,7 @@ def mask_cell(src: str) -> tuple[str, list[Replacement]]:
     """
     replacements: list[Replacement] = []
     try:
-        ast.parse(src)
+        _parse_cell(src)
     except SyntaxError:
         # Might have IPython magics, will process below.
         pass
@@ -253,7 +278,7 @@ def replace_cell_magics(src: str) -> tuple[str, list[Replacement]]:
     """
     replacements: list[Replacement] = []
 
-    tree = ast.parse(src)
+    tree = _parse_cell(src)
 
     cell_magic_finder = CellMagicFinder()
     cell_magic_finder.visit(tree)
@@ -286,7 +311,7 @@ def replace_magics(src: str) -> tuple[str, list[Replacement]]:
     replacements = []
     existing_tokens: set[str] = set()
     magic_finder = MagicFinder()
-    magic_finder.visit(ast.parse(src))
+    magic_finder.visit(_parse_cell(src))
     new_srcs = []
     for i, line in enumerate(src.split("\n"), start=1):
         if i in magic_finder.magics:
