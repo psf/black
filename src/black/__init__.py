@@ -810,7 +810,7 @@ def main(
                 report=report,
                 stdin_filename=stdin_filename,
             )
-        except GitIgnorePatternError:
+        except (GitIgnorePatternError, UnicodeDecodeError):
             ctx.exit(1)
 
         if lines and len(sources) > 1:

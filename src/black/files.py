@@ -270,14 +270,14 @@ def get_gitignore(root: Path | None) -> GitIgnoreSpec:
         return GitIgnoreSpec.from_lines([])
     gitignore = root / ".gitignore"
     lines: list[str] = []
-    if gitignore.is_file():
-        # Like git, skip a UTF-8 byte order mark. Otherwise it becomes part of the
-        # first pattern, which then never matches.
-        with gitignore.open(encoding="utf-8-sig") as gf:
-            lines = gf.readlines()
     try:
+        if gitignore.is_file():
+            # Like git, skip a UTF-8 byte order mark. Otherwise it becomes part of the
+            # first pattern, which then never matches.
+            with gitignore.open(encoding="utf-8-sig") as gf:
+                lines = gf.readlines()
         return GitIgnoreSpec.from_lines(lines)
-    except GitIgnorePatternError as e:
+    except (GitIgnorePatternError, UnicodeDecodeError) as e:
         err(f"Could not parse {gitignore}: {e}")
         raise
 

@@ -4325,6 +4325,22 @@ class TestFileCollection:
             re.IGNORECASE if isinstance(gitignore, WindowsPath) else 0,
         )
 
+    @pytest.mark.parametrize("encoding", ["latin-1", "utf-16"])
+    @pytest.mark.parametrize("directory", ["", "nested"])
+    def test_gitignore_not_utf8(self, encoding: str, directory: str) -> None:
+        with TemporaryDirectory() as tempdir:
+            root = Path(tempdir).resolve()
+            (root / "nested").mkdir()
+            (root / "nested" / "a.py").write_text("a = 1\n", encoding="utf-8")
+            gitignore = root / directory / ".gitignore"
+            gitignore.write_bytes("# \xe9t\xe9\n".encode(encoding))
+            result = BlackRunner().invoke(
+                black.main, ["--config", str(EMPTY_CONFIG), str(root)]
+            )
+            assert result.exit_code == 1
+            assert isinstance(result.exception, SystemExit)  # not a crash
+            assert f"Could not parse {gitignore}: 'utf-" in result.stderr
+
     def test_gitignore_that_ignores_subfolders(self) -> None:
         # If gitignore with */* is in root
         root = Path(DATA_DIR / "ignore_subfolders_gitignore_tests" / "subdir")
