@@ -84,6 +84,8 @@
 
 <!-- Changes to Blackd -->
 
+- Reject invalid `X-Fast-Or-Safe` header values with HTTP 400 instead of silently
+  treating them as `safe` (#5901)
 - Prevent `blackd-format` from overwriting input files when the server returns an
   unexpected successful HTTP status (#5908)
 - Reject non-positive and non-finite `blackd-format --timeout` values before sending
