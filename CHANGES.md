@@ -28,10 +28,14 @@
 
 <!-- Changes that affect Black's preview style -->
 
+- Fix comments being removed from a dict value in redundant parentheses when the key
+  contains an operator, such as `a + b:  # comment` followed by `(c),` (#5870)
 - Keep hugging parentheses around a collection argument consistently when the collection
   contains a magic trailing comma (#5837)
 - Don't wrap long dictionary values in parentheses if it introduces another level of
   splitting (#5817)
+- Fix crash on a comparison operand whose opening parenthesis is followed by a comment
+  (#5910)
 
 ### Configuration
 
@@ -43,6 +47,9 @@
   when the pattern matches only the directory, like `^/generated/$` (#5833)
 - Skip subdirectories that cannot be read during file discovery instead of crashing with
   a `PermissionError` (#5897)
+- Fall back to `~/.config/black` when `XDG_CONFIG_HOME` is set to an empty string
+  (#5903)
+- Honor `--skip-source-first-line` when formatting a string with `--code` (#5914)
 
 ### Packaging
 
@@ -81,6 +88,10 @@
 
 - Reject non-positive `blackd-format --line-length` values before sending requests
   (#5900)
+- Reject invalid `X-Fast-Or-Safe` header values with HTTP 400 instead of silently
+  treating them as `safe` (#5901)
+- Prevent `blackd-format` from overwriting input files when the server returns an
+  unexpected successful HTTP status (#5908)
 - Reject non-positive and non-finite `blackd-format --timeout` values before sending
   requests (#5869)
 - Preserve CRLF line endings in `blackd-format --diff` output on Windows (#5814)

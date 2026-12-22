@@ -646,6 +646,21 @@ class BlackTestCase(BlackBaseTestCase):
             self.assertIn(" Header will be skipped\r\n-i = [1,2,3]\r\n", actual)
             self.assertNotIn("\r\r\n", actual)
 
+    def test_skip_source_first_line_via_code(self) -> None:
+        header = "This is not valid Python syntax"
+        for nl in ["\n", "\r\n"]:
+            code = nl.join([header, "i = [1,2,3]", ""])
+            args = ["--code", code, "-x", f"--config={EMPTY_CONFIG}"]
+            result = BlackRunner().invoke(black.main, args)
+            self.assertEqual(result.exit_code, 0)
+            self.assertEqual(
+                result.stdout_bytes, nl.join([header, "i = [1, 2, 3]", ""]).encode()
+            )
+
+            result = BlackRunner().invoke(black.main, [*args, "--diff"])
+            self.assertEqual(result.exit_code, 0)
+            self.assertIn(f" {header}\n-i = [1,2,3]\n+i = [1, 2, 3]", result.stdout)
+
     def test_skip_source_first_line_via_stdin(self) -> None:
         for nl in ["\n", "\r\n"]:
             code = nl.join(["This is not valid Python syntax", "i = [1,2,3]", ""])
@@ -2494,7 +2509,7 @@ class BlackTestCase(BlackBaseTestCase):
                     [str(project1), str(project2), *args],
                     catch_exceptions=False,
                 )
-                return result.exit_code, result.output
+                return result.exit_code, result.stderr
 
             exit_code, output = invoke([])
             assert exit_code == 0, output
@@ -2549,6 +2564,31 @@ class BlackTestCase(BlackBaseTestCase):
             self.assertEqual(
                 black.files.find_user_pyproject_toml(), fallback_user_config.resolve()
             )
+
+    def test_find_user_pyproject_toml_xdg_fallback_when_empty(self) -> None:
+        self.addCleanup(black.files.find_user_pyproject_toml.cache_clear)
+        self.addCleanup(black.files._cached_resolve.cache_clear)
+        fallback_user_config = (Path("~/.config").expanduser() / "black").resolve()
+
+        with patch("black.files.sys.platform", "linux"):
+            with patch.dict("os.environ", {"XDG_CONFIG_HOME": ""}):
+                black.files.find_user_pyproject_toml.cache_clear()
+                self.assertEqual(
+                    black.files.find_user_pyproject_toml(), fallback_user_config
+                )
+
+            with patch.dict("os.environ"):
+                os.environ.pop("XDG_CONFIG_HOME", None)
+                black.files.find_user_pyproject_toml.cache_clear()
+                self.assertEqual(
+                    black.files.find_user_pyproject_toml(), fallback_user_config
+                )
+
+            with TemporaryDirectory() as workspace:
+                expected = (Path(workspace) / "black").resolve()
+                with patch.dict("os.environ", {"XDG_CONFIG_HOME": workspace}):
+                    black.files.find_user_pyproject_toml.cache_clear()
+                    self.assertEqual(black.files.find_user_pyproject_toml(), expected)
 
     def test_find_user_pyproject_toml_windows(self) -> None:
         if system() != "Windows":
@@ -2699,7 +2739,7 @@ class BlackTestCase(BlackBaseTestCase):
             args = ["--safe", "--code", code]
             result = BlackRunner().invoke(black.main, args)
 
-            assert error_msg == result.output
+            assert error_msg == result.stdout + result.stderr
             assert result.exit_code == 123
 
     def test_code_option_fast(self) -> None:
@@ -3606,7 +3646,7 @@ class TestCaching:
                 cmd.append("--color")
             result = BlackRunner().invoke(black.main, cmd)
             assert result.exit_code == 0
-            assert "1 file would be left unchanged" in result.output
+            assert "1 file would be left unchanged" in result.stderr
             assert "@@" not in result.output
 
     @pytest.mark.parametrize("color", [False, True], ids=["no-color", "with-color"])
@@ -3629,7 +3669,7 @@ class TestCaching:
             result = BlackRunner().invoke(black.main, cmd)
             assert result.exit_code == 0
             expected = "1 file would be reformatted, 1 file would be left unchanged."
-            assert expected in result.output
+            assert expected in result.stderr
             cache = black.Cache.read(mode, workspace)
             assert not cache.is_changed(one)
             assert cache.is_changed(two)
