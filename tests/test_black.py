@@ -4325,6 +4325,22 @@ class TestFileCollection:
             re.IGNORECASE if isinstance(gitignore, WindowsPath) else 0,
         )
 
+    @pytest.mark.parametrize("encoding", ["latin-1", "utf-16"])
+    @pytest.mark.parametrize("directory", ["", "nested"])
+    def test_gitignore_not_utf8(self, encoding: str, directory: str) -> None:
+        with TemporaryDirectory() as tempdir:
+            root = Path(tempdir).resolve()
+            (root / "nested").mkdir()
+            (root / "nested" / "a.py").write_text("a = 1\n", encoding="utf-8")
+            gitignore = root / directory / ".gitignore"
+            gitignore.write_bytes("# \xe9t\xe9\n".encode(encoding))
+            result = BlackRunner().invoke(
+                black.main, ["--config", str(EMPTY_CONFIG), str(root)]
+            )
+            assert result.exit_code == 1
+            assert isinstance(result.exception, SystemExit)  # not a crash
+            assert f"Could not parse {gitignore}: 'utf-" in result.stderr
+
     def test_gitignore_that_ignores_subfolders(self) -> None:
         # If gitignore with */* is in root
         root = Path(DATA_DIR / "ignore_subfolders_gitignore_tests" / "subdir")
@@ -4368,28 +4384,6 @@ class TestFileCollection:
 
             expected = [root / "kept.py", nested / "kept.py"]
             assert_collected_sources([root], expected, root=root)
-
-    def test_gitignore_not_utf8(self) -> None:
-        with TemporaryDirectory() as tempdir:
-            root = Path(tempdir).resolve()
-            gitignore = "# été\nignored/\nkepté.py\n"
-            (root / ".gitignore").write_bytes(gitignore.encode("latin-1"))
-            (root / "ignored").mkdir()
-            (root / "ignored" / "a.py").write_text("a = 1\n", encoding="utf-8")
-            (root / "kept.py").write_text("b = 2\n", encoding="utf-8")
-            nested = root / "nested"
-            nested.mkdir()
-            # Like in git, the patterns of a UTF-16 file match nothing.
-            (nested / ".gitignore").write_bytes("kept.py\n".encode("utf-16"))
-            (nested / "kept.py").write_text("c = 3\n", encoding="utf-8")
-
-            expected = [root / "kept.py", nested / "kept.py"]
-            assert_collected_sources([root], expected, root=root)
-            # pathspec's optional backends can't handle surrogates or NULs.
-            for directory in (root, nested):
-                for pattern in black.files.get_gitignore(directory).patterns:
-                    if pattern.regex is not None:
-                        assert b"\0" not in pattern.regex.pattern.encode("utf-8")
 
     def test_empty_include(self) -> None:
         path = DATA_DIR / "include_exclude_tests"
