@@ -146,6 +146,11 @@ class Cache:
                     k: (*v,) for k, v in self.file_data.items()
                 }
                 pickle.dump(data, f, protocol=4)
-            os.replace(f.name, self.cache_file)
+            try:
+                os.replace(f.name, self.cache_file)
+            except OSError:
+                # On Windows this fails while another process has the cache open.
+                os.unlink(f.name)
+                raise
         except OSError:
             pass

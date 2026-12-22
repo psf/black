@@ -112,7 +112,12 @@ class Grammar:
             dir=os.path.dirname(filename), delete=False
         ) as f:
             pickle.dump(d, f, pickle.HIGHEST_PROTOCOL)
-        os.replace(f.name, filename)
+        try:
+            os.replace(f.name, filename)
+        except OSError:
+            # On Windows this fails while another process has the file open.
+            os.unlink(f.name)
+            raise
 
     def _update(self, attrs: dict[str, Any]) -> None:
         for k, v in attrs.items():

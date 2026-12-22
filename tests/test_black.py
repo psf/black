@@ -49,6 +49,7 @@ from black.strings import (
     lines_with_leading_tabs_expanded,
     normalize_string_quotes,
 )
+from blib2to3.pgen2.grammar import Grammar
 
 # Import other test classes
 from tests.util import (
@@ -4027,6 +4028,20 @@ class TestCaching:
             with patch.object(Path, "open") as mock:
                 mock.side_effect = OSError
                 cache.write([])
+
+    def test_write_cache_replace_fail_removes_temp_file(self) -> None:
+        mode = DEFAULT_MODE
+        with cache_dir() as workspace:
+            cache = black.Cache.read(mode, workspace)
+            with patch("black.cache.os.replace", side_effect=PermissionError):
+                cache.write([])
+            assert list(workspace.iterdir()) == []
+
+    def test_grammar_dump_replace_fail_removes_temp_file(self, tmp_path: Path) -> None:
+        with patch("blib2to3.pgen2.grammar.os.replace", side_effect=PermissionError):
+            with pytest.raises(PermissionError):
+                Grammar().dump(tmp_path / "Grammar.pickle")
+        assert list(tmp_path.iterdir()) == []
 
     def test_read_cache_line_lengths(self) -> None:
         mode = DEFAULT_MODE
