@@ -201,13 +201,20 @@ class LineGenerator(Visitor[Line]):
         # node in the same parent, so a comment in `node.children[0]` hid this
         # node's own `if` or `else`, and `fmt_pass_converted_first_leaf` is that
         # keyword (detached from the tree, only its value is read).
+        # The hidden code can also end in the middle of the condition or a branch,
+        # as in `x = a if (  # fmt: skip` ... `) + 1 else b`. The hidden code is
+        # then the last leaf on the current line, and the node starts with the rest
+        # of that operand instead of `if` or `else`.
         first = node.children[0]
         if isinstance(first, Leaf) and first.fmt_pass_converted_first_leaf:
             first = first.fmt_pass_converted_first_leaf
+        leaves = self.current_line.leaves
         follows_fmt_skip = (
-            isinstance(first, Leaf)
-            and first.value in {"if", "else"}
-            and not self.current_line.bracket_tracker.any_open_brackets()
+            not self.current_line.bracket_tracker.any_open_brackets()
+            and (
+                (isinstance(first, Leaf) and first.value in {"if", "else"})
+                or (bool(leaves) and _is_hidden_by_fmt_skip(leaves[-1]))
+            )
         )
         last = last_leaf(node)
         ends_with_fmt_skip = (
