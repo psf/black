@@ -47,6 +47,8 @@
   when the pattern matches only the directory, like `^/generated/$` (#5833)
 - Skip subdirectories that cannot be read during file discovery instead of crashing with
   a `PermissionError` (#5897)
+- Fall back to `~/.config/black` when `XDG_CONFIG_HOME` is set to an empty string
+  (#5903)
 - Honor `--skip-source-first-line` when formatting a string with `--code` (#5914)
 
 ### Packaging
