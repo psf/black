@@ -921,10 +921,20 @@ class StringMerger(StringTransformer, CustomSplitMapMixin):
             # Keep long raw groups intact: merging and splitting them again can
             # introduce unnecessary parentheses around an existing concatenation.
             prefix = next(iter(set_of_prefixes))
-            merged_length = str_width(str(line).rstrip()) - (num_of_strings - 1) * (
-                len(prefix) + 3
-            )
-            if merged_length > self.line_length:
+            strings = line.leaves[string_idx : string_idx + num_of_strings]
+            merged_width = sum(str_width(leaf.value) for leaf in strings) - (
+                num_of_strings - 1
+            ) * (len(prefix) + 2)
+            # Don't measure `line`: it gets shorter as it is split, so the answer
+            # would differ between passes. Assume the merged string can be on its
+            # own line, one level deeper than its statement.
+            indent = 4
+            node = line.leaves[string_idx].parent
+            while node:
+                if any(child.type == token.INDENT for child in node.children):
+                    indent += 4
+                node = node.parent
+            if indent + merged_width > self.line_length:
                 return TErr(
                     "Cannot merge a raw string group exceeding the line length."
                 )

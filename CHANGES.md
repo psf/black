@@ -40,6 +40,7 @@
   (#5910)
 - Fix crash and extra parentheses on a comparison operand with a comment on its own line
   before the closing parenthesis (#5916)
+- Fix unstable formatting when `string_processing` merges short raw strings (#XXXX)
 
 ### Configuration
 
