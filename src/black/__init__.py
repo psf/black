@@ -19,7 +19,7 @@ from enum import Enum
 from json.decoder import JSONDecodeError
 from pathlib import Path
 from re import Pattern
-from typing import Any
+from typing import Any, Final
 
 import click
 from click.core import ParameterSource
@@ -38,6 +38,7 @@ from black.const import (
     STDIN_PLACEHOLDER,
 )
 from black.files import (
+    _resolve_or_absolute,
     best_effort_relative_path,
     find_project_root,
     find_pyproject_toml,
@@ -61,10 +62,15 @@ from black.handle_ipynb_magics import (
 )
 from black.linegen import LN, LineGenerator, transform_line
 from black.lines import EmptyLineTracker, LinesBlock
-from black.mode import FUTURE_FLAG_TO_FEATURE, VERSION_TO_FEATURES, Feature
+from black.mode import (
+    FUTURE_FLAG_TO_FEATURE,
+    UNSTABLE_FEATURES,
+    VERSION_TO_FEATURES,
+    Feature,
+)
 from black.mode import Mode as Mode  # re-exported
 from black.mode import Preview, TargetVersion, supports_feature
-from black.nodes import STARS, is_number_token, is_simple_decorator_expression, syms
+from black.nodes import STARS, is_simple_decorator_expression, syms
 from black.output import color_diff, diff, dump_to_file, err, ipynb_diff, out
 from black.parsing import (  # noqa F401
     ASTSafetyError,
@@ -212,6 +218,11 @@ def read_pyproject_toml(
             "line-ranges", "Cannot use line-ranges in the pyproject.toml file."
         )
 
+    if config.get("code") is not None:
+        raise click.BadOptionUsage(
+            "code", "Cannot use code in the pyproject.toml file."
+        )
+
     default_map: dict[str, Any] = {}
     if ctx.default_map:
         default_map.update(ctx.default_map)
@@ -274,10 +285,10 @@ def _version_mismatch_message(target_versions: set[TargetVersion]) -> str:
 
 
 def enable_unstable_feature_callback(
-    c: click.Context, p: click.Option | click.Parameter, v: tuple[str, ...]
+    c: click.Context, p: click.Option | click.Parameter, v: tuple[str | None, ...]
 ) -> list[Preview]:
     """Compute the features from an --enable-unstable-feature flag."""
-    return [Preview[val] for val in v]
+    return [Preview[val] for val in v if val]
 
 
 def re_compile_maybe_verbose(regex: str) -> Pattern[str]:
@@ -300,6 +311,21 @@ def validate_regex(
         return re_compile_maybe_verbose(value) if value is not None else None
     except re.error as e:
         raise click.BadParameter(f"Not a valid regular expression: {e}") from None
+
+
+class LenientChoice(click.Choice):  # type: ignore[type-arg]
+    """
+    Silently ignores invalid parameters while passing through valid ones. Allows the
+    schema to only list UNSTABLE_FEATURES, while the CLI still accepts any Feature.
+    """
+
+    def convert(
+        self, value: Any, param: click.Parameter | None, ctx: click.Context | None
+    ) -> Any:
+        try:
+            return super().convert(value, param, ctx)
+        except click.BadParameter:
+            return None
 
 
 @click.command(
@@ -393,7 +419,7 @@ def validate_regex(
 )
 @click.option(
     "--enable-unstable-feature",
-    type=click.Choice([v.name for v in Preview]),
+    type=LenientChoice([v.name for v in Preview if v in UNSTABLE_FEATURES]),
     callback=enable_unstable_feature_callback,
     multiple=True,
     help=(
@@ -506,11 +532,10 @@ def validate_regex(
     default=DEFAULT_INCLUDES,
     callback=validate_regex,
     help=(
-        "A regular expression that matches files and directories that should be"
-        " included on recursive searches. An empty value means all files are included"
-        " regardless of the name. Use forward slashes for directories on all platforms"
-        " (Windows, too). Overrides all exclusions, including from .gitignore and"
-        " command line options."
+        "A regular expression that selects files during recursive searches."
+        " Black applies it after exclusions from .gitignore and command line options."
+        " An empty value matches all remaining files. Use forward slashes for paths"
+        " on all platforms (Windows, too)."
     ),
     show_default=True,
 )
@@ -731,7 +756,7 @@ def main(
             and ctx.get_parameter_source("cache_dir") == ParameterSource.DEFAULT_MAP
             and config is not None
         ):
-            cache_dir = Path(config).resolve().parent / cache_dir
+            cache_dir = _resolve_or_absolute(Path(config)).parent / cache_dir
         cache_dir = get_cache_dir(cache_dir)
     if not no_cache:
         try:
@@ -815,14 +840,26 @@ def main(
                 report=report,
                 stdin_filename=stdin_filename,
             )
-        except GitIgnorePatternError:
+        except (GitIgnorePatternError, UnicodeDecodeError):
             ctx.exit(1)
+
+        if lines and len(sources) > 1:
+            err("Cannot use --line-ranges to format multiple files.")
+            ctx.exit(1)
+
+        if "-" in src:
+            stdin_path = _stdin_path(stdin_filename)
+            if stdin_path not in sources:
+                if write_back is WriteBack.YES:
+                    _echo_stdin_unchanged()
+            elif len(sources) > 1:
+                # Workers can only read files. Format stdin in the parent process.
+                sources.remove(stdin_path)
+                reformat_one(stdin_path, fast, write_back, mode, report)
 
         if not sources:
             if verbose or not quiet:
                 out("No Python files are present to be formatted. Nothing to do 😴")
-            if "-" in src and write_back is WriteBack.YES:
-                _echo_stdin_unchanged()
             if "GITHUB_OUTPUT" in os.environ:
                 report.write_github_outputs(Path(os.environ["GITHUB_OUTPUT"]))
             ctx.exit(0)
@@ -847,9 +884,6 @@ def main(
         else:
             from black.concurrency import reformat_many
 
-            if lines:
-                err("Cannot use --line-ranges to format multiple files.")
-                ctx.exit(1)
             reformat_many(
                 sources=sources,
                 fast=fast,
@@ -870,6 +904,12 @@ def main(
     if "GITHUB_OUTPUT" in os.environ:
         report.write_github_outputs(Path(os.environ["GITHUB_OUTPUT"]))
     ctx.exit(report.return_code)
+
+
+def _stdin_path(stdin_filename: str | None) -> Path:
+    if stdin_filename:
+        return Path(f"{STDIN_PLACEHOLDER}{Path(stdin_filename)}")
+    return Path("-")
 
 
 def get_sources(
@@ -914,7 +954,8 @@ def get_sources(
         # Fall back to a per-source root so that exclusion, symlink, and
         # gitignore handling still work for each source independently.
         if root is None:
-            src_root = path.resolve() if path.is_dir() else path.resolve().parent
+            resolved_path = _resolve_or_absolute(path)
+            src_root = resolved_path if path.is_dir() else resolved_path.parent
         else:
             src_root = root
 
@@ -936,7 +977,7 @@ def get_sources(
                 continue
 
             if is_stdin:
-                path = Path(f"{STDIN_PLACEHOLDER}{path}")
+                path = _stdin_path(stdin_filename)
 
             if path.suffix == ".ipynb" and not jupyter_dependencies_are_installed(
                 warn=verbose or not quiet
@@ -947,7 +988,17 @@ def get_sources(
                 out(f'Found input source: "{path}"', fg="blue")
             sources.add(path)
         elif path.is_dir():
-            path = src_root / (path.resolve().relative_to(src_root))
+            path = src_root / best_effort_relative_path(path, src_root)
+            if path != src_root:
+                # Hard-exclude a directory matching the `--force-exclude` regex, as
+                # `gen_python_files` does for directories it discovers.
+                root_relative_path = "/" + path.relative_to(src_root).as_posix() + "/"
+                if path_is_excluded(root_relative_path, force_exclude):
+                    report.path_ignored(
+                        path, "matches the --force-exclude regular expression"
+                    )
+                    continue
+
             if verbose:
                 out(f'Found input source directory: "{path}"', fg="blue")
 
@@ -1084,7 +1135,7 @@ def reformat_one(
     except Exception as exc:
         if report.verbose:
             traceback.print_exc()
-        report.failed(src, exc)
+        report.failed(src, exc, line_offset=int(mode.skip_source_first_line))
 
 
 def format_file_in_place(
@@ -1187,6 +1238,10 @@ def format_stdin_to_stdout(
             header_str = header_str[: -len(newline)] + "\n"
     else:
         src, encoding, newline = content, "utf-8", "\n"
+        if mode.skip_source_first_line:
+            stream = io.StringIO(content, newline="")
+            header_str = stream.readline()
+            src = stream.read()
 
     dst = src
     try:
@@ -1197,20 +1252,22 @@ def format_stdin_to_stdout(
         return False
 
     finally:
-        src = header_str + src
-        dst = header_str + dst
         if write_back == WriteBack.YES:
+            dst = header_str + dst
             # Make sure there's a newline after the content. `_write_to_stdout()`
             # translates "\n" into `newline` itself, so append a bare "\n" here;
             # appending `newline` would write e.g. "\r\r\n" for CRLF input.
             if dst and dst[-1] != "\n" and dst[-1] != "\r":
                 dst += "\n"
             _write_to_stdout(dst, encoding=encoding, newline=newline)
-        elif write_back in (WriteBack.DIFF, WriteBack.COLOR_DIFF):
+        elif write_back in (WriteBack.DIFF, WriteBack.COLOR_DIFF) and src != dst:
             now = datetime.now(timezone.utc)
             src_name = f"STDIN\t{then}"
             dst_name = f"STDOUT\t{now}"
-            d = diff(src, dst, src_name, dst_name)
+            if mode.is_ipynb:
+                d = ipynb_diff(src, dst, src_name, dst_name)
+            else:
+                d = diff(header_str + src, header_str + dst, src_name, dst_name)
             if write_back == WriteBack.COLOR_DIFF:
                 d = color_diff(d)
             _write_to_stdout(
@@ -1356,7 +1413,7 @@ def format_cell(src: str, *, fast: bool, mode: Mode) -> str:
     except tokenize.TokenError:
         # Python 3.11 sees the `;` in `!find . -exec rm {} \;` as a trailing semicolon
         raise NothingChanged from None
-    dst = dst.rstrip("\n")
+    dst = dst.rstrip("\r\n")
     if dst == src:
         raise NothingChanged from None
     return dst
@@ -1369,7 +1426,12 @@ def validate_metadata(nb: MutableMapping[str, Any]) -> None:
     https://nbformat.readthedocs.io/en/stable/format_description.html. So
     if a notebook has empty metadata, we will try to parse it anyway.
     """
-    language = nb.get("metadata", {}).get("language_info", {}).get("name", None)
+    metadata = nb.get("metadata", {})
+    language = metadata.get("language_info", {}).get("name", None)
+    if language is None:
+        # `language_info` is only written once a kernel has run, so fall back to
+        # the kernel's declared language.
+        language = metadata.get("kernelspec", {}).get("language", None)
     if language is not None and language != "python":
         raise NothingChanged from None
 
@@ -1399,6 +1461,8 @@ def format_ipynb_string(src_contents: str, *, fast: bool, mode: Mode) -> FileCon
                 modified = True
     if modified:
         dst_contents = json.dumps(nb, indent=1, ensure_ascii=False)
+        # A lone surrogate has no UTF-8 encoding, so it must stay escaped.
+        dst_contents = dst_contents.encode("utf-8", "backslashreplace").decode("utf-8")
         if trailing_newline:
             dst_contents = dst_contents + "\n"
         return dst_contents
@@ -1656,6 +1720,54 @@ def decode_bytes(
         return tiow.read(), encoding, newline
 
 
+_POS_ONLY_PARENTS: Final = {syms.typedargslist, syms.arglist, syms.varargslist}
+_BARE_WALRUS_PARENTS: Final = {syms.dictsetmaker, syms.subscript}
+_TRAILING_COMMA_NODES: Final = {syms.typedargslist, syms.arglist}
+_UNPACKING_FLOW_NODES: Final = {syms.return_stmt, syms.yield_expr}
+_VARIADIC_GENERIC_NODES: Final = {syms.subscriptlist, syms.trailer}
+_VARIADIC_STAR_NODES: Final = {syms.star_expr, syms.subscript_star}
+_TYPE_PARAM_NODES: Final = {syms.type_stmt, syms.typeparams}
+_TYPE_PARAM_DEFAULT_NODES: Final = {syms.typevartuple, syms.paramspec, syms.typevar}
+_UNPACKING_COMP_NODES: Final = {
+    syms.listmaker,
+    syms.testlist_gexp,
+    syms.dictsetmaker,
+    syms.argument,
+}
+_COMP_FOR_NODES: Final = {syms.comp_for, syms.old_comp_for}
+_STAR_FIRST_CHILD_NODES: Final = {syms.star_expr, token.STAR, token.DOUBLESTAR}
+_FEATURE_NODE_TYPES: Final = {
+    token.FSTRING_START,
+    token.TSTRING_START,
+    token.RBRACE,
+    token.NUMBER,
+    token.SLASH,
+    token.COLONEQUAL,
+    token.LAZY,
+    syms.decorator,
+    syms.listmaker,
+    syms.testlist_gexp,
+    syms.dictsetmaker,
+    syms.argument,
+    syms.typedargslist,
+    syms.arglist,
+    syms.return_stmt,
+    syms.yield_expr,
+    syms.annassign,
+    syms.with_stmt,
+    syms.match_stmt,
+    syms.subscriptlist,
+    syms.trailer,
+    syms.tname_star,
+    syms.type_stmt,
+    syms.typeparams,
+    syms.typevartuple,
+    syms.paramspec,
+    syms.typevar,
+    syms.except_clause,
+}
+
+
 def get_features_used(
     node: Node, *, future_imports: set[str] | None = None
 ) -> set[Feature]:
@@ -1671,58 +1783,63 @@ def get_features_used(
             if future_import in FUTURE_FLAG_TO_FEATURE
         }
 
-    for n in node.pre_order():
-        if n.type == token.FSTRING_START:
+    stack: list[LN] = [node]
+
+    while stack:
+        n = stack.pop()
+        children = n.children
+        if children:
+            stack.extend(children)
+
+        n_type = n.type
+        if n_type not in _FEATURE_NODE_TYPES:
+            continue
+
+        if n_type == token.FSTRING_START:
             features.add(Feature.F_STRINGS)
-        elif n.type == token.TSTRING_START:
+        elif n_type == token.TSTRING_START:
             features.add(Feature.T_STRINGS)
         elif (
-            n.type == token.RBRACE
+            n_type == token.RBRACE
             and n.parent is not None
             and any(child.type == token.EQUAL for child in n.parent.children)
         ):
             features.add(Feature.DEBUG_F_STRINGS)
 
-        elif is_number_token(n):
+        elif n_type == token.NUMBER and isinstance(n, Leaf):
             if "_" in n.value:
                 features.add(Feature.NUMERIC_UNDERSCORES)
 
-        elif n.type == token.SLASH:
-            if n.parent and n.parent.type in {
-                syms.typedargslist,
-                syms.arglist,
-                syms.varargslist,
-            }:
+        elif n_type == token.SLASH:
+            if n.parent and n.parent.type in _POS_ONLY_PARENTS:
                 features.add(Feature.POS_ONLY_ARGUMENTS)
 
-        elif n.type == token.COLONEQUAL:
+        elif n_type == token.COLONEQUAL:
             features.add(Feature.ASSIGNMENT_EXPRESSIONS)
-            if n.parent and n.parent.type in {syms.dictsetmaker, syms.subscript}:
+            if n.parent and n.parent.type in _BARE_WALRUS_PARENTS:
                 features.add(Feature.BARE_SET_SUBSCRIPT_WALRUSES)
 
-        elif n.type == token.LAZY:
+        elif n_type == token.LAZY:
             features.add(Feature.LAZY_IMPORTS)
 
-        elif n.type == syms.decorator:
-            if len(n.children) > 1 and not is_simple_decorator_expression(
-                n.children[1]
-            ):
+        elif n_type == syms.decorator:
+            if len(children) > 1 and not is_simple_decorator_expression(children[1]):
                 features.add(Feature.RELAXED_DECORATORS)
 
         elif is_unpacking_comprehension(n):
             features.add(Feature.UNPACKING_IN_COMPREHENSIONS)
 
         elif (
-            n.type in {syms.typedargslist, syms.arglist}
-            and n.children
-            and n.children[-1].type == token.COMMA
+            n_type in _TRAILING_COMMA_NODES
+            and children
+            and children[-1].type == token.COMMA
         ):
-            if n.type == syms.typedargslist:
+            if n_type == syms.typedargslist:
                 feature = Feature.TRAILING_COMMA_IN_DEF
             else:
                 feature = Feature.TRAILING_COMMA_IN_CALL
 
-            for ch in n.children:
+            for ch in children:
                 if ch.type in STARS:
                     features.add(feature)
 
@@ -1732,26 +1849,26 @@ def get_features_used(
                             features.add(feature)
 
         elif (
-            n.type in {syms.return_stmt, syms.yield_expr}
-            and len(n.children) >= 2
-            and n.children[1].type == syms.testlist_star_expr
-            and any(child.type == syms.star_expr for child in n.children[1].children)
+            n_type in _UNPACKING_FLOW_NODES
+            and len(children) >= 2
+            and children[1].type == syms.testlist_star_expr
+            and any(child.type == syms.star_expr for child in children[1].children)
         ):
             features.add(Feature.UNPACKING_ON_FLOW)
 
         elif (
-            n.type == syms.annassign
-            and len(n.children) >= 4
-            and n.children[3].type == syms.testlist_star_expr
+            n_type == syms.annassign
+            and len(children) >= 4
+            and children[3].type == syms.testlist_star_expr
         ):
             features.add(Feature.ANN_ASSIGN_EXTENDED_RHS)
 
         elif (
-            n.type == syms.with_stmt
-            and len(n.children) > 2
-            and n.children[1].type == syms.atom
+            n_type == syms.with_stmt
+            and len(children) > 2
+            and children[1].type == syms.atom
         ):
-            atom_children = n.children[1].children
+            atom_children = children[1].children
             if (
                 len(atom_children) == 3
                 and atom_children[0].type == token.LPAR
@@ -1760,53 +1877,48 @@ def get_features_used(
             ):
                 features.add(Feature.PARENTHESIZED_CONTEXT_MANAGERS)
 
-        elif n.type == syms.match_stmt:
+        elif n_type == syms.match_stmt:
             features.add(Feature.PATTERN_MATCHING)
 
-        elif n.type in {syms.subscriptlist, syms.trailer} and any(
-            child.type == syms.star_expr for child in n.children
+        elif n_type in _VARIADIC_GENERIC_NODES and any(
+            child.type in _VARIADIC_STAR_NODES for child in children
         ):
             features.add(Feature.VARIADIC_GENERICS)
 
         elif (
-            n.type == syms.tname_star
-            and len(n.children) == 3
-            and n.children[2].type == syms.star_expr
+            n_type == syms.tname_star
+            and len(children) == 3
+            and children[2].type == syms.star_expr
         ):
             features.add(Feature.VARIADIC_GENERICS)
 
-        elif n.type in (syms.type_stmt, syms.typeparams):
+        elif n_type in _TYPE_PARAM_NODES:
             features.add(Feature.TYPE_PARAMS)
 
-        elif (
-            n.type in (syms.typevartuple, syms.paramspec, syms.typevar)
-            and n.children[-2].type == token.EQUAL
-        ):
+        elif n_type in _TYPE_PARAM_DEFAULT_NODES and children[-2].type == token.EQUAL:
             features.add(Feature.TYPE_PARAM_DEFAULTS)
 
         elif (
-            n.type == syms.except_clause
-            and len(n.children) >= 2
-            and (
-                n.children[1].type == token.STAR or n.children[1].type == syms.testlist
-            )
+            n_type == syms.except_clause
+            and len(children) >= 2
+            and (children[1].type == token.STAR or children[1].type == syms.testlist)
         ):
-            is_star_except = n.children[1].type == token.STAR
+            is_star_except = children[1].type == token.STAR
 
             if is_star_except:
                 features.add(Feature.EXCEPT_STAR)
 
             # Presence of except* pushes as clause 1 index back
             has_as_clause = (
-                len(n.children) >= is_star_except + 3
-                and n.children[is_star_except + 2].type == token.NAME
-                and n.children[is_star_except + 2].value == "as"  # type: ignore
+                len(children) >= is_star_except + 3
+                and children[is_star_except + 2].type == token.NAME
+                and children[is_star_except + 2].value == "as"  # type: ignore
             )
 
             # If there's no 'as' clause and the except expression is a testlist.
             if not has_as_clause and (
-                (is_star_except and n.children[2].type == syms.testlist)
-                or (not is_star_except and n.children[1].type == syms.testlist)
+                (is_star_except and children[2].type == syms.testlist)
+                or (not is_star_except and children[1].type == syms.testlist)
             ):
                 features.add(Feature.UNPARENTHESIZED_EXCEPT_TYPES)
 
@@ -1814,21 +1926,14 @@ def get_features_used(
 
 
 def is_unpacking_comprehension(node: LN) -> bool:
-    if node.type not in {
-        syms.listmaker,
-        syms.testlist_gexp,
-        syms.dictsetmaker,
-        syms.argument,
-    }:
+    if node.type not in _UNPACKING_COMP_NODES:
         return False
 
-    if not any(
-        child.type in {syms.comp_for, syms.old_comp_for} for child in node.children
-    ):
+    children = node.children
+    if not any(child.type in _COMP_FOR_NODES for child in children):
         return False
 
-    first_child = node.children[0]
-    return first_child.type in {syms.star_expr, token.STAR, token.DOUBLESTAR}
+    return children[0].type in _STAR_FIRST_CHILD_NODES
 
 
 def _contains_asexpr(node: Node | Leaf) -> bool:

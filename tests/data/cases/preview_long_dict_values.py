@@ -103,6 +103,16 @@ def foo():
             "foobar": (123) + 456,
         }
 
+{
+    "content": (
+        base64.b64encode(
+            (Path(__file__).parent.parent / "patches" / "libavif.patch").read_bytes()
+        ).decode()
+    ),
+    "content": base64.b64encode(
+        (Path(__file__).parent.parent / "patches" / "libavif.patch").read_bytes()
+    ).decode(),
+}
 
 my_dict = {
     "a key in my dict": a_very_long_variable * and_a_very_long_function_call() / 100000.0
@@ -196,6 +206,18 @@ result = {key + suffix: (n := compute())}
 
 def gen():
     sent = {a + b: (yield)}
+
+
+# Comments around a value whose parentheses are made invisible are kept
+ranges = {
+    name + "_range":  # comment
+    (lo),
+}
+ranges = {
+    name + "_range": (
+        lo  # comment
+    ),
+}
 
 
 # output
@@ -315,6 +337,15 @@ def foo():
         }
 
 
+{
+    "content": base64.b64encode(
+        (Path(__file__).parent.parent / "patches" / "libavif.patch").read_bytes()
+    ).decode(),
+    "content": base64.b64encode(
+        (Path(__file__).parent.parent / "patches" / "libavif.patch").read_bytes()
+    ).decode(),
+}
+
 my_dict = {
     "a key in my dict": (
         a_very_long_variable * and_a_very_long_function_call() / 100000.0
@@ -379,20 +410,18 @@ class Foo:
 class Random:
     def func():
         random_service.status.active_states.inactive = (
-            make_new_top_level_state_from_dict(
-                {
-                    "topLevelBase": {
-                        "secondaryBase": {
-                            "timestamp": 1234,
-                            "latitude": 1,
-                            "longitude": 2,
-                            "actionTimestamp": (
-                                Timestamp(seconds=1530584000, nanos=0).ToJsonString()
-                            ),
-                        }
-                    },
-                }
-            )
+            make_new_top_level_state_from_dict({
+                "topLevelBase": {
+                    "secondaryBase": {
+                        "timestamp": 1234,
+                        "latitude": 1,
+                        "longitude": 2,
+                        "actionTimestamp": (
+                            Timestamp(seconds=1530584000, nanos=0).ToJsonString()
+                        ),
+                    }
+                },
+            })
         )
 
 
@@ -418,3 +447,12 @@ result = {key + suffix: (n := compute())}
 
 def gen():
     sent = {a + b: (yield)}
+
+
+# Comments around a value whose parentheses are made invisible are kept
+ranges = {
+    name + "_range": lo,  # comment
+}
+ranges = {
+    name + "_range": lo,  # comment
+}

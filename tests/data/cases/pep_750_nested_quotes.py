@@ -14,6 +14,14 @@ u = t'{a["\n"]}\"'
 # t-strings with nothing to escape are still normalised to double quotes.
 n = t'{a}'
 m = t'{a}\n'
+# Nested braces, escaped braces before a field, and multiline fields.
+o = t'a\'b\'c { {1} and "x" }'
+p = t'\'\'{{{"hello"}}}'
+q = t'a\'b\'c {
+    "hello"
+}'
+r = t"a\"b\"c\" { {1} and "'" }"
+s = t'{{it\'s}} {{{x}}}'
 
 # output
 
@@ -32,3 +40,11 @@ u = t'{a["\n"]}\"'
 # t-strings with nothing to escape are still normalised to double quotes.
 n = t"{a}"
 m = t"{a}\n"
+# Nested braces, escaped braces before a field, and multiline fields.
+o = t'a\'b\'c { {1} and "x" }'
+p = t'\'\'{{{"hello"}}}'
+q = t'a\'b\'c {
+    "hello"
+}'
+r = t"a\"b\"c\" { {1} and "'" }"
+s = t"{{it's}} {{{x}}}"
