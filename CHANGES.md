@@ -13,6 +13,10 @@
 
 <!-- Changes that affect Black's stable style -->
 
+- Fix `# fmt: skip` on the header of a clause with an indented body (such as
+  `else:  # fmt: skip`) swallowing an earlier one-line clause of the same statement,
+  which skipped formatting it or added blank lines before the clause on every pass
+  (#5921)
 - Fix crashes and misformatting when docstrings or comment-only `# fmt: off` /
   `# fmt: on` blocks contain form feeds or other non-newline separators (#5917)
 - Fix crash on a docstring line that ends with a form feed, a vertical tab or a Unicode
