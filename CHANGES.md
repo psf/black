@@ -83,6 +83,8 @@
 - Speed up splitting long lines, especially deeply nested collections such as large
   dictionary literals (#5859)
 - Make the AST safety check faster: collect its lines in one list (#5892)
+- Speed up formatting changed Python files in safe mode by avoiding a redundant
+  stability check when formatting has already converged (#5753)
 
 ### Output
 
