@@ -38,6 +38,7 @@ from black.const import (
     STDIN_PLACEHOLDER,
 )
 from black.files import (
+    _resolve_or_absolute,
     best_effort_relative_path,
     find_project_root,
     find_pyproject_toml,
@@ -283,7 +284,7 @@ def validate_regex(
         raise click.BadParameter(f"Not a valid regular expression: {e}") from None
 
 
-class LenientChoice(click.Choice[str | None]):
+class LenientChoice(click.Choice):  # type: ignore[type-arg]
     """
     Silently ignores invalid parameters while passing through valid ones. Allows the
     schema to only list UNSTABLE_FEATURES, while the CLI still accepts any Feature.
@@ -291,7 +292,7 @@ class LenientChoice(click.Choice[str | None]):
 
     def convert(
         self, value: Any, param: click.Parameter | None, ctx: click.Context | None
-    ) -> str | None:
+    ) -> Any:
         try:
             return super().convert(value, param, ctx)
         except click.BadParameter:
@@ -726,7 +727,7 @@ def main(
             and ctx.get_parameter_source("cache_dir") == ParameterSource.DEFAULT_MAP
             and config is not None
         ):
-            cache_dir = Path(config).resolve().parent / cache_dir
+            cache_dir = _resolve_or_absolute(Path(config)).parent / cache_dir
         cache_dir = get_cache_dir(cache_dir)
     if not no_cache:
         try:
@@ -810,7 +811,7 @@ def main(
                 report=report,
                 stdin_filename=stdin_filename,
             )
-        except GitIgnorePatternError:
+        except (GitIgnorePatternError, UnicodeDecodeError):
             ctx.exit(1)
 
         if lines and len(sources) > 1:
@@ -924,7 +925,8 @@ def get_sources(
         # Fall back to a per-source root so that exclusion, symlink, and
         # gitignore handling still work for each source independently.
         if root is None:
-            src_root = path.resolve() if path.is_dir() else path.resolve().parent
+            resolved_path = _resolve_or_absolute(path)
+            src_root = resolved_path if path.is_dir() else resolved_path.parent
         else:
             src_root = root
 
@@ -957,7 +959,7 @@ def get_sources(
                 out(f'Found input source: "{path}"', fg="blue")
             sources.add(path)
         elif path.is_dir():
-            path = src_root / (path.resolve().relative_to(src_root))
+            path = src_root / best_effort_relative_path(path, src_root)
             if path != src_root:
                 # Hard-exclude a directory matching the `--force-exclude` regex, as
                 # `gen_python_files` does for directories it discovers.
@@ -1104,7 +1106,7 @@ def reformat_one(
     except Exception as exc:
         if report.verbose:
             traceback.print_exc()
-        report.failed(src, exc)
+        report.failed(src, exc, line_offset=int(mode.skip_source_first_line))
 
 
 def format_file_in_place(
@@ -1207,6 +1209,10 @@ def format_stdin_to_stdout(
             header_str = header_str[: -len(newline)] + "\n"
     else:
         src, encoding, newline = content, "utf-8", "\n"
+        if mode.skip_source_first_line:
+            stream = io.StringIO(content, newline="")
+            header_str = stream.readline()
+            src = stream.read()
 
     dst = src
     try:
@@ -1378,7 +1384,7 @@ def format_cell(src: str, *, fast: bool, mode: Mode) -> str:
     except tokenize.TokenError:
         # Python 3.11 sees the `;` in `!find . -exec rm {} \;` as a trailing semicolon
         raise NothingChanged from None
-    dst = dst.rstrip("\n")
+    dst = dst.rstrip("\r\n")
     if dst == src:
         raise NothingChanged from None
     return dst
@@ -1426,6 +1432,8 @@ def format_ipynb_string(src_contents: str, *, fast: bool, mode: Mode) -> FileCon
                 modified = True
     if modified:
         dst_contents = json.dumps(nb, indent=1, ensure_ascii=False)
+        # A lone surrogate has no UTF-8 encoding, so it must stay escaped.
+        dst_contents = dst_contents.encode("utf-8", "backslashreplace").decode("utf-8")
         if trailing_newline:
             dst_contents = dst_contents + "\n"
         return dst_contents
