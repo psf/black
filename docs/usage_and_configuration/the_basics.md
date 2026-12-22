@@ -184,6 +184,11 @@ from undoing this change.
 There are no guarantees on the behavior of these features, or even their existence,
 across releases.
 
+#### `--ignore-fmt-comments`
+
+Stop respecting `# fmt: on/off/skip` comments. Useful to identify any that could be
+removed.
+
 (labels/exit-code)=
 
 #### `--check`
@@ -393,14 +398,15 @@ via this option or the environment variable, to work around
 
 #### `-q`, `--quiet`
 
-Stop emitting all non-critical output. Error messages will still be emitted (which can
-silenced by `2>/dev/null`).
+Stop emitting all non-critical output. Error messages are still emitted to stderr and
+can be silenced with `2>/dev/null`.
 
 ```console
-$ black src/ -q
-error: cannot parse: src/black_primer/cli.py:5:6
-    mport asyncio
-         ^
+$ printf 'def broken(:\n' > example.py
+$ black --quiet example.py
+error: cannot parse: example.py:1:11
+    def broken(:
+              ^
 ParseError: bad input
 ```
 
