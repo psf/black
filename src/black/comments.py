@@ -1039,14 +1039,21 @@ def _generate_ignored_nodes_from_fmt_skip(
         # logic so multiline headers are preserved as a whole.
         leaf.prefix = ""
         parent_sibling = parent.prev_sibling
-        while parent_sibling is not None and parent_sibling.type != syms.suite:
+        # The header ends at the body of an earlier clause of the same
+        # statement. That body is a `suite`, or a `simple_stmt` when the earlier
+        # clause is a one-liner like `if x: a` before `else:  # fmt: skip`.
+        while parent_sibling is not None and parent_sibling.type not in (
+            syms.suite,
+            syms.simple_stmt,
+        ):
             ignored_nodes.insert(0, parent_sibling)
             parent_sibling = parent_sibling.prev_sibling
         # Special case for `async_stmt` where the ASYNC token is on the
         # grandparent node.
         grandparent = parent.parent
         if (
-            grandparent is not None
+            parent_sibling is None
+            and grandparent is not None
             and grandparent.prev_sibling is not None
             and grandparent.prev_sibling.type == token.ASYNC
         ):
