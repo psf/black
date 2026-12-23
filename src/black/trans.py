@@ -2141,6 +2141,12 @@ class StringParenWrapper(BaseStringSplitter, CustomSplitMapMixin):
             # line (e.g. raw strings, which StringMerger leaves alone), wrapping
             # it in parens on its own would produce invalid code.
             next_sibling = LL[string_idx].next_sibling
+            if next_sibling is not None and next_sibling.type == STANDALONE_COMMENT:
+                return TErr(
+                    "Cannot wrap a string that is followed by code that is left as is,"
+                    " since it may be implicitly concatenated with a string there."
+                )
+
             if next_sibling is not None and next_sibling.type == token.STRING:
                 if not any(leaf is next_sibling for leaf in LL):
                     return TErr(
