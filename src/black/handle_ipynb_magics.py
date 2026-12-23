@@ -6,7 +6,8 @@ import dataclasses
 import re
 import secrets
 import string
-from collections.abc import Collection
+import warnings
+from collections.abc import Collection, Iterator
 from functools import lru_cache
 from importlib.util import find_spec
 from typing import TypeGuard
@@ -29,6 +30,10 @@ TOKENS_TO_IGNORE = frozenset((
     "DEDENT",
     "UNIMPORTANT_WS",
     "ESCAPED_NL",
+))
+TOKENS_INVALID_BEFORE_SEMICOLON = TOKENS_TO_IGNORE | frozenset((
+    "ENCODING",
+    "INDENT",
 ))
 PYTHON_CELL_MAGICS = frozenset((
     "capture",
@@ -81,12 +86,15 @@ def validate_cell(src: str, mode: Mode) -> None:
     if any(transformed_magic in src for transformed_magic in TRANSFORMED_MAGICS):
         raise NothingChanged
 
-    line = _get_code_start(src)
-    if line.startswith("%%") and (
-        line.split(maxsplit=1)[0][2:]
-        not in PYTHON_CELL_MAGICS | mode.python_cell_magics
-    ):
-        raise NothingChanged
+    # The body of a cell magic can itself start with a cell magic
+    for line in _get_code_lines(src):
+        if not line.startswith("%%"):
+            break
+        if (
+            line.split(maxsplit=1)[0][2:]
+            not in PYTHON_CELL_MAGICS | mode.python_cell_magics
+        ):
+            raise NothingChanged
 
 
 def remove_trailing_semicolon(src: str) -> tuple[str, bool]:
@@ -113,8 +121,20 @@ def remove_trailing_semicolon(src: str) -> tuple[str, bool]:
         if token.name in TOKENS_TO_IGNORE:
             continue
         if token.name == "OP" and token.src == ";":
-            del tokens[idx]
-            trailing_semicolon = True
+            # Only strip a semicolon that terminates a statement on the same
+            # logical line; a standalone `;` or double `;;` is invalid syntax
+            # and must stay intact so `format_cell()` skips the cell instead of
+            # crashing on reinstatement or mutating invalid code.
+            for prev_idx in range(idx - 1, -1, -1):
+                prev = tokens[prev_idx]
+                if prev.name in ("UNIMPORTANT_WS", "ESCAPED_NL"):
+                    continue
+                if prev.name not in TOKENS_INVALID_BEFORE_SEMICOLON and not (
+                    prev.name == "OP" and prev.src == ";"
+                ):
+                    del tokens[idx]
+                    trailing_semicolon = True
+                break
         break
     if not trailing_semicolon:
         return src, False
@@ -145,6 +165,14 @@ def put_trailing_semicolon_back(src: str, has_trailing_semicolon: bool) -> str:
     return str(tokens_to_src(tokens))
 
 
+def _parse_cell(src: str) -> ast.Module:
+    """Parse `src`, ignoring warnings such as for invalid escape sequences."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", SyntaxWarning)
+        warnings.simplefilter("ignore", DeprecationWarning)
+        return ast.parse(src)
+
+
 def mask_cell(src: str) -> tuple[str, list[Replacement]]:
     """Mask IPython magics so content becomes parseable Python code.
 
@@ -162,7 +190,7 @@ def mask_cell(src: str) -> tuple[str, list[Replacement]]:
     """
     replacements: list[Replacement] = []
     try:
-        ast.parse(src)
+        _parse_cell(src)
     except SyntaxError:
         # Might have IPython magics, will process below.
         pass
@@ -253,7 +281,7 @@ def replace_cell_magics(src: str) -> tuple[str, list[Replacement]]:
     """
     replacements: list[Replacement] = []
 
-    tree = ast.parse(src)
+    tree = _parse_cell(src)
 
     cell_magic_finder = CellMagicFinder()
     cell_magic_finder.visit(tree)
@@ -286,7 +314,7 @@ def replace_magics(src: str) -> tuple[str, list[Replacement]]:
     replacements = []
     existing_tokens: set[str] = set()
     magic_finder = MagicFinder()
-    magic_finder.visit(ast.parse(src))
+    magic_finder.visit(_parse_cell(src))
     new_srcs = []
     for i, line in enumerate(src.split("\n"), start=1):
         if i in magic_finder.magics:
@@ -339,19 +367,15 @@ def unmask_cell(src: str, replacements: list[Replacement]) -> str:
     return src
 
 
-def _get_code_start(src: str) -> str:
-    """Provides the first line where the code starts.
+def _get_code_lines(src: str) -> Iterator[str]:
+    """Yield the lines of code, without the empty spaces at their start.
 
-    Iterates over lines of code until it finds the first line that doesn't
-    contain only empty spaces and comments. It removes any empty spaces at the
-    start of the line and returns it. If such line doesn't exist, it returns an
-    empty string.
+    Lines that contain only empty spaces and comments are skipped.
     """
     for match in re.finditer(".+", src):
         line = match.group(0).lstrip()
         if line and not line.startswith("#"):
-            return line
-    return ""
+            yield line
 
 
 def _stripped_lines(src: str) -> list[str]:

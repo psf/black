@@ -157,6 +157,9 @@ class BlackDTestCase(AioHTTPTestCase):
         await check("3.6,")
         await check("3.6, ,3.7")
         await check("py3.6,,py3.7")
+        await check("3.6.")
+        await check("3.6.invalid")
+        await check("py3.6.4.5")
 
     async def test_blackd_pyi(self) -> None:
         source, expected = read_data("cases", "stub.py")
@@ -245,6 +248,26 @@ class BlackDTestCase(AioHTTPTestCase):
                     headers={blackd.LINE_LENGTH_HEADER: value},
                 )
                 self.assertEqual(response.status, 400)
+                self.assertIn(blackd.LINE_LENGTH_HEADER, await response.text())
+
+    async def test_blackd_invalid_fast_or_safe(self) -> None:
+        for value in ("turbo", "FAST", ""):
+            with self.subTest(fast_or_safe=value):
+                response = await self.client.post(
+                    "/",
+                    data=b'print("hello")\n',
+                    headers={blackd.FAST_OR_SAFE_HEADER: value},
+                )
+                self.assertEqual(response.status, 400)
+                self.assertIn(blackd.FAST_OR_SAFE_HEADER, await response.text())
+
+    async def test_blackd_fast_or_safe_default(self) -> None:
+        # An omitted header and an explicit "safe" both take the default path.
+        for headers in ({}, {blackd.FAST_OR_SAFE_HEADER: "safe"}):
+            response = await self.client.post(
+                "/", data=b'print("hello")\n', headers=headers
+            )
+            self.assertEqual(response.status, 204)
 
     async def test_blackd_skip_first_source_line(self) -> None:
         invalid_first_line = b"Header will be skipped\r\ni = [1,2,3]\nj = [1,2,3]\n"
