@@ -1053,7 +1053,7 @@ def reformat_code(
     except Exception as exc:
         if report.verbose:
             traceback.print_exc()
-        report.failed(path, exc)
+        report.failed(path, exc, line_offset=int(mode.skip_source_first_line))
 
 
 # diff-shades depends on being to monkeypatch this function to operate. I know it's
