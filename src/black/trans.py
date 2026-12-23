@@ -6,7 +6,7 @@ import re
 from abc import ABC, abstractmethod
 from collections import defaultdict
 from collections.abc import Callable, Collection, Iterable, Iterator, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, ClassVar, Final, Literal, TypeVar, Union
 
 from mypy_extensions import trait
@@ -2624,7 +2624,9 @@ class StringParenWrapper(BaseStringSplitter, CustomSplitMapMixin):
 
         # --- Last Line
         last_line = line.clone()
-        last_line.bracket_tracker = first_line.bracket_tracker
+        # The last line closes the bracket opened on the first line, but the first
+        # line's delimiters are not on it.
+        last_line.bracket_tracker = replace(first_line.bracket_tracker, delimiters={})
 
         new_rpar_leaf = Leaf(token.RPAR, ")")
         if old_rpar_leaf is not None:
