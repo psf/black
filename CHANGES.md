@@ -50,6 +50,8 @@
   before the closing parenthesis (#5916)
 - Fix an unstable formatting error when splitting a raw string argument in a long call
   when using the unstable `string_processing` feature (#5922)
+- Break long chains of plain attribute accesses before the dots when wrapping them in
+  parentheses alone does not make them fit (#5845)
 
 ### Configuration
 
