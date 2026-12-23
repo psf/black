@@ -26,6 +26,28 @@ def f():
 # And a plain assignment carries no annotation, so its parentheses go too.
 (w) = 5
 
+# An attribute or subscript target still needs them when it starts with a
+# parenthesized target of its own: CPython reads `(obj).attr: int = 5` as
+# `'(' single_target ')'` and then trips over the `.`.
+((obj).attr): int = 5
+((obj)[0]): int
+((obj.attr).other): int = 5
+((obj[0])[1]): int = 5
+(((obj).attr)): int = 5
+
+
+class D:
+    ((obj).attr): int = 5
+
+
+# A base that cannot be a target on its own does not need them.
+((obj()).attr): int = 5
+((a + b).attr): int = 5
+
+
+def g():
+    ((yield).attr): int = 5
+
 # output
 
 # Parentheses around the target of an annotated assignment are load bearing:
@@ -55,3 +77,25 @@ obj[0]: int = 5
 
 # And a plain assignment carries no annotation, so its parentheses go too.
 w = 5
+
+# An attribute or subscript target still needs them when it starts with a
+# parenthesized target of its own: CPython reads `(obj).attr: int = 5` as
+# `'(' single_target ')'` and then trips over the `.`.
+((obj).attr): int = 5
+((obj)[0]): int
+((obj.attr).other): int = 5
+((obj[0])[1]): int = 5
+((obj).attr): int = 5
+
+
+class D:
+    ((obj).attr): int = 5
+
+
+# A base that cannot be a target on its own does not need them.
+(obj()).attr: int = 5
+(a + b).attr: int = 5
+
+
+def g():
+    (yield).attr: int = 5
