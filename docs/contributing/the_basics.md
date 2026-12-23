@@ -36,6 +36,7 @@ the root of the black repo:
 (.venv)$ tox -e run_self # Format Black itself (required!)
 (.venv)$ pre-commit run -a # Linting
 (.venv)$ tox -e py # Unit tests (also run by CI)
+(.venv)$ tox -e min-deps # Unit tests with the lowest supported dependencies (also run by CI)
 (.venv)$ tox -e fuzz # Fuzz testing (optional)
 
 (.venv)$ tox --parallel=auto # Run format, tests, and fuzz in parallel
@@ -148,10 +149,10 @@ but the same CST.
 ```
 
 `--print-tree-diff` prints the diff of the two CSTs described above upon a failing test.
-This is the default. To turn it off pass `--print-tree-diff=False`.
+This is the default. To turn it off pass `--no-print-tree-diff`.
 
 ```console
-(.venv)$ tox -e py -- --print-tree-diff=False
+(.venv)$ tox -e py -- --no-print-tree-diff
 ```
 
 ## Docs Testing
