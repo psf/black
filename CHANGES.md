@@ -128,6 +128,8 @@
   the diff in the source's encoding like `black --diff` does (#5847)
 - Return HTTP 400 for malformed patch versions in the `X-Python-Variant` request header,
   such as `3.6.invalid` (#5851)
+- Reject Jupyter notebooks in `blackd-format`, which rewrote them as Python and left
+  invalid JSON (#5934)
 
 ### Integrations
 
