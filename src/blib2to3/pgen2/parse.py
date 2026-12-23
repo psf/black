@@ -25,8 +25,6 @@ if TYPE_CHECKING:
 
 
 Convert = Callable[[Grammar, RawNode], Node | Leaf]
-DFA = list[list[tuple[int, int]]]
-DFAS = tuple[DFA, dict[int, int]]
 StackNode = NL | list[NL] | None
 StackEntry = tuple["CompiledDFA", int, int, StackNode]
 LastPushStep = tuple["CompiledDFA", int, int]
@@ -114,11 +112,6 @@ def _compile_grammar(grammar: Grammar) -> dict[int, CompiledDFA]:
     return compiled
 
 
-def lam_sub(grammar: Grammar, node: RawNode) -> NL:
-    assert node[3] is not None
-    return Node(type=node[0], children=node[3])
-
-
 def stack_copy(stack: list[StackEntry]) -> list[StackEntry]:
     """Nodeless stack copy."""
     return [(dfa, label, -1, None) for dfa, label, _, _ in stack]
@@ -128,7 +121,7 @@ class Recorder:
     def __init__(self, parser: "Parser", ilabels: list[int], context: Context) -> None:
         self.parser = parser
         self._ilabels = ilabels
-        self.context = context  # not really matter
+        self.context = context
 
         self._dead_ilabels: set[int] = set()
         self._start_point = self.parser.stack
@@ -245,7 +238,7 @@ class Parser:
 
     """
 
-    def __init__(self, grammar: Grammar, convert: Convert | None = None) -> None:
+    def __init__(self, grammar: Grammar) -> None:
         """Constructor.
 
         The grammar argument is a grammar.Grammar instance; see the
@@ -253,20 +246,6 @@ class Parser:
 
         The parser is not ready yet for parsing; you must call the
         setup() method to get it started.
-
-        The optional convert argument is a function mapping concrete
-        syntax tree nodes to abstract syntax tree nodes.  If not
-        given, no conversion is done and the syntax tree produced is
-        the concrete syntax tree.  If given, it must be a function of
-        two arguments, the first being the grammar (a grammar.Grammar
-        instance), and the second being the concrete syntax tree node
-        to be converted.  The syntax tree is converted from the bottom
-        up.
-
-        **post-note: the convert argument is ignored since for Black's
-        usage, convert will always be blib2to3.pytree.convert. Allowing
-        this to be dynamic hurts mypyc's ability to use early binding.
-        These docs are left for historical and informational value.
 
         A concrete syntax tree node is a (type, value, context, nodes)
         tuple, where type is the node type (a token or symbol number),
@@ -281,8 +260,6 @@ class Parser:
         """
         self.grammar = grammar
         self._compiled_dfas = _compile_grammar(grammar)
-        # See note in docstring above. TL;DR this is ignored.
-        self.convert = convert or lam_sub
         self.is_backtracking = False
         self.last_token: int | None = None
 
@@ -490,89 +467,3 @@ class Parser:
                 # Done with this token
                 self.last_token = type
                 return False
-
-    def classify(self, type: int, value: str, context: Context) -> list[int]:
-        """Turn a token into a label.  (Internal)
-
-        Depending on whether the value is a soft-keyword or not,
-        this function may return multiple labels to choose from."""
-        gr = self.grammar
-        if type == token.NAME:
-            # Keep a listing of all used names
-            self.used_names.add(value)
-            # Check for reserved words
-            kw = gr.keywords.get(value)
-            if kw is not None:
-                return [kw]
-            soft_kw = gr.soft_keywords.get(value)
-            if soft_kw is not None:
-                assert type in gr.tokens
-                # Current soft keywords (match, case, type) can only appear at the
-                # beginning of a statement. So as a shortcut, don't try to treat them
-                # like keywords in any other context.
-                # ('_' is also a soft keyword in the real grammar, but for our grammar
-                # it's just an expression, so we don't need to treat it specially.)
-                if self.last_token not in _SOFT_KEYWORD_PREV_TOKENS:
-                    return [gr.tokens[type]]
-                return [
-                    gr.tokens[type],
-                    soft_kw,
-                ]
-
-        ilabel = gr.tokens.get(type)
-        if ilabel is None:
-            raise ParseError("bad token", type, value, context)
-        return [ilabel]
-
-    def shift(self, type: int, value: str, newstate: int, context: Context) -> None:
-        """Shift a token.  (Internal)"""
-        if self.is_backtracking:
-            dfa, _, _, _ = self.stack[-1]
-            self.stack[-1] = (dfa, newstate, -1, None)
-        else:
-            dfa, _, sym_type, children = self.stack[-1]
-            rawnode: RawNode = (type, value, context, None)
-            newnode = convert(self.grammar, rawnode)
-            if children is None:
-                self.stack[-1] = (dfa, newstate, sym_type, newnode)
-            elif isinstance(children, list):
-                children.append(newnode)
-                self.stack[-1] = (dfa, newstate, sym_type, children)
-            else:
-                self.stack[-1] = (dfa, newstate, sym_type, [children, newnode])
-
-    def push(
-        self, type: int, newdfa: CompiledDFA, newstate: int, context: Context
-    ) -> None:
-        """Push a nonterminal.  (Internal)"""
-        if self.is_backtracking:
-            dfa, _, _, _ = self.stack[-1]
-            self.stack[-1] = (dfa, newstate, -1, None)
-            self.stack.append((newdfa, 0, -1, None))
-        else:
-            dfa, _, sym_type, children = self.stack[-1]
-            self.stack[-1] = (dfa, newstate, sym_type, children)
-            self.stack.append((newdfa, 0, type, None))
-
-    def pop(self) -> None:
-        """Pop a nonterminal.  (Internal)"""
-        if self.is_backtracking:
-            self.stack.pop()
-        else:
-            _, _, pop_type, pop_children = self.stack.pop()
-            if isinstance(pop_children, list):
-                newnode: NL = Node(pop_type, pop_children)
-            elif pop_children is not None:
-                newnode = pop_children
-            else:
-                newnode = Node(pop_type, [])
-            if self.stack:
-                dfa, state, sym_type, children = self.stack[-1]
-                if children is None:
-                    self.stack[-1] = (dfa, state, sym_type, newnode)
-                elif isinstance(children, list):
-                    children.append(newnode)
-                else:
-                    self.stack[-1] = (dfa, state, sym_type, [children, newnode])
-            else:
-                self.rootnode = newnode
