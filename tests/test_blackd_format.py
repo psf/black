@@ -53,6 +53,7 @@ def test_build_headers() -> None:
         "hug_parens_with_braces_and_square_brackets",
         "--fast",
         "f.py",
+        "--ignore-fmt-comments",
     ])
     assert blackd_format.build_headers(args) == {
         "X-Protocol-Version": "1",
@@ -64,6 +65,7 @@ def test_build_headers() -> None:
         "X-Preview": "yes",
         "X-Unstable": "yes",
         "X-Enable-Unstable-Feature": "hug_parens_with_braces_and_square_brackets",
+        "X-Ignore-Fmt-Comments": "yes",
         "X-Fast-Or-Safe": "fast",
     }
 
@@ -204,6 +206,21 @@ def test_incomplete_response(
     err = capsys.readouterr().err
     assert f"error: cannot format {bad}: error talking to blackd" in err
     assert "2 files failed to reformat." in err
+
+
+def test_notebook_is_rejected(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    notebook = b'{"cells": [], "metadata": {}, "nbformat": 4, "nbformat_minor": 5}\n'
+    src = tmp_path / "nb.ipynb"
+    src.write_bytes(notebook)
+    monkeypatch.setattr(blackd_format, "request_format", lambda *_: b"changed\n")
+
+    assert blackd_format.main([str(src)]) == 123
+    assert src.read_bytes() == notebook
+    assert "Jupyter notebooks are not supported" in capsys.readouterr().err
 
 
 def test_directory_is_rejected(
@@ -405,6 +422,21 @@ def test_stdin_check_writes_nothing(
 
     assert code == 1
     assert capsysbinary.readouterr().out == b""
+
+
+@pytest.mark.blackd
+def test_stdin_echoes_source_when_formatting_fails(
+    blackd_url: str,
+    monkeypatch: pytest.MonkeyPatch,
+    capsysbinary: pytest.CaptureFixture[bytes],
+) -> None:
+    stdin = io.TextIOWrapper(io.BytesIO(b"def f(:\n"), encoding="utf-8")
+    monkeypatch.setattr(sys, "stdin", stdin)
+
+    code = blackd_format.main([f"--url={blackd_url}", "-q", "-"])
+
+    assert code == 123
+    assert capsysbinary.readouterr().out == b"def f(:\n"
 
 
 @pytest.mark.blackd
