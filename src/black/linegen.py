@@ -3417,23 +3417,57 @@ def run_transformer(
         # migrates the comment outside the subscript, which then oscillates with
         # a deeper-bracket split on the next formatter pass (issue #4733).
         or _over_length_only_due_to_subscript_comment(result[0], mode)
-        # If any leaves have no parents (which _can_ occur since
-        # `transform(line)` potentially destroys the line's underlying node
-        # structure), then we can't proceed. Doing so would cause the below
-        # call to `append_leaves()` to fail.
-        or any(
-            leaf.parent is None
-            for leaf in line.leaves
-            if (
-                Preview.parenthesize_expressions_with_comments not in mode
-                or leaf.type != STANDALONE_COMMENT
-            )
-        )
     ):
         return result
 
+    # A recursive transform can detach leaves from the original tree. In
+    # particular, merging raw strings on a split line replaces the trailing
+    # comma, preventing the retry that split the string in the first place
+    # (#5905). In that case use the transformed leaves, if still attached.
+    retry_lines = [line]
+    if any(
+        leaf.parent is None
+        for leaf in line.leaves
+        if (
+            Preview.parenthesize_expressions_with_comments not in mode
+            or leaf.type != STANDALONE_COMMENT
+        )
+    ):
+        if Preview.string_processing not in mode or any(
+            leaf.parent is None and leaf.type != token.COMMA
+            for part in result
+            for leaf in part.leaves
+        ):
+            return result
+        # Lines produced by the string transformers can carry comments keyed by
+        # leaves they no longer contain; append_leaves() would drop those.
+        if any(
+            leaf_id not in {id(leaf) for leaf in part.leaves}
+            for part in result
+            for leaf_id, comments in part.comments.items()
+            if comments
+        ):
+            return result
+        merger = StringMerger(mode.line_length, mode.string_normalization)
+        merged_raw_strings = [
+            leaf.value
+            for part in result
+            for leaf in part.leaves
+            if leaf.type == token.STRING
+            and "r" in get_string_prefix(leaf.value).lower()
+            and merger.has_custom_splits(leaf.value)
+        ]
+        if not merged_raw_strings:
+            return result
+        # Retry as if the merged literals were the input. Keeping their old
+        # split points could make an otherwise unsplittable string fit.
+        for value in merged_raw_strings:
+            merger.pop_custom_splits(value)
+        retry_lines = result
+
     line_copy = line.clone()
-    append_leaves(line_copy, line, line.leaves)
+    for part in retry_lines:
+        append_leaves(line_copy, part, part.leaves)
     features_fop = features_set | {Feature.FORCE_OPTIONAL_PARENTHESES}
     second_opinion = run_transformer(
         line_copy, transform, mode, features_fop, line_str=line_str

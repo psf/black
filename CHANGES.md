@@ -46,6 +46,8 @@
   (#5910)
 - Fix crash and extra parentheses on a comparison operand with a comment on its own line
   before the closing parenthesis (#5916)
+- Fix an unstable formatting error when splitting a raw string argument in a long call
+  when using the unstable `string_processing` feature (#5922)
 
 ### Configuration
 
