@@ -7,6 +7,7 @@ import subprocess
 import sys
 import threading
 from collections.abc import Iterator
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 import pytest
@@ -52,6 +53,7 @@ def test_build_headers() -> None:
         "hug_parens_with_braces_and_square_brackets",
         "--fast",
         "f.py",
+        "--ignore-fmt-comments",
     ])
     assert blackd_format.build_headers(args) == {
         "X-Protocol-Version": "1",
@@ -63,6 +65,7 @@ def test_build_headers() -> None:
         "X-Preview": "yes",
         "X-Unstable": "yes",
         "X-Enable-Unstable-Feature": "hug_parens_with_braces_and_square_brackets",
+        "X-Ignore-Fmt-Comments": "yes",
         "X-Fast-Or-Safe": "fast",
     }
 
@@ -109,6 +112,12 @@ def test_format_one_infers_pyi_from_filename(
         ["--fast", "--safe", "f.py"],
         ["-t", "3.12", "f.py"],
         ["--workers", "0", "f.py"],
+        ["--line-length", "0", "f.py"],
+        ["--line-length=-5", "f.py"],
+        ["--timeout", "-1", "f.py"],
+        ["--timeout", "0", "f.py"],
+        ["--timeout", "nan", "f.py"],
+        ["--timeout", "inf", "f.py"],
         ["-", "-"],
     ],
 )
@@ -130,6 +139,37 @@ def test_unreachable_server(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
     assert code == 123
     assert "cannot reach blackd" in capsys.readouterr().err
     assert src.read_bytes().decode() == UNFORMATTED
+
+
+@pytest.mark.parametrize("status", [201, 202, 206])
+def test_unexpected_success_status_preserves_file(
+    status: int, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self) -> None:
+            self.rfile.read(int(self.headers["Content-Length"]))
+            body = b"unexpected response"
+            self.send_response(status)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    src = tmp_path / "a.py"
+    src.write_bytes(UNFORMATTED.encode())
+    with HTTPServer(("127.0.0.1", 0), Handler) as server:
+        thread = threading.Thread(target=server.serve_forever)
+        thread.start()
+        try:
+            code = blackd_format.main(
+                [f"--url=http://127.0.0.1:{server.server_port}", str(src)]
+            )
+        finally:
+            server.shutdown()
+            thread.join()
+
+    assert src.read_bytes().decode() == UNFORMATTED
+    assert code == 123
+    assert f"blackd returned unexpected HTTP {status}" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize(
@@ -294,6 +334,34 @@ def test_diff_preserves_crlf_when_stdout_is_redirected(
 
 
 @pytest.mark.blackd
+def test_diff_uses_source_encoding_when_stdout_cannot_encode_it(
+    blackd_url: str, tmp_path: Path
+) -> None:
+    src = tmp_path / "a.py"
+    original = "print('你好')\n".encode()
+    src.write_bytes(original)
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "blackd_format",
+            f"--url={blackd_url}",
+            "--diff",
+            str(src),
+        ],
+        capture_output=True,
+        check=True,
+        # Redirected stdout on Windows uses the ANSI code page.
+        env={**os.environ, "PYTHONIOENCODING": "cp1252"},
+    )
+
+    assert "-print('你好')\n".encode() in result.stdout
+    assert '+print("你好")\n'.encode() in result.stdout
+    assert src.read_bytes() == original
+
+
+@pytest.mark.blackd
 def test_stdin(
     blackd_url: str,
     monkeypatch: pytest.MonkeyPatch,
@@ -339,6 +407,21 @@ def test_stdin_check_writes_nothing(
 
     assert code == 1
     assert capsysbinary.readouterr().out == b""
+
+
+@pytest.mark.blackd
+def test_stdin_echoes_source_when_formatting_fails(
+    blackd_url: str,
+    monkeypatch: pytest.MonkeyPatch,
+    capsysbinary: pytest.CaptureFixture[bytes],
+) -> None:
+    stdin = io.TextIOWrapper(io.BytesIO(b"def f(:\n"), encoding="utf-8")
+    monkeypatch.setattr(sys, "stdin", stdin)
+
+    code = blackd_format.main([f"--url={blackd_url}", "-q", "-"])
+
+    assert code == 123
+    assert capsysbinary.readouterr().out == b"def f(:\n"
 
 
 @pytest.mark.blackd

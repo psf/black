@@ -184,6 +184,11 @@ from undoing this change.
 There are no guarantees on the behavior of these features, or even their existence,
 across releases.
 
+#### `--ignore-fmt-comments`
+
+Stop respecting `# fmt: on/off/skip` comments. Useful to identify any that could be
+removed.
+
 (labels/exit-code)=
 
 #### `--check`
@@ -359,12 +364,28 @@ and a `.ipynb` suffix enables notebook formatting. For example, use
 
 #### `--include`
 
-A regular expression that matches files and directories that should be included on
-recursive searches. An empty value means all files are included regardless of the name.
-Use forward slashes for directories on all platforms (Windows, too). Overrides all
-exclusions, including from `.gitignore` and command line options.
+A regular expression that selects files during recursive searches. Use forward slashes
+for paths on all platforms (Windows, too).
+
+_Black_ applies `--include` after exclusions from `.gitignore` and command line options.
+For example, `black --include '\.py$' .` still skips a `.py` file ignored by
+`.gitignore`. An empty value matches all remaining files.
 
 Default Inclusions: `['.py', '.pyi', '.ipynb']`
+
+#### `--show-files`
+
+Don't format anything, just print the files _Black_ would format, one per line, after
+applying `--include`, `--exclude`, `--extend-exclude`, `--force-exclude` and
+`.gitignore`. Excluded files are left out, which makes it easy to check your patterns or
+pass the list to another tool. The files are printed to stdout, so they don't mix with
+the messages from `--verbose`.
+
+```console
+$ black --show-files --extend-exclude '/migrations/' .
+/home/user/project/app/__init__.py
+/home/user/project/app/models.py
+```
 
 #### `-W`, `--workers`
 
@@ -377,14 +398,15 @@ via this option or the environment variable, to work around
 
 #### `-q`, `--quiet`
 
-Stop emitting all non-critical output. Error messages will still be emitted (which can
-silenced by `2>/dev/null`).
+Stop emitting all non-critical output. Error messages are still emitted to stderr and
+can be silenced with `2>/dev/null`.
 
 ```console
-$ black src/ -q
-error: cannot parse: src/black_primer/cli.py:5:6
-    mport asyncio
-         ^
+$ printf 'def broken(:\n' > example.py
+$ black --quiet example.py
+error: cannot parse: example.py:1:11
+    def broken(:
+              ^
 ParseError: bad input
 ```
 
