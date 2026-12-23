@@ -2056,6 +2056,16 @@ class BlackTestCase(BlackBaseTestCase):
         self.assertEqual(config["exclude"], r"\.pyi?$")
         self.assertEqual(config["include"], r"\.py?$")
 
+    def test_parse_pyproject_toml_reads_edited_file(self) -> None:
+        with TemporaryDirectory() as workspace:
+            config_file = Path(workspace) / "pyproject.toml"
+            for line_length in (100, 50):
+                config_file.write_text(
+                    f"[tool.black]\nline-length = {line_length}\n", encoding="utf-8"
+                )
+                config = black.parse_pyproject_toml(str(config_file))
+                self.assertEqual(config["line_length"], line_length)
+
     def test_cli_rejects_invalid_config_types(self) -> None:
         values = ('["--line-length", "88"]', '"line-length = 88"', "88", "false")
         configs = [

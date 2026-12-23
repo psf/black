@@ -69,6 +69,8 @@
 - Honor `--skip-source-first-line` when formatting a string with `--code` (#5914)
 - Show an error that names the file instead of crashing when a `.gitignore` is not UTF-8
   (#5929)
+- Read `pyproject.toml` on each `parse_pyproject_toml` call, so that a long-running
+  process such as the Vim plugin sees edits (#5935)
 
 ### Packaging
 
