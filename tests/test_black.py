@@ -3610,8 +3610,12 @@ class TestCaching:
             return_value=str(workspace1),
         )
 
-        # If BLACK_CACHE_DIR is not set, use user_cache_dir
+        # If BLACK_CACHE_DIR is not set or empty, use user_cache_dir
         monkeypatch.delenv("BLACK_CACHE_DIR", raising=False)
+        with patch_user_cache_dir:
+            assert get_cache_dir().parent == workspace1
+
+        monkeypatch.setenv("BLACK_CACHE_DIR", "")
         with patch_user_cache_dir:
             assert get_cache_dir().parent == workspace1
 
