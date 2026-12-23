@@ -556,8 +556,8 @@ class LineGenerator(Visitor[Line]):
         lines = LINE_BREAK_RE.split(value)
         is_fmt_off_block = (
             len(lines) >= 2
-            and contains_fmt_directive(lines[0], FMT_OFF)
-            and contains_fmt_directive(lines[-1], FMT_ON)
+            and contains_fmt_directive(lines[0], self.mode, FMT_OFF)
+            and contains_fmt_directive(lines[-1], self.mode, FMT_ON)
         )
         if is_fmt_off_block:
             is_after_invisible_lpar = (
@@ -573,7 +573,7 @@ class LineGenerator(Visitor[Line]):
             # Only process prefix comments if there actually is a prefix with comments
             if leaf.prefix and any(
                 line.strip().startswith("#")
-                and not contains_fmt_directive(line.strip())
+                and not contains_fmt_directive(line.strip(), self.mode)
                 for line in leaf.prefix.split("\n")
             ):
                 for comment in generate_comments(leaf, mode=self.mode):
@@ -955,13 +955,19 @@ def _hugging_power_ops_line_to_string(
 
 
 def transform_line(
-    line: Line, mode: Mode, features: Collection[Feature] = ()
+    line: Line,
+    mode: Mode,
+    features: Collection[Feature] = (),
+    *,
+    line_str: str = "",
 ) -> Iterator[Line]:
     """Transform a `line`, potentially splitting it into many lines.
 
     They should fit in the allotted `line_length` but might not be able to.
 
     `features` are syntactical features that may be used in the output.
+
+    `line_str` is `line_to_string(line)` if the caller already computed it.
     """
     if line.is_comment:
         yield line
@@ -978,7 +984,8 @@ def transform_line(
         yield line
         return
 
-    line_str = line_to_string(line)
+    if not line_str:
+        line_str = line_to_string(line)
 
     if Preview.simplify_power_operator_hugging in mode:
         line_str_hugging_power_ops = line_str
@@ -1740,14 +1747,16 @@ def bracket_split_build_line(
     if component is _BracketSplitComponent.head:
         leaves_to_track = get_leaves_inside_matching_brackets(leaves)
     # Populate the line
+    comments = original.comments
     for leaf in leaves:
         result.append(
             leaf,
             preformatted=True,
             track_bracket=id(leaf) in leaves_to_track,
         )
-        for comment_after in original.comments_after(leaf):
-            result.append(comment_after, preformatted=True)
+        if comments:
+            for comment_after in original.comments_after(leaf):
+                result.append(comment_after, preformatted=True)
     if component is _BracketSplitComponent.body and should_split_line(
         result, opening_bracket
     ):
@@ -2027,14 +2036,15 @@ def delimiter_split(
     for leaf_idx, leaf in enumerate(line.leaves):
         yield from append_to_line(leaf)
 
-        previous_priority = leaf_idx > 0 and bt.delimiters.get(
-            id(line.leaves[leaf_idx - 1])
-        )
-        if (
-            previous_priority != delimiter_priority
-            or delimiter_priority in MIGRATE_COMMENT_DELIMITERS
-        ):
-            yield from append_comments(leaf)
+        if id(leaf) in line.comments:
+            previous_priority = leaf_idx > 0 and bt.delimiters.get(
+                id(line.leaves[leaf_idx - 1])
+            )
+            if (
+                previous_priority != delimiter_priority
+                or delimiter_priority in MIGRATE_COMMENT_DELIMITERS
+            ):
+                yield from append_comments(leaf)
 
         lowest_depth = min(lowest_depth, leaf.bracket_depth)
         if trailing_comma_safe and leaf.bracket_depth == lowest_depth:
@@ -2050,6 +2060,7 @@ def delimiter_split(
             if (
                 leaf_idx + 1 < len(line.leaves)
                 and delimiter_priority not in MIGRATE_COMMENT_DELIMITERS
+                and id(line.leaves[leaf_idx + 1]) in line.comments
             ):
                 yield from append_comments(line.leaves[leaf_idx + 1])
 
@@ -2556,7 +2567,7 @@ def normalize_invisible_parens(
     existing visible parentheses for other tuples and generator expressions.
     """
     for pc in list_comments(node.prefix, is_endmarker=False, mode=mode):
-        if contains_fmt_directive(pc.value, FMT_OFF):
+        if contains_fmt_directive(pc.value, mode, FMT_OFF):
             # This `node` has a prefix with `# fmt: off`, don't mess with parens.
             return
 
@@ -3386,10 +3397,18 @@ def run_transformer(
     ]
     result: list[Line] = []
     for transformed_line in transform(line, features, mode):
-        if str(transformed_line).strip("\n") == line_str:
+        transformed_line_str = line_to_string(transformed_line)
+        if transformed_line_str == line_str:
             raise CannotTransform("Line transformer returned an unchanged result")
 
-        result.extend(transform_line(transformed_line, mode=mode, features=features))
+        result.extend(
+            transform_line(
+                transformed_line,
+                mode=mode,
+                features=features,
+                line_str=transformed_line_str,
+            )
+        )
 
     features_set = set(features)
     if (
@@ -3407,23 +3426,57 @@ def run_transformer(
         # migrates the comment outside the subscript, which then oscillates with
         # a deeper-bracket split on the next formatter pass (issue #4733).
         or _over_length_only_due_to_subscript_comment(result[0], mode)
-        # If any leaves have no parents (which _can_ occur since
-        # `transform(line)` potentially destroys the line's underlying node
-        # structure), then we can't proceed. Doing so would cause the below
-        # call to `append_leaves()` to fail.
-        or any(
-            leaf.parent is None
-            for leaf in line.leaves
-            if (
-                Preview.parenthesize_expressions_with_comments not in mode
-                or leaf.type != STANDALONE_COMMENT
-            )
-        )
     ):
         return result
 
+    # A recursive transform can detach leaves from the original tree. In
+    # particular, merging raw strings on a split line replaces the trailing
+    # comma, preventing the retry that split the string in the first place
+    # (#5905). In that case use the transformed leaves, if still attached.
+    retry_lines = [line]
+    if any(
+        leaf.parent is None
+        for leaf in line.leaves
+        if (
+            Preview.parenthesize_expressions_with_comments not in mode
+            or leaf.type != STANDALONE_COMMENT
+        )
+    ):
+        if Preview.string_processing not in mode or any(
+            leaf.parent is None and leaf.type != token.COMMA
+            for part in result
+            for leaf in part.leaves
+        ):
+            return result
+        # Lines produced by the string transformers can carry comments keyed by
+        # leaves they no longer contain; append_leaves() would drop those.
+        if any(
+            leaf_id not in {id(leaf) for leaf in part.leaves}
+            for part in result
+            for leaf_id, comments in part.comments.items()
+            if comments
+        ):
+            return result
+        merger = StringMerger(mode.line_length, mode.string_normalization)
+        merged_raw_strings = [
+            leaf.value
+            for part in result
+            for leaf in part.leaves
+            if leaf.type == token.STRING
+            and "r" in get_string_prefix(leaf.value).lower()
+            and merger.has_custom_splits(leaf.value)
+        ]
+        if not merged_raw_strings:
+            return result
+        # Retry as if the merged literals were the input. Keeping their old
+        # split points could make an otherwise unsplittable string fit.
+        for value in merged_raw_strings:
+            merger.pop_custom_splits(value)
+        retry_lines = result
+
     line_copy = line.clone()
-    append_leaves(line_copy, line, line.leaves)
+    for part in retry_lines:
+        append_leaves(line_copy, part, part.leaves)
     features_fop = features_set | {Feature.FORCE_OPTIONAL_PARENTHESES}
     second_opinion = run_transformer(
         line_copy, transform, mode, features_fop, line_str=line_str

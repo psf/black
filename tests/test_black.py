@@ -308,6 +308,25 @@ def test_invalid_input_error_line_number_with_leading_blank_lines(
     )
 
 
+@pytest.mark.parametrize("stdin", [False, True])
+def test_invalid_input_line_number_with_skipped_header(
+    tmp_path: Path, stdin: bool
+) -> None:
+    code = "ignored header\nx = 1\ny = )\n"
+    source = tmp_path / "invalid.py"
+    source.write_text(code, encoding="utf8")
+    path = "-" if stdin else str(source)
+
+    result = BlackRunner().invoke(
+        black.main,
+        ["--config", str(THIS_DIR / "empty.toml"), "-x", path],
+        input=code if stdin else None,
+    )
+
+    assert result.exit_code == 123
+    assert f"cannot parse: {path}:3:4\n    y = )" in result.stderr
+
+
 @pytest.mark.parametrize(
     ("source", "location", "quoted_line"),
     [
@@ -2415,6 +2434,92 @@ class BlackTestCase(BlackBaseTestCase):
             )
 
     @pytest.mark.incompatible_with_mypyc
+    def test_find_project_root_resolve_permission_error(self) -> None:
+        # `Path.resolve()` raises PermissionError for readable files on
+        # Windows network drives (#2048); project-root discovery must fall
+        # back to lexical absolute paths instead of crashing.
+        real_resolve = Path.resolve
+
+        def flaky_resolve(self: Path, strict: bool = False) -> Path:
+            if "network-drive" in str(self):
+                raise PermissionError(5, "Access is denied", str(self))
+            return real_resolve(self, strict=strict)
+
+        with TemporaryDirectory() as workspace:
+            net = Path(workspace) / "network-drive"
+            net.mkdir()
+            (net / "pyproject.toml").write_text("[tool.black]\n", encoding="utf-8")
+            target = net / "mod.py"
+            target.write_text("x = 1\n", encoding="utf-8")
+
+            with patch.object(Path, "resolve", flaky_resolve):
+                black.files._cached_resolve.cache_clear()
+                black.files._find_project_root_cached.cache_clear()
+                try:
+                    self.assertEqual(
+                        black.find_project_root((str(target),)),
+                        (Path(os.path.abspath(net)), "pyproject.toml"),
+                    )
+                finally:
+                    black.files._cached_resolve.cache_clear()
+                    black.files._find_project_root_cached.cache_clear()
+
+    @pytest.mark.incompatible_with_mypyc
+    def test_get_sources_resolve_permission_error(self) -> None:
+        # Sources on a drive where `Path.resolve()` raises PermissionError
+        # are still collected, while symlinks (whose targets cannot be
+        # verified without resolving) stay excluded.
+        real_resolve = Path.resolve
+
+        def flaky_resolve(self: Path, strict: bool = False) -> Path:
+            if "network-drive" in str(self):
+                raise PermissionError(5, "Access is denied", str(self))
+            return real_resolve(self, strict=strict)
+
+        with TemporaryDirectory() as workspace:
+            root = Path(workspace)
+            net = root / "network-drive"
+            pkg = net / "pkg"
+            pkg.mkdir(parents=True)
+            (net / "pyproject.toml").write_text("[tool.black]\n", encoding="utf-8")
+            (pkg / "a.py").write_text("x = 1\n", encoding="utf-8")
+            (pkg / "b.py").write_text("y = 2\n", encoding="utf-8")
+            outside = root / "outside.py"
+            outside.write_text("z = 3\n", encoding="utf-8")
+            symlink_or_skip(pkg / "link.py", outside)
+
+            with patch.object(Path, "resolve", flaky_resolve):
+                black.files._cached_resolve.cache_clear()
+                black.files._find_project_root_cached.cache_clear()
+                black.files.get_gitignore.cache_clear()
+                try:
+                    proj_root, _method = black.find_project_root((str(net),))
+                    sources = black.get_sources(
+                        root=proj_root,
+                        src=(str(net),),
+                        quiet=True,
+                        verbose=False,
+                        include=re.compile(r"\.pyi?$"),
+                        exclude=None,
+                        extend_exclude=None,
+                        force_exclude=None,
+                        report=black.Report(),
+                        stdin_filename=None,
+                    )
+                finally:
+                    black.files._cached_resolve.cache_clear()
+                    black.files._find_project_root_cached.cache_clear()
+                    black.files.get_gitignore.cache_clear()
+
+            self.assertEqual(
+                sources,
+                {
+                    Path(os.path.abspath(pkg / "a.py")),
+                    Path(os.path.abspath(pkg / "b.py")),
+                },
+            )
+
+    @pytest.mark.incompatible_with_mypyc
     def test_is_filesystem_root_error_handling(self) -> None:
         with patch.object(Path, "resolve", side_effect=OSError("permission denied")):
             self.assertFalse(black.files.is_filesystem_root(Path("/")))
@@ -4325,6 +4430,22 @@ class TestFileCollection:
             re.IGNORECASE if isinstance(gitignore, WindowsPath) else 0,
         )
 
+    @pytest.mark.parametrize("encoding", ["latin-1", "utf-16"])
+    @pytest.mark.parametrize("directory", ["", "nested"])
+    def test_gitignore_not_utf8(self, encoding: str, directory: str) -> None:
+        with TemporaryDirectory() as tempdir:
+            root = Path(tempdir).resolve()
+            (root / "nested").mkdir()
+            (root / "nested" / "a.py").write_text("a = 1\n", encoding="utf-8")
+            gitignore = root / directory / ".gitignore"
+            gitignore.write_bytes("# \xe9t\xe9\n".encode(encoding))
+            result = BlackRunner().invoke(
+                black.main, ["--config", str(EMPTY_CONFIG), str(root)]
+            )
+            assert result.exit_code == 1
+            assert isinstance(result.exception, SystemExit)  # not a crash
+            assert f"Could not parse {gitignore}: 'utf-" in result.stderr
+
     def test_gitignore_that_ignores_subfolders(self) -> None:
         # If gitignore with */* is in root
         root = Path(DATA_DIR / "ignore_subfolders_gitignore_tests" / "subdir")
@@ -4759,6 +4880,58 @@ class TestFileCollection:
                     force_exclude=r"exclude/a\.py",
                     stdin_filename=stdin_filename,
                 )
+
+    @pytest.mark.parametrize("verbose", [False, True])
+    def test_show_files(self, verbose: bool) -> None:
+        # --show-files prints only the files Black would format, one per line on
+        # stdout, after the exclusion rules and .gitignore, and formats nothing.
+        with TemporaryDirectory() as tempdir:
+            tmp = Path(tempdir).resolve()
+            (tmp / ".git").mkdir()
+            (tmp / ".gitignore").write_text("ignored.py\n", encoding="utf-8")
+            (tmp / "excluded").mkdir()
+            for name in ["b.py", "a.pyi", "ignored.py", "notes.txt", "excluded/c.py"]:
+                (tmp / name).write_text("x  =  1\n", encoding="utf-8")
+
+            args = [
+                "--config",
+                str(THIS_DIR / "empty.toml"),
+                "--show-files",
+                "--extend-exclude",
+                "/excluded/",
+                str(tmp),
+            ]
+            if verbose:
+                args.insert(0, "--verbose")
+            result = BlackRunner().invoke(black.main, args)
+
+            assert result.exit_code == 0, result.stderr
+            assert result.stdout.splitlines() == [
+                str(tmp / "a.pyi"),
+                str(tmp / "b.py"),
+            ]
+            assert (tmp / "b.py").read_text(encoding="utf-8") == "x  =  1\n"
+
+    def test_show_files_with_stdin(self) -> None:
+        # Stdin is listed as "-", or as --stdin-filename unless that is
+        # force-excluded, and the input is neither formatted nor echoed.
+        args = ["--config", str(THIS_DIR / "empty.toml"), "--show-files"]
+        for options, expected in [
+            ([], "-\n"),
+            (["--stdin-filename", "show.py"], "show.py\n"),
+            (["--stdin-filename", "show.py", "--force-exclude", r"show\.py"], ""),
+        ]:
+            result = BlackRunner().invoke(
+                black.main, [*args, *options, "-"], input=BytesIO(b"x  =  1\n")
+            )
+            assert result.exit_code == 0, result.stderr
+            assert result.stdout == expected
+
+    def test_show_files_with_code(self) -> None:
+        result = BlackRunner().invoke(black.main, ["--show-files", "-c", "x  =  1"])
+        assert result.exit_code == 1
+        assert "'--show-files' cannot be used with 'code'." in result.stderr
+        assert result.stdout == ""
 
 
 class TestDeFactoAPI:

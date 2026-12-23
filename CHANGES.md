@@ -13,6 +13,8 @@
 
 <!-- Changes that affect Black's stable style -->
 
+- Fix a crash that emptied a Jupyter notebook containing a lone surrogate, such as half
+  of an emoji in a cell output (#5918)
 - Fix crashes and misformatting when docstrings or comment-only `# fmt: off` /
   `# fmt: on` blocks contain form feeds or other non-newline separators (#5917)
 - Fix crash on a docstring line that ends with a form feed, a vertical tab or a Unicode
@@ -21,10 +23,14 @@
   optional `language_info` metadata is missing (#5832)
 - Fix quote normalization escaping quotes inside f-string and t-string replacement
   fields with nested braces, preceding escaped braces, or multiline expressions (#5793)
+- Fix Jupyter notebook cells with CRLF line endings ending in a stray carriage return
+  after formatting (#5920)
 - Skip Jupyter notebook cells ending in an invalid standalone or double semicolon
   instead of failing to reinstate the semicolon or mutating invalid syntax (#5878)
 - Fix unparseable output for an annotated assignment whose target starts with a
   parenthesized target, such as `((obj).attr): int = 5` and `((obj)[0]): int` (#5813)
+- Skip Jupyter notebook cells with a non-Python cell magic below a Python one, such as
+  `%%bash` below `%%time`, instead of formatting their body as Python (#5930)
 
 ### Preview style
 
@@ -40,6 +46,8 @@
   (#5910)
 - Fix crash and extra parentheses on a comparison operand with a comment on its own line
   before the closing parenthesis (#5916)
+- Fix an unstable formatting error when splitting a raw string argument in a long call
+  when using the unstable `string_processing` feature (#5922)
 - Keep parentheses around an implicitly concatenated string that is the only element of
   a collection when hugging brackets (#5926)
 
@@ -49,13 +57,20 @@
 
 - Remove preview features from the `--enable-unstable-feature` help text and JSON
   schema, while still silently allowing them as no-ops on the CLI (#5818)
+- Add `--show-files` to print the files Black would format, after applying the inclusion
+  and exclusion rules, without formatting them (#5714)
 - Fix `--force-exclude` not excluding a directory passed explicitly on the command line
   when the pattern matches only the directory, like `^/generated/$` (#5833)
+- Add `--ignore-fmt-comments` option (#5822)
+- Fix a `PermissionError` crash when formatting files on Windows network drives where
+  path resolution is denied (#5886)
 - Skip subdirectories that cannot be read during file discovery instead of crashing with
   a `PermissionError` (#5897)
 - Fall back to `~/.config/black` when `XDG_CONFIG_HOME` is set to an empty string
   (#5903)
 - Honor `--skip-source-first-line` when formatting a string with `--code` (#5914)
+- Show an error that names the file instead of crashing when a `.gitignore` is not UTF-8
+  (#5929)
 
 ### Packaging
 
@@ -72,12 +87,18 @@
 
 <!-- Changes that improve Black's performance. -->
 
+- Speed up splitting long lines, especially deeply nested collections such as large
+  dictionary literals (#5859)
 - Make the AST safety check faster: collect its lines in one list (#5892)
+- Speed up formatting changed Python files in safe mode by avoiding a redundant
+  stability check when formatting has already converged (#5753)
 
 ### Output
 
 <!-- Changes to Black's terminal output and error messages -->
 
+- Report the original line number in parse errors with `--skip-source-first-line`
+  (#5895)
 - Show only changed code cells in `--diff` when reading a Jupyter notebook from standard
   input, just as when reading a notebook file (#5888)
 - Format stdin alongside files in the same command and echo excluded stdin unchanged
@@ -103,6 +124,8 @@
 - Reject non-positive and non-finite `blackd-format --timeout` values before sending
   requests (#5869)
 - Preserve CRLF line endings in `blackd-format --diff` output on Windows (#5814)
+- Write the source back to stdout when `blackd-format -` can't format it, as `black -`
+  does, instead of writing nothing (#5763)
 - Fix `blackd-format --diff` crashing when stdout can't encode the source, by writing
   the diff in the source's encoding like `black --diff` does (#5847)
 - Return HTTP 400 for malformed patch versions in the `X-Python-Variant` request header,
