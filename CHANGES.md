@@ -52,7 +52,7 @@
   when using the unstable `string_processing` feature (#5922)
 - Fix comments after a long string being removed when the string is followed by a method
   call, a `%` operator or a comma, when using the unstable `string_processing` feature
-  (#5939)
+  (#5940)
 
 ### Configuration
 
