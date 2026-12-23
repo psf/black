@@ -50,6 +50,9 @@
   before the closing parenthesis (#5916)
 - Fix an unstable formatting error when splitting a raw string argument in a long call
   when using the unstable `string_processing` feature (#5922)
+- Fix crash on a long string that is implicitly concatenated with a string kept as is by
+  `# fmt: skip` or `# fmt: off` when using the unstable `string_processing` feature
+  (#5942)
 
 ### Configuration
 
