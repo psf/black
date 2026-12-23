@@ -208,6 +208,21 @@ def test_incomplete_response(
     assert "2 files failed to reformat." in err
 
 
+def test_notebook_is_rejected(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    notebook = b'{"cells": [], "metadata": {}, "nbformat": 4, "nbformat_minor": 5}\n'
+    src = tmp_path / "nb.ipynb"
+    src.write_bytes(notebook)
+    monkeypatch.setattr(blackd_format, "request_format", lambda *_: b"changed\n")
+
+    assert blackd_format.main([str(src)]) == 123
+    assert src.read_bytes() == notebook
+    assert "Jupyter notebooks are not supported" in capsys.readouterr().err
+
+
 def test_directory_is_rejected(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

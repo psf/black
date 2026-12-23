@@ -142,6 +142,9 @@ def format_one(src: str, args: argparse.Namespace, headers: dict[str, str]) -> R
             data = sys.stdin.buffer.read()
         elif os.path.isdir(src):
             return Result(src, Changed.ERROR, message="is a directory, pass files")
+        elif src.endswith(".ipynb"):
+            message = "Jupyter notebooks are not supported, use black"
+            return Result(src, Changed.ERROR, message=message)
         else:
             with open(src, "rb") as f:
                 data = f.read()

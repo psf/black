@@ -77,6 +77,8 @@ the request headers described below. Unlike _Black_, `blackd-format` does not re
 explicitly. It exits with 1 when `--check` finds files that would change, and with 123
 when any file could not be formatted.
 
+`blackd-format` rejects Jupyter notebooks (`.ipynb`). Use `black` to format them.
+
 ```{program-output} blackd-format --help
 
 ```
