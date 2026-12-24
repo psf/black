@@ -13,6 +13,8 @@
 
 <!-- Changes that affect Black's stable style -->
 
+- Fix version handling and raw-string splitting edge cases (#5959)
+
 - Fix a crash that emptied a Jupyter notebook containing a lone surrogate, such as half
   of an emoji in a cell output (#5918)
 - Fix crashes and misformatting when docstrings or comment-only `# fmt: off` /
