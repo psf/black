@@ -142,7 +142,7 @@
 <!-- For example, Docker, GitHub Actions, pre-commit, editors -->
 
 - Fix the GitHub Action's `use_pyproject` option not finding Black when its version is
-  in parentheses, as written by Poetry, such as `black (>=26.1.0,<27.0.0)` (#XXXX)
+  in parentheses, as written by Poetry, such as `black (>=26.1.0,<27.0.0)` (#5953)
 
 ### Documentation
 
