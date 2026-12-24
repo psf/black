@@ -72,7 +72,7 @@
   (#5903)
 - Honor `--skip-source-first-line` when formatting a string with `--code` (#5914)
 - Fix `--skip-source-first-line` making Jupyter notebooks fail to parse, by ignoring the
-  option for notebooks (#XXXX)
+  option for notebooks (#5954)
 - Show an error that names the file instead of crashing when a `.gitignore` is not UTF-8
   (#5929)
 - Read `pyproject.toml` on each `parse_pyproject_toml` call, so that a long-running
