@@ -31,6 +31,8 @@
   parenthesized target, such as `((obj).attr): int = 5` and `((obj)[0]): int` (#5813)
 - Skip Jupyter notebook cells with a non-Python cell magic below a Python one, such as
   `%%bash` below `%%time`, instead of formatting their body as Python (#5930)
+- Fix crash on `# fmt: skip` after a one-line compound statement whose header is split
+  with a backslash (#5948)
 
 ### Preview style
 
