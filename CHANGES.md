@@ -96,6 +96,8 @@
 - Make the AST safety check faster: collect its lines in one list (#5892)
 - Speed up formatting changed Python files in safe mode by avoiding a redundant
   stability check when formatting has already converged (#5753)
+- Avoid quadratic runtime in the unstable `string_processing` feature when a long
+  collection contains many long strings (#5960)
 
 ### Output
 

@@ -42,6 +42,7 @@ from black import re_compile_maybe_verbose as compile_pattern
 from black.cache import FileData, get_cache_dir, get_cache_file
 from black.debug import DebugVisitor
 from black.mode import Mode, Preview
+from black.nodes import syms
 from black.output import color_diff, diff
 from black.parsing import ASTSafetyError, SourceASTParseError
 from black.report import Report
@@ -49,6 +50,8 @@ from black.strings import (
     lines_with_leading_tabs_expanded,
     normalize_string_quotes,
 )
+from blib2to3.pgen2 import token
+from blib2to3.pytree import Leaf, Node
 
 # Import other test classes
 from tests.util import (
@@ -5021,6 +5024,37 @@ class TestDeFactoAPI:
         ) as mock_rhs:
             black.format_str(code, mode=black.Mode())
         assert mock_rhs.call_count < 2 * n
+
+    def test_string_processing_many_parenthesized_strings_performance(self) -> None:
+        # Issue #2314: the whole line was rendered again for every parenthesized
+        # string in it, which is quadratic for a long list of long strings.
+        n = 50
+        code = "x = [" + '("lorem ipsum " "dolor sit amet"), ' * n + "]\n"
+        mode = black.Mode(preview=True, unstable=True)
+        with patch(
+            "black.trans.is_line_short_enough", wraps=black.trans.is_line_short_enough
+        ) as mock_short_enough:
+            black.format_str(code, mode=mode)
+        assert mock_short_enough.call_count < n
+
+    def test_index_of_child(self) -> None:
+        leaves = [Leaf(token.NAME, name) for name in "abcdef"]
+        parent = Node(syms.atom, list(leaves))
+        # The first search in each pair sets the hint that the second one starts from.
+        for hinted in leaves:
+            for expected, leaf in enumerate(leaves):
+                parent.index_of_child(hinted)
+                assert parent.index_of_child(leaf) == expected
+                assert parent.child_index_hint == expected
+        # An equal leaf is not the same child.
+        assert parent.index_of_child(Leaf(token.NAME, "a")) is None
+
+        # The hint is past the end after the last child is removed.
+        assert leaves[-1].remove() == 5
+        assert parent.index_of_child(leaves[0]) == 0
+        for leaf in leaves[:-1]:
+            assert leaf.remove() == 0
+        assert parent.index_of_child(leaves[0]) is None
 
 
 class TestASTSafety(BlackBaseTestCase):

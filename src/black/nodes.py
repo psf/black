@@ -513,9 +513,9 @@ def replace_child(old_child: LN, new_child: LN) -> None:
     if not parent:
         return
 
-    child_idx = old_child.remove()
+    child_idx = parent.index_of_child(old_child)
     if child_idx is not None:
-        parent.insert_child(child_idx, new_child)
+        parent.set_child(child_idx, new_child)
 
 
 def container_of(leaf: Leaf) -> LN:
