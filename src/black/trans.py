@@ -1914,18 +1914,20 @@ class StringSplitter(BaseStringSplitter, CustomSplitMapMixin):
                 if leaf.type == token.LPAR:
                     break
 
+            last_line.append(rest_leaf)
+            for comment_leaf in line.comments_after(LL[string_idx]):
+                last_line.append(comment_leaf, preformatted=True)
+
             # Try to fit them all on the same line with the last substring...
             if (
                 str_width(temp_value) <= max_last_string_column()
                 or LL[string_idx + 1].type == token.COMMA
             ):
-                last_line.append(rest_leaf)
                 append_leaves(last_line, line, LL[string_idx + 1 :])
                 yield Ok(last_line)
             # Otherwise, place the last substring on one line and everything
             # else on a line below that...
             else:
-                last_line.append(rest_leaf)
                 yield Ok(last_line)
 
                 non_string_line = line.clone()

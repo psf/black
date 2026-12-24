@@ -52,6 +52,9 @@
   followed by a trailer, when a comment makes the first line too long (#5939)
 - Fix an unstable formatting error when splitting a raw string argument in a long call
   when using the unstable `string_processing` feature (#5922)
+- Fix comments after a long string being removed when the string is followed by a method
+  call, a `%` operator or a comma, when using the unstable `string_processing` feature
+  (#5940)
 
 ### Configuration
 
