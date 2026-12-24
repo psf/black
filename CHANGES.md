@@ -86,6 +86,8 @@
 
 - Fix parsing of unpacking on the right-hand side of an augmented assignment, such as
   `x += *a, b` (#5844)
+- Fix parsing of `match` and `case` lines that use another soft keyword as a name after
+  a colon, such as `match (a, {"kind": type(a)}):` (#5957)
 
 ### Performance
 
