@@ -1271,7 +1271,9 @@ class BaseStringSplitter(StringTransformer, CustomSplitMapMixin):
         if len(string) < 2 * self.MIN_SUBSTR_SIZE:
             return False
 
-        has_named_escape = "\\N" in string
+        has_named_escape = "\\N" in string and "r" not in get_string_prefix(
+            string
+        ).lower()
         illegal_split_indices = self._get_illegal_split_indices(
             string, has_named_escape
         )

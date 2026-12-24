@@ -78,6 +78,13 @@ def test_required_version_accepts_specifiers(
     assert read_required_version(required_version) == expected
 
 
+def test_version_input_accepts_major_only() -> None:
+    namespace = _load_action_functions()
+    namespace["VERSION"] = "26"
+    namespace["USE_PYPROJECT"] = False
+    assert namespace["determine_version_specifier"]() == "~=26.0"
+
+
 @pytest.mark.parametrize(
     "required_version",
     [

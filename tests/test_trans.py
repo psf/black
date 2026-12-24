@@ -71,3 +71,4 @@ def test_can_be_split() -> None:
     assert splitter.can_be_split(
         '"this is a very long string that can easily be split across multiple lines"'
     )
+    assert splitter.can_be_split(r'r"C:\New folder ' + "x" * 60 + r'"')
