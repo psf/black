@@ -158,6 +158,7 @@ async def handle(
     executor_semaphore: asyncio.BoundedSemaphore,
 ) -> web.Response:
     headers = {BLACK_VERSION_HEADER: __version__}
+    header = ""
     try:
         if request.headers.get(PROTOCOL_VERSION_HEADER, "1") != "1":
             return web.Response(
@@ -183,7 +184,6 @@ async def handle(
             return web.Response(status=400, headers=headers, text=str(e))
         then = datetime.now(timezone.utc)
 
-        header = ""
         if mode.skip_source_first_line:
             first_line, newline, req_str = req_str.partition("\n")
             header = first_line + newline
@@ -209,7 +209,17 @@ async def handle(
     except black.NothingChanged:
         return web.Response(status=204, headers=headers)
     except black.InvalidInput as e:
-        return web.Response(status=400, headers=headers, text=str(e))
+        message = str(e)
+        if (
+            header
+            and e.context
+            and e.context.startswith("cannot parse")
+            and e.lineno is not None
+            and e.column is not None
+        ):
+            # Report the position in the request, including the skipped first line.
+            message = f"{e.context}: {e.lineno + 1}:{e.column}{e.details or ''}"
+        return web.Response(status=400, headers=headers, text=message)
     except black.SourceASTParseError as e:
         return web.Response(status=400, headers=headers, text=str(e))
     except web.HTTPException:
