@@ -218,7 +218,13 @@ class Line:
     @property
     def is_chained_assignment(self) -> bool:
         """Is the line a chained assignment"""
-        return [leaf.type for leaf in self.leaves].count(token.EQUAL) > 1
+        seen_equal = False
+        for leaf in self.leaves:
+            if leaf.type == token.EQUAL:
+                if seen_equal:
+                    return True
+                seen_equal = True
+        return False
 
     @property
     def opens_block(self) -> bool:
@@ -376,6 +382,28 @@ class Line:
         ):
             return False
 
+        return self._has_magic_trailing_comma(closing)
+
+    def contains_magic_trailing_comma(self) -> bool:
+        """Return True if any bracket pair on this line has a magic trailing comma."""
+        if not self.mode.magic_trailing_comma:
+            return False
+
+        previous: Leaf | None = None
+        for leaf in self.leaves:
+            if (
+                previous is not None
+                and previous.type == token.COMMA
+                and leaf.type in CLOSING_BRACKETS
+                and self._has_magic_trailing_comma(leaf)
+            ):
+                return True
+            previous = leaf
+
+        return False
+
+    def _has_magic_trailing_comma(self, closing: Leaf) -> bool:
+        """Check a closing bracket already known to be preceded by a comma."""
         if closing.type == token.RBRACE:
             return True
 
@@ -525,18 +553,27 @@ class Line:
         indent = "    " * self.depth
         leaves = iter(self.leaves)
         first = next(leaves)
-        res = f"{first.prefix}{indent}{first.value}"
-        res += "".join(str(leaf) for leaf in leaves)
-        comments = list(itertools.chain.from_iterable(self.comments.values()))
-        if len(comments) > 1:
-            # Python only recognizes a `# type: ignore` at the start of a comment, so
-            # it has to come first when comments from several lines end up on one.
-            comments.sort(
-                key=lambda comment: not is_type_ignore_comment(comment, mode=self.mode)
-            )
-        res += "".join(str(comment) for comment in comments)
-
-        return res + "\n"
+        parts = [first.prefix, indent, first.value]
+        for leaf in leaves:
+            prefix = leaf.prefix
+            if prefix:
+                parts.append(prefix)
+            parts.append(leaf.value)
+        if self.comments:
+            comments = list(itertools.chain.from_iterable(self.comments.values()))
+            if len(comments) > 1:
+                # Python only recognizes a `# type: ignore` at the start of a comment,
+                # so it has to come first when comments from several lines end up on
+                # one.
+                comments.sort(
+                    key=lambda comment: not is_type_ignore_comment(
+                        comment, mode=self.mode
+                    )
+                )
+            for comment in comments:
+                parts.append(str(comment))
+        parts.append("\n")
+        return "".join(parts)
 
     def __bool__(self) -> bool:
         """Return True if the line has leaves or comments."""
@@ -1042,7 +1079,7 @@ class EmptyLineTracker:
                 not current_line.is_fmt_pass_converted()
                 and not (
                     first_leaf.type == STANDALONE_COMMENT
-                    and contains_fmt_directive(first_leaf.value, FMT_ON)
+                    and contains_fmt_directive(first_leaf.value, self.mode, FMT_ON)
                     and self.previous_line is not None
                     and self.previous_line.is_fmt_pass_converted()
                 )
