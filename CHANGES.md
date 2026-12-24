@@ -52,8 +52,8 @@
   followed by a trailer, when a comment makes the first line too long (#5939)
 - Fix an unstable formatting error when splitting a raw string argument in a long call
   when using the unstable `string_processing` feature (#5922)
-- Fix crash when splitting a long string in an expression that contains a dictionary or is
-  a dictionary key, when using the unstable `string_processing` feature (#5944)
+- Fix crash when splitting a long string in an expression that contains a dictionary or
+  is a dictionary key, when using the unstable `string_processing` feature (#5944)
 
 ### Configuration
 
