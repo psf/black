@@ -12,4 +12,7 @@ def test_nested_gitignore_negation_reincludes_directory(tmp_path: Path) -> None:
     (packages / "playground" / ".vscode").mkdir(parents=True)
     gitignores = {root: get_gitignore(root), packages: get_gitignore(packages)}
 
-    assert _path_is_ignored("packages/playground/.vscode", root, gitignores) is False
+    assert (
+        _path_is_ignored("packages/playground/.vscode", root, gitignores, is_dir=True)
+        is False
+    )
