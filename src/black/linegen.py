@@ -491,34 +491,32 @@ class LineGenerator(Visitor[Line]):
                         and child.children[0].type == token.LSQB
                         and child.children[2].type == token.RSQB
                         and child.children[1].type == syms.atom
+                        and child.children[1].children[1].type != syms.testlist_gexp
                     ):
                         atom = child.children[1]
-                        if not is_empty_tuple(atom) and not is_generator(atom):
-                            maybe_make_parens_invisible_in_atom(
-                                atom,
-                                parent=child,
-                                mode=self.mode,
-                                features=self.features,
-                                remove_brackets_around_comma=True,
-                                is_subscript=True,
-                            )
-                            if is_atom_with_invisible_parens(atom):
-                                inner = atom.children[1]
-                                if inner.type == syms.testlist_gexp:
-                                    inner.type = syms.subscriptlist
-                                first_paren = atom.children[0]
-                                last_paren = atom.children[-1]
-                                atom.replace(inner)
-                                if first_paren.prefix.strip():
-                                    first_inner = first_leaf_of(inner)
-                                    if first_inner:
-                                        first_inner.prefix = (
-                                            first_paren.prefix + first_inner.prefix
-                                        )
-                                if last_paren.prefix.strip():
-                                    child.children[-1].prefix = (
-                                        last_paren.prefix + child.children[-1].prefix
+                        maybe_make_parens_invisible_in_atom(
+                            atom,
+                            parent=child,
+                            mode=self.mode,
+                            features=self.features,
+                            remove_brackets_around_comma=True,
+                            is_subscript=True,
+                        )
+                        if is_atom_with_invisible_parens(atom):
+                            inner = atom.children[1]
+                            first_paren = atom.children[0]
+                            last_paren = atom.children[-1]
+                            atom.replace(inner)
+                            if first_paren.prefix.strip():
+                                first_inner = first_leaf_of(inner)
+                                if first_inner:
+                                    first_inner.prefix = (
+                                        first_paren.prefix + first_inner.prefix
                                     )
+                            if last_paren.prefix.strip():
+                                child.children[-1].prefix = (
+                                    last_paren.prefix + child.children[-1].prefix
+                                )
 
         remove_await_parens(node, mode=self.mode, features=self.features)
 
@@ -3131,7 +3129,7 @@ def maybe_make_parens_invisible_in_atom(
     if (
         node.type not in (syms.atom, syms.expr)
         or is_empty_tuple(node)
-        or (not is_subscript and is_one_tuple(node))
+        or is_one_tuple(node)
         or (is_tuple(node) and parent.type == syms.asexpr_test)
         or (
             is_tuple(node)
