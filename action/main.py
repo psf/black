@@ -24,6 +24,7 @@ BLACK_VERSION_RE = re.compile(
     re.IGNORECASE,
 )
 EXTRAS_RE = re.compile(r"\[.*\]")
+PARENTHESIZED_RE = re.compile(r"\(([^()]*)\)$")
 EXPORT_SUBST_FAIL_RE = re.compile(r"\$Format:.*\$")
 
 
@@ -112,6 +113,8 @@ def find_black_version_in_array(array: object) -> str | None:
             # Rudimentary PEP 508 parsing.
             item = item.split(";")[0]
             item = EXTRAS_RE.sub("", item).strip()
+            # Poetry writes specifiers in parentheses: "black (>=26.1.0,<27.0.0)".
+            item = PARENTHESIZED_RE.sub(r"\1", item).strip()
             if item == "black":
                 print(
                     "::error::Version specifier missing for 'black' dependency in "
