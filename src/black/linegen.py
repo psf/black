@@ -1936,7 +1936,7 @@ def _can_defer_dict_key_delimiter_to_rhs(
 @dont_increase_indentation
 def delimiter_split(
     line: Line, features: Collection[Feature], mode: Mode
-) -> Iterator[Line]:
+) -> list[Line]:
     """Split according to delimiters of the highest priority.
 
     If the appropriate Features are given, the split will add trailing commas
@@ -2000,15 +2000,6 @@ def delimiter_split(
 
     if (
         rhs is not None
-        and Preview.hug_comparator in mode
-        and delimiter_priority == COMPARATOR_PRIORITY
-        and bt.delimiter_count_with_priority(delimiter_priority) == 1
-        and _can_defer_lone_comparator_to_rhs(line, rhs, mode)
-    ):
-        raise CannotSplit("Bracketed RHS will explode via right_hand_split")
-
-    if (
-        rhs is not None
         and Preview.keep_dict_keys_with_operators in mode
         and _can_defer_dict_key_delimiter_to_rhs(line, rhs, mode)
     ):
@@ -2017,31 +2008,28 @@ def delimiter_split(
     current_line = Line(
         mode=line.mode, depth=line.depth, inside_brackets=line.inside_brackets
     )
+    lines: list[Line] = []
     lowest_depth = sys.maxsize
     # If the opening bracket was split onto an earlier line, this line isn't a whole
     # collection and a trailing comma at its end would land outside of it.
     trailing_comma_safe = not _has_unmatched_closing_bracket(line)
 
-    def append_to_line(leaf: Leaf) -> Iterator[Line]:
+    def append_to_line(leaf: Leaf) -> None:
         """Append `leaf` to current line or to new line if appending impossible."""
         nonlocal current_line
         try:
             current_line.append_safe(leaf, preformatted=True)
         except ValueError:
-            yield current_line
+            lines.append(current_line)
 
             current_line = Line(
                 mode=line.mode, depth=line.depth, inside_brackets=line.inside_brackets
             )
             current_line.append(leaf)
 
-    def append_comments(leaf: Leaf) -> Iterator[Line]:
-        for comment_after in line.comments_after(leaf):
-            yield from append_to_line(comment_after)
-
     last_non_comment_leaf = _get_last_non_comment_leaf(line)
     for leaf_idx, leaf in enumerate(line.leaves):
-        yield from append_to_line(leaf)
+        append_to_line(leaf)
 
         if id(leaf) in line.comments:
             previous_priority = leaf_idx > 0 and bt.delimiters.get(
@@ -2051,7 +2039,8 @@ def delimiter_split(
                 previous_priority != delimiter_priority
                 or delimiter_priority in MIGRATE_COMMENT_DELIMITERS
             ):
-                yield from append_comments(leaf)
+                for comment_after in line.comments_after(leaf):
+                    append_to_line(comment_after)
 
         lowest_depth = min(lowest_depth, leaf.bracket_depth)
         if trailing_comma_safe and leaf.bracket_depth == lowest_depth:
@@ -2069,9 +2058,10 @@ def delimiter_split(
                 and delimiter_priority not in MIGRATE_COMMENT_DELIMITERS
                 and id(line.leaves[leaf_idx + 1]) in line.comments
             ):
-                yield from append_comments(line.leaves[leaf_idx + 1])
+                for comment_after in line.comments_after(line.leaves[leaf_idx + 1]):
+                    append_to_line(comment_after)
 
-            yield current_line
+            lines.append(current_line)
             current_line = Line(
                 mode=line.mode, depth=line.depth, inside_brackets=line.inside_brackets
             )
@@ -2080,7 +2070,22 @@ def delimiter_split(
         current_line = _safe_add_trailing_comma(
             trailing_comma_safe, delimiter_priority, current_line
         )
-        yield current_line
+        lines.append(current_line)
+
+    if (
+        rhs is not None
+        and Preview.hug_comparator in mode
+        and delimiter_priority == COMPARATOR_PRIORITY
+        and bt.delimiter_count_with_priority(delimiter_priority) == 1
+        and _can_defer_lone_comparator_to_rhs(line, rhs, mode)
+        and any(
+            l.contains_magic_trailing_comma() or not is_line_short_enough(l, mode=mode)
+            for l in lines
+        )
+    ):
+        raise CannotSplit("Bracketed RHS will explode via right_hand_split")
+
+    return lines
 
 
 def _string_literal_ends_with_newline(leaf: Leaf) -> bool:

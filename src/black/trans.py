@@ -49,7 +49,7 @@ class CannotTransform(Exception):
 # types
 T = TypeVar("T")
 LN = Union[Leaf, Node]
-Transformer = Callable[[Line, Collection[Feature], Mode], Iterator[Line]]
+Transformer = Callable[[Line, Collection[Feature], Mode], Iterable[Line]]
 Index = int
 NodeType = int
 ParserState = int
