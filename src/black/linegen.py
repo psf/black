@@ -2008,7 +2008,7 @@ def delimiter_split(
     current_line = Line(
         mode=line.mode, depth=line.depth, inside_brackets=line.inside_brackets
     )
-    lines: list[Line] = []
+    split_lines: list[Line] = []
     lowest_depth = sys.maxsize
     # If the opening bracket was split onto an earlier line, this line isn't a whole
     # collection and a trailing comma at its end would land outside of it.
@@ -2020,7 +2020,7 @@ def delimiter_split(
         try:
             current_line.append_safe(leaf, preformatted=True)
         except ValueError:
-            lines.append(current_line)
+            split_lines.append(current_line)
 
             current_line = Line(
                 mode=line.mode, depth=line.depth, inside_brackets=line.inside_brackets
@@ -2061,7 +2061,7 @@ def delimiter_split(
                 for comment_after in line.comments_after(line.leaves[leaf_idx + 1]):
                     append_to_line(comment_after)
 
-            lines.append(current_line)
+            split_lines.append(current_line)
             current_line = Line(
                 mode=line.mode, depth=line.depth, inside_brackets=line.inside_brackets
             )
@@ -2070,7 +2070,7 @@ def delimiter_split(
         current_line = _safe_add_trailing_comma(
             trailing_comma_safe, delimiter_priority, current_line
         )
-        lines.append(current_line)
+        split_lines.append(current_line)
 
     if (
         rhs is not None
@@ -2079,13 +2079,14 @@ def delimiter_split(
         and bt.delimiter_count_with_priority(delimiter_priority) == 1
         and _can_defer_lone_comparator_to_rhs(line, rhs, mode)
         and any(
-            l.contains_magic_trailing_comma() or not is_line_short_enough(l, mode=mode)
-            for l in lines
+            split_line.contains_magic_trailing_comma()
+            or not is_line_short_enough(split_line, mode=mode)
+            for split_line in split_lines
         )
     ):
         raise CannotSplit("Bracketed RHS will explode via right_hand_split")
 
-    return lines
+    return split_lines
 
 
 def _string_literal_ends_with_newline(leaf: Leaf) -> bool:
