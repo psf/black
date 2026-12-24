@@ -427,14 +427,13 @@ def whitespace(leaf: Leaf, *, complex_subscript: bool, mode: Mode) -> str:
         if prev and prev.type in STARS:
             return NO
 
-    if Preview.simplify_power_operator_hugging in mode:
-        # Power operator hugging
-        if t == token.DOUBLESTAR and is_simple_exponentiation(p):
+    # Power operator hugging
+    if t == token.DOUBLESTAR and is_simple_exponentiation(p):
+        return NO
+    prevp = preceding_leaf(leaf)
+    if prevp and prevp.type == token.DOUBLESTAR:
+        if prevp.parent and is_simple_exponentiation(prevp.parent):
             return NO
-        prevp = preceding_leaf(leaf)
-        if prevp and prevp.type == token.DOUBLESTAR:
-            if prevp.parent and is_simple_exponentiation(prevp.parent):
-                return NO
 
     return SPACE
 

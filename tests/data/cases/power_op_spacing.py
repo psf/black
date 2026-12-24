@@ -36,6 +36,7 @@ t = (
     **1
     ** 1
 )
+u = [1**2, 3,]
 
 a = 5.0**~4.0
 b = 5.0 ** f()
@@ -61,6 +62,7 @@ t = (
     **1.0
     ** 1.0
 )
+u = [1.0**2.0, 3.0,]
 
 
 # WE SHOULD DEFINITELY NOT EAT THESE COMMENTS (https://github.com/psf/black/issues/2873)
@@ -113,6 +115,10 @@ q = [10**i for i in range(6)]
 r = x**y
 s = 1**1
 t = 1**1**1**1
+u = [
+    1**2,
+    3,
+]
 
 a = 5.0**~4.0
 b = 5.0 ** f()
@@ -133,6 +139,10 @@ p = {(k, k**2): v**2.0 for k, v in pairs}
 q = [10.5**i for i in range(6)]
 s = 1.0**1.0
 t = 1.0**1.0**1.0**1.0
+u = [
+    1.0**2.0,
+    3.0,
+]
 
 
 # WE SHOULD DEFINITELY NOT EAT THESE COMMENTS (https://github.com/psf/black/issues/2873)

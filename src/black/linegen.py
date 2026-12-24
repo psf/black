@@ -70,6 +70,7 @@ from black.nodes import (
     is_parent_function_or_class,
     is_part_of_annotation,
     is_rpar_token,
+    is_simple_exponentiation,
     is_stub_body,
     is_stub_suite,
     is_tuple,
@@ -104,7 +105,6 @@ from black.trans import (
     StringParenWrapper,
     StringSplitter,
     Transformer,
-    hug_power_op,
 )
 from blib2to3.pgen2 import token
 from blib2to3.pytree import Leaf, Node
@@ -942,18 +942,6 @@ class LineGenerator(Visitor[Line]):
         self.visit_guard = partial(v, keywords=Ø, parens={"if"})
 
 
-# Remove when `simplify_power_operator_hugging` becomes stable.
-def _hugging_power_ops_line_to_string(
-    line: Line,
-    features: Collection[Feature],
-    mode: Mode,
-) -> str | None:
-    try:
-        return line_to_string(next(hug_power_op(line, features, mode)))
-    except CannotTransform:
-        return None
-
-
 def transform_line(
     line: Line,
     mode: Mode,
@@ -987,16 +975,6 @@ def transform_line(
     if not line_str:
         line_str = line_to_string(line)
 
-    if Preview.simplify_power_operator_hugging in mode:
-        line_str_hugging_power_ops = line_str
-    else:
-        # We need the line string when power operators are hugging to determine if we
-        # should split the line. Default to line_str, if no power operator are present
-        # on the line.
-        line_str_hugging_power_ops = (
-            _hugging_power_ops_line_to_string(line, features, mode) or line_str
-        )
-
     ll = mode.line_length
     sn = mode.string_normalization
     string_merge = StringMerger(ll, sn)
@@ -1010,7 +988,7 @@ def transform_line(
         and not line.should_split_rhs
         and not line.magic_trailing_comma
         and (
-            is_line_short_enough(line, mode=mode, line_str=line_str_hugging_power_ops)
+            is_line_short_enough(line, mode=mode, line_str=line_str)
             or line.contains_unsplittable_type_ignore()
         )
         and not (line.inside_brackets and line.contains_standalone_comments())
@@ -1066,11 +1044,6 @@ def transform_line(
                     transformers.insert(0, string_concat_split)
             else:
                 transformers = [right_hand_split_with_omits]
-
-    if Preview.simplify_power_operator_hugging not in mode:
-        # It's always safe to attempt hugging of power operations and pretty much every
-        # line could match.
-        transformers.append(hug_power_op)
 
     for transform in transformers:
         # We are accumulating lines in `result` because we might want to abort
@@ -2041,6 +2014,15 @@ def delimiter_split(
 
     last_non_comment_leaf = _get_last_non_comment_leaf(line)
     for leaf_idx, leaf in enumerate(line.leaves):
+        if (
+            len(current_line.leaves) == 1
+            and current_line.leaves[0].type == token.DOUBLESTAR
+            and current_line.leaves[0].parent
+            and is_simple_exponentiation(current_line.leaves[0].parent)
+        ):
+            # If we split within a chain of power ops, they shouldn't stay hugged
+            leaf.prefix = " "
+
         yield from append_to_line(leaf)
 
         if id(leaf) in line.comments:

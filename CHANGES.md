@@ -52,6 +52,8 @@
   followed by a trailer, when a comment makes the first line too long (#5939)
 - Fix an unstable formatting error when splitting a raw string argument in a long call
   when using the unstable `string_processing` feature (#5922)
+- Retain spaces within split power operator chains, making the need for the
+  `simplify_power_operator_hugging` feature obsolete (#5945)
 
 ### Configuration
 
