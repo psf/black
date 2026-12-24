@@ -32,7 +32,7 @@
 - Skip Jupyter notebook cells with a non-Python cell magic below a Python one, such as
   `%%bash` below `%%time`, instead of formatting their body as Python (#5930)
 - Fix crash when consecutive brackets or an operator and its operand are both followed by
-  a `# type: ignore` comment (#5939)
+  a `# type: ignore` comment (#5951)
 
 ### Preview style
 
