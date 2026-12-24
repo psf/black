@@ -282,6 +282,16 @@ class BlackDTestCase(AioHTTPTestCase):
         self.assertEqual(response.status, 200)
         self.assertEqual(await response.read(), expected_result)
 
+    async def test_blackd_skip_first_source_line_parse_error(self) -> None:
+        source = b"header to skip\r\nx = 1\r\nif :\r\n"
+        response = await self.client.post(
+            "/",
+            data=source,
+            headers={blackd.SKIP_SOURCE_FIRST_LINE: "yes"},
+        )
+        self.assertEqual(response.status, 400)
+        self.assertIn("cannot parse: 3:3\n    if :", await response.text())
+
     async def test_blackd_skip_first_source_line_without_newline(self) -> None:
         for source in (b"Header will be skipped", b"x=1", b""):
             with self.subTest(source=source):

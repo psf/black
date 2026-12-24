@@ -138,6 +138,8 @@
   such as `3.6.invalid` (#5851)
 - Reject Jupyter notebooks in `blackd-format`, which rewrote them as Python and left
   invalid JSON (#5934)
+- Report the original line number in `blackd` parse errors when the
+  `X-Skip-Source-First-Line` header is set (#5952)
 
 ### Integrations
 
