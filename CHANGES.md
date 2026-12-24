@@ -52,6 +52,8 @@
   followed by a trailer, when a comment makes the first line too long (#5939)
 - Fix an unstable formatting error when splitting a raw string argument in a long call
   when using the unstable `string_processing` feature (#5922)
+- Don't unwrap names that could trigger automagics or autocalls in Jupyter notebooks
+  (#5961)
 
 ### Configuration
 

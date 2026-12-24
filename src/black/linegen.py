@@ -399,6 +399,28 @@ class LineGenerator(Visitor[Line]):
                         mode=self.mode,
                         features=self.features,
                     )
+
+                    if self.mode.is_ipynb:
+                        # Keep one level if it could trigger an autocall with level 2 on
+                        # Aka, name/dot chain followed by a RPAR or space
+                        grandchild = child
+                        while (
+                            grandchild.children
+                            and grandchild.children[0].type == token.LPAR
+                        ):
+                            grandchild = grandchild.children[1]
+                        leaves = grandchild.leaves()
+                        next_leaf = next(
+                            (
+                                leaf
+                                for leaf in leaves
+                                if leaf.type not in {token.NAME, token.DOT}
+                            ),
+                            None,
+                        )
+                        if not next_leaf or next_leaf.prefix.startswith(" "):
+                            wrap_in_parentheses(node, child, visible=True, index=i)
+
             prev_type = child.type
 
         if node.parent and node.parent.type in STATEMENT:
