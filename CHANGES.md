@@ -136,6 +136,8 @@
   such as `3.6.invalid` (#5851)
 - Reject Jupyter notebooks in `blackd-format`, which rewrote them as Python and left
   invalid JSON (#5934)
+- Report an invalid `blackd-format --url` value, such as a malformed IPv6 literal, as
+  an error instead of crashing with a traceback (#5949)
 
 ### Integrations
 
