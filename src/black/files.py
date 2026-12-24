@@ -33,6 +33,22 @@ def _cached_resolve(path: Path) -> Path:
     return path.resolve()
 
 
+@lru_cache
+def _resolve_or_absolute(path: Path) -> Path:
+    """Resolve `path`, falling back to a lexical absolute path on failure.
+
+    `Path.resolve()` can raise `PermissionError` (or another `OSError`) for
+    paths on Windows network drives (#2048). Project-root and source
+    discovery only need a stable absolute path, so fall back to lexical
+    absolutization instead of crashing. Symlink-sensitive checks keep using
+    `_cached_resolve` so unreadable paths are still reported and skipped.
+    """
+    try:
+        return _cached_resolve(path)
+    except (OSError, RuntimeError):
+        return Path(os.path.abspath(path))
+
+
 def find_project_root(
     srcs: Sequence[str | Path], stdin_filename: str | None = None
 ) -> tuple[Path | None, str | None]:
@@ -59,10 +75,10 @@ def find_project_root(
         srcs = tuple(stdin_filename if s == "-" else s for s in srcs)
 
     if not srcs:
-        resolved_srcs: tuple[str, ...] = (str(_cached_resolve(Path.cwd())),)
+        resolved_srcs: tuple[str, ...] = (str(_resolve_or_absolute(Path.cwd())),)
     else:
         resolved_srcs = tuple(
-            str(_cached_resolve(Path(Path.cwd(), src))) for src in srcs
+            str(_resolve_or_absolute(Path(Path.cwd(), src))) for src in srcs
         )
 
     return _find_project_root_cached(resolved_srcs)
@@ -100,8 +116,12 @@ def _find_project_root_cached(srcs: tuple[str, ...]) -> tuple[Path | None, str |
             return directory, ".hg directory"
 
         if (directory / "pyproject.toml").is_file():
-            pyproject_toml = _load_toml(directory / "pyproject.toml")
-            if "black" in pyproject_toml.get("tool", {}):
+            try:
+                pyproject_toml = _load_toml(directory / "pyproject.toml")
+            except (OSError, tomllib.TOMLDecodeError, UnicodeDecodeError):
+                return directory, "pyproject.toml"
+            tool = pyproject_toml.get("tool", {})
+            if isinstance(tool, dict) and "black" in tool:
                 return directory, "pyproject.toml"
 
     return directory, "file system root"
@@ -136,8 +156,12 @@ def parse_pyproject_toml(path_config: str) -> dict[str, Any]:
 
     If parsing fails or the Black configuration is not a table, raises ValueError.
     """
-    pyproject_toml = _load_toml(path_config)
-    config: dict[str, Any] = pyproject_toml.get("tool", {}).get("black", {})
+    with open(path_config, "rb") as f:
+        pyproject_toml = tomllib.load(f)
+    tool = pyproject_toml.get("tool", {})
+    if not isinstance(tool, dict):
+        raise ValueError("Config key tool must be a table")
+    config: dict[str, Any] = tool.get("black", {})
     if not isinstance(config, dict):
         raise ValueError("Config key tool.black must be a table")
     config = {k.replace("--", "").replace("-", "_"): v for k, v in config.items()}
@@ -161,8 +185,12 @@ def infer_target_version(
     If the target version cannot be inferred, returns None.
     """
     project_metadata = pyproject_toml.get("project", {})
+    if not isinstance(project_metadata, dict):
+        raise ValueError("Config key project must be a table")
     requires_python = project_metadata.get("requires-python", None)
     if requires_python is not None:
+        if not isinstance(requires_python, str):
+            raise ValueError("Config key project.requires-python must be a string")
         try:
             return parse_req_python_version(requires_python)
         except InvalidVersion:
@@ -247,9 +275,9 @@ def find_user_pyproject_toml() -> Path:
         # Windows
         user_config_path = Path.home() / ".black"
     else:
-        config_root = os.environ.get("XDG_CONFIG_HOME", "~/.config")
+        config_root = os.environ.get("XDG_CONFIG_HOME") or "~/.config"
         user_config_path = Path(config_root).expanduser() / "black"
-    return _cached_resolve(user_config_path)
+    return _resolve_or_absolute(user_config_path)
 
 
 @lru_cache
@@ -259,14 +287,14 @@ def get_gitignore(root: Path | None) -> GitIgnoreSpec:
         return GitIgnoreSpec.from_lines([])
     gitignore = root / ".gitignore"
     lines: list[str] = []
-    if gitignore.is_file():
-        # Like git, skip a UTF-8 byte order mark. Otherwise it becomes part of the
-        # first pattern, which then never matches.
-        with gitignore.open(encoding="utf-8-sig") as gf:
-            lines = gf.readlines()
     try:
+        if gitignore.is_file():
+            # Like git, skip a UTF-8 byte order mark. Otherwise it becomes part of the
+            # first pattern, which then never matches.
+            with gitignore.open(encoding="utf-8-sig") as gf:
+                lines = gf.readlines()
         return GitIgnoreSpec.from_lines(lines)
-    except GitIgnorePatternError as e:
+    except (GitIgnorePatternError, UnicodeDecodeError) as e:
         err(f"Could not parse {gitignore}: {e}")
         raise
 
@@ -278,14 +306,29 @@ def resolves_outside_root_or_cannot_stat(
 ) -> bool:
     """
     Returns whether the path is a symbolic link that points outside the
-    root directory. Also returns True if we failed to resolve the path.
+    root directory. Also returns True if the path cannot be stat'ed.
     """
     try:
         resolved_path = _cached_resolve(path)
-    except OSError as e:
-        if report:
-            report.path_ignored(path, f"cannot be read because {e}")
-        return True
+    except (OSError, RuntimeError) as e:
+        # `Path.resolve()` can raise PermissionError for readable files on
+        # Windows network drives (#2048), so a failed resolve does not by
+        # itself mean the path is unusable. Fall back to a lexical
+        # containment check, but keep treating symlinks as unusable since
+        # their target cannot be verified without resolving.
+        if os.path.islink(path) or not os.path.lexists(path):
+            if report:
+                report.path_ignored(path, f"cannot be read because {e}")
+            return True
+        try:
+            relative_path = _collapse_parent_dirs(path.absolute().relative_to(root))
+        except ValueError:
+            relative_path = None
+        if relative_path is None or relative_path.parts[:1] == ("..",):
+            if report:
+                report.path_ignored(path, f"cannot be read because {e}")
+            return True
+        return False
     try:
         resolved_path.relative_to(root)
     except ValueError:
@@ -314,7 +357,14 @@ def best_effort_relative_path(path: Path, root: Path) -> Path:
         return _collapse_parent_dirs(path.absolute().relative_to(root))
     except ValueError:
         pass
-    root_parent = next((p for p in path.parents if _cached_resolve(p) == root), None)
+
+    def resolves_to_root(parent: Path) -> bool:
+        try:
+            return _cached_resolve(parent) == root
+        except (OSError, RuntimeError):
+            return False
+
+    root_parent = next((p for p in path.parents if resolves_to_root(p)), None)
     if root_parent is not None:
         return _collapse_parent_dirs(path.relative_to(root_parent))
     # something adversarial, fallback to path guaranteed by precondition
@@ -325,6 +375,7 @@ def _path_is_ignored(
     root_relative_path: str,
     root: Path,
     gitignore_dict: dict[Path, GitIgnoreSpec],
+    is_dir: bool,
 ) -> bool:
     path = root / root_relative_path
     # Note that this logic is sensitive to the ordering of gitignore_dict. Callers must
@@ -332,7 +383,7 @@ def _path_is_ignored(
     for gitignore_path, pattern in reversed(list(gitignore_dict.items())):
         try:
             relative_path = path.relative_to(gitignore_path).as_posix()
-            if path.is_dir():
+            if is_dir:
                 relative_path = relative_path + "/"
         except ValueError:
             continue
@@ -376,17 +427,18 @@ def gen_python_files(
     for child in paths:
         assert child.is_absolute()
         root_relative_path = child.relative_to(root).as_posix()
+        is_dir = child.is_dir()
 
         # First ignore files matching .gitignore, if passed
         if gitignore_dict and _path_is_ignored(
-            root_relative_path, root, gitignore_dict
+            root_relative_path, root, gitignore_dict, is_dir
         ):
             report.path_ignored(child, "matches a .gitignore file content")
             continue
 
         # Then ignore with `--exclude` `--extend-exclude` and `--force-exclude` options.
         root_relative_path = "/" + root_relative_path
-        if child.is_dir():
+        if is_dir:
             root_relative_path += "/"
 
         if path_is_excluded(root_relative_path, exclude):
@@ -406,18 +458,23 @@ def gen_python_files(
         if resolves_outside_root_or_cannot_stat(child, root, report):
             continue
 
-        if child.is_dir():
-            # If gitignore is None, gitignore usage is disabled, while a Falsey
-            # gitignore is when the directory doesn't have a .gitignore file.
-            if gitignore_dict is not None:
-                new_gitignore_dict = {
-                    **gitignore_dict,
-                    root / child: get_gitignore(child),
-                }
-            else:
-                new_gitignore_dict = None
+        if is_dir:
+            try:
+                # If gitignore is None, gitignore usage is disabled, while a Falsey
+                # gitignore is when the directory doesn't have a .gitignore file.
+                if gitignore_dict is not None:
+                    new_gitignore_dict = {
+                        **gitignore_dict,
+                        root / child: get_gitignore(child),
+                    }
+                else:
+                    new_gitignore_dict = None
+                children = list(child.iterdir())
+            except OSError as e:
+                report.path_ignored(child, f"cannot be read because {e}")
+                continue
             yield from gen_python_files(
-                child.iterdir(),
+                children,
                 root,
                 include,
                 exclude,

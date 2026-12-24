@@ -469,7 +469,7 @@ Use the
 [Black Formatter](https://marketplace.visualstudio.com/items?itemName=ms-python.black-formatter)
 extension. It runs a [Language Server Protocol](https://langserver.org/) server for
 Black. Note that the extension tends to only support the latest version of Black. Check
-the extention's documentation for the latest information.
+the extension's documentation for the latest information.
 
 ## SublimeText
 
