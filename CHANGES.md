@@ -54,7 +54,7 @@
   when using the unstable `string_processing` feature (#5922)
 - Recognize strings starting with `\n` in
   `split_implicit_string_concatenations_at_newlines` and ignore triple-quoted strings
-  (#5947)
+  (#5950)
 
 ### Configuration
 
