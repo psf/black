@@ -52,6 +52,9 @@
   followed by a trailer, when a comment makes the first line too long (#5939)
 - Fix an unstable formatting error when splitting a raw string argument in a long call
   when using the unstable `string_processing` feature (#5922)
+- Recognize strings starting with `\n` in
+  `split_implicit_string_concatenations_at_newlines` and ignore triple-quoted strings
+  (#5947)
 
 ### Configuration
 
@@ -1112,8 +1115,8 @@ The following changes were not in any previous release:
 
 ### Preview style
 
-- Fix type annotation spacing between * and more complex type variable tuple (i.e.
-  `def fn(*args: *tuple[*Ts, T]) -> None: pass`) (#4440)
+- Fix type annotation spacing between * and more complex type variable tuple (i.e. `def
+  fn(*args: *tuple[*Ts, T]) -> None: pass`) (#4440)
 
 ### Caching
 

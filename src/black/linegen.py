@@ -2084,62 +2084,65 @@ def delimiter_split(
 
 
 def _string_literal_ends_with_newline(leaf: Leaf) -> bool:
-    """Does the string literal `leaf` end with a newline character?
+    """Does the string literal `leaf` end with a `\\n` escape?
 
-    Only a literal `\n` escape (or a real trailing newline in a
-    triple-quoted string) counts; raw strings cannot contain the escape,
-    and in f-strings trailing text after the last expression is literal,
-    so an escape there is genuine. A literal backslash before the `n`
-    (an even number of backslashes) does not produce a newline.
+    Raw and triple-quoted strings are exempt.
+    """
+    value = leaf.value
+    if "r" in get_string_prefix(value).lower():
+        return False
+    body = value.lstrip(STRING_PREFIX_CHARS)
+    if has_triple_quotes(body) or body[-2] != "n":
+        return False
+    head = body[:-2]
+    return (len(head) - len(head.rstrip("\\"))) % 2 == 1
+
+
+def _string_literal_starts_with_newline(leaf: Leaf) -> bool:
+    """Does the string literal `leaf` start with a `\\n` escape?
+
+    Raw and triple-quoted strings are exempt.
     """
     value = leaf.value
     if "r" in get_string_prefix(value).lower():
         return False
     body = value.lstrip(STRING_PREFIX_CHARS)
     if has_triple_quotes(body):
-        body = body[3:-3]
-        if body.endswith("\n"):
-            return True
-    else:
-        body = body[1:-1]
-    if not body.endswith("n"):
         return False
-    backslashes = 0
-    for char in reversed(body[:-1]):
-        if char != "\\":
-            break
-        backslashes += 1
-    return backslashes % 2 == 1
+    return body[1:3] == "\\n"
 
 
-def _implicit_concat_split_points(line: Line) -> tuple[list[int], bool]:
-    """Scan `line` for implicit string concatenations whose leading literal
-    ends with a newline. Returns the indices of leaves after which the line
-    may be split (no brackets opened on the line are still open at that
-    point, so the split happens at the line's own depth), and whether any
-    such concatenation sits inside a visible bracket pair (so the line
-    should be routed through the bracket-splitting pipeline even when it
-    cannot be split at this depth)."""
-    split_points: list[int] = []
+def _implicit_concat_split_points(line: Line) -> tuple[set[int], bool]:
+    """Find where `line` can be split between implicitly concatenated strings.
+
+    A boundary qualifies if the literal before it ends with `\\n` or the one after it
+    starts with `\\n`.
+
+    Returns the indices of leaves after which the line may be split (no brackets opened
+    on the line are still open at that point, so the split happens at the line's own
+    depth), and whether any such concatenation sits inside a visible bracket pair (so
+    the line should be routed through the bracket-splitting pipeline even when it cannot
+    be split at this depth)."""
+    split_points: set[int] = set()
     bracketed = False
-    depth = 0
     openers: list[Leaf] = []
     for idx, leaf in enumerate(line.leaves[:-1]):
         if leaf.type in CLOSING_BRACKETS:
-            depth -= 1
             if openers:
                 openers.pop()
         elif leaf.type in OPENING_BRACKETS:
-            depth += 1
             openers.append(leaf)
         if (
             leaf.type == token.STRING
-            and _string_literal_ends_with_newline(leaf)
             and line.leaves[idx + 1].type == token.STRING
+            and (
+                _string_literal_ends_with_newline(leaf)
+                or _string_literal_starts_with_newline(line.leaves[idx + 1])
+            )
         ):
-            if depth == 0:
-                split_points.append(idx)
-            elif openers and openers[-1].value:
+            if not openers:
+                split_points.add(idx)
+            elif openers[-1].value:
                 bracketed = True
     return split_points, bracketed
 
@@ -2148,12 +2151,13 @@ def _implicit_concat_split_points(line: Line) -> tuple[list[int], bool]:
 def string_concat_split(
     line: Line, features: Collection[Feature], mode: Mode
 ) -> Iterator[Line]:
-    """Split implicit string concatenations onto one line per string literal.
+    """Split implicit string concatenations at newline boundaries.
 
     Instead of joining implicitly concatenated strings onto a single line,
-    keep each string literal that ends with a newline on its own line
-    (#1540): a line break is only placed after a literal ending in `\\n`,
-    so concatenations without trailing newlines stay joined."""
+    keep each string literal that ends with a newline on its own line.
+    A line break is placed between two literals if the first ends in `\\n`
+    or the second starts with it, and after each depth-0 comma. Other
+    concatenations stay joined."""
     if Preview.split_implicit_string_concatenations_at_newlines not in mode:
         raise CannotSplit("Splitting implicit string concatenations is not enabled")
     if not line.inside_brackets:
@@ -2163,36 +2167,18 @@ def string_concat_split(
     split_points, _ = _implicit_concat_split_points(line)
     if not split_points:
         raise CannotSplit("No implicit string concatenation at this depth")
-    # Break after split points, and also after element separators so a
-    # concatenation and any sibling elements each get their own line.
-    boundaries = set(split_points)
 
     current_line = Line(
         mode=line.mode, depth=line.depth, inside_brackets=line.inside_brackets
     )
 
-    def append_to_line(leaf: Leaf) -> Iterator[Line]:
-        """Append `leaf` to current line or to new line if appending impossible."""
-        nonlocal current_line
-        try:
-            current_line.append_safe(leaf, preformatted=True)
-        except ValueError:
-            yield current_line
-
-            current_line = Line(
-                mode=line.mode, depth=line.depth, inside_brackets=line.inside_brackets
-            )
-            current_line.append(leaf)
-
-    depth = 0
+    # Break after split points, and also after element separators so a
+    # concatenation and any sibling elements each get their own line.
     for leaf_idx, leaf in enumerate(line.leaves):
-        if leaf.type in CLOSING_BRACKETS:
-            depth -= 1
-        elif leaf.type in OPENING_BRACKETS:
-            depth += 1
-        yield from append_to_line(leaf)
+        is_separator = leaf.type == token.COMMA and leaf.bracket_depth == 0
+        current_line.append(leaf, preformatted=True)
 
-        if leaf_idx in boundaries or (leaf.type == token.COMMA and depth == 0):
+        if leaf_idx in split_points or is_separator:
             yield current_line
             current_line = Line(
                 mode=line.mode, depth=line.depth, inside_brackets=line.inside_brackets
