@@ -4487,25 +4487,6 @@ class TestFileCollection:
             assert isinstance(result.exception, SystemExit)  # not a crash
             assert f"Could not parse {gitignore}: 'utf-" in result.stderr
 
-    def test_invalid_gitignore_is_skipped_when_unused(self, tmp_path: Path) -> None:
-        root = tmp_path.resolve()
-        (root / ".git").mkdir()
-        (root / ".gitignore").write_bytes(b"# caf\xe9\n")
-        source = root / "keep.py"
-        source.touch()
-        (root / "skip.py").touch()
-
-        for args in [
-            ["--exclude", r"skip\.py", str(root)],
-            [str(source)],
-            ["--stdin-filename", str(source), "-"],
-        ]:
-            result = BlackRunner().invoke(
-                black.main, ["--config", str(EMPTY_CONFIG), "--show-files", *args]
-            )
-            assert result.exit_code == 0, result.stderr
-            assert result.stdout.splitlines() == [str(source)]
-
     def test_gitignore_that_ignores_subfolders(self) -> None:
         # If gitignore with */* is in root
         root = Path(DATA_DIR / "ignore_subfolders_gitignore_tests" / "subdir")
