@@ -81,13 +81,13 @@ def request_format(
     url: str, src: bytes, encoding: str, headers: dict[str, str], timeout: float
 ) -> bytes | None:
     """Send `src` to blackd. Return the formatted bytes, or None if unchanged."""
-    request = urllib.request.Request(
-        url,
-        data=src,
-        method="POST",
-        headers={**headers, "Content-Type": f"text/plain; charset={encoding}"},
-    )
     try:
+        request = urllib.request.Request(
+            url,
+            data=src,
+            method="POST",
+            headers={**headers, "Content-Type": f"text/plain; charset={encoding}"},
+        )
         with urllib.request.urlopen(request, timeout=timeout) as response:
             if response.status == 204:
                 return None
@@ -108,6 +108,10 @@ def request_format(
     except (http.client.HTTPException, OSError) as e:
         # For example a truncated response or a connection reset mid-read.
         raise BlackdError(f"error talking to blackd at {url}: {e!r}") from None
+    except ValueError as e:
+        # urllib raises ValueError for a malformed URL, e.g. an invalid
+        # IPv6 literal or a missing scheme.
+        raise BlackdError(f"invalid blackd URL {url!r}: {e}") from None
 
 
 def splitlines_no_ff(source: str) -> list[str]:

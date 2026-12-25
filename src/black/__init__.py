@@ -929,7 +929,6 @@ def get_sources(
     using_default_exclude = exclude is None
     exclude = re_compile_maybe_verbose(DEFAULT_EXCLUDES) if exclude is None else exclude
     gitignore: dict[Path, GitIgnoreSpec] | None = None
-    root_gitignore = get_gitignore(root)
 
     for s in src:
         if s == "-" and stdin_filename:
@@ -999,7 +998,7 @@ def get_sources(
 
             if using_default_exclude:
                 gitignore = {
-                    src_root: root_gitignore,
+                    src_root: get_gitignore(root),
                     path: get_gitignore(path),
                 }
             sources.update(
@@ -1053,7 +1052,7 @@ def reformat_code(
     except Exception as exc:
         if report.verbose:
             traceback.print_exc()
-        report.failed(path, exc)
+        report.failed(path, exc, line_offset=int(mode.skip_source_first_line))
 
 
 # diff-shades depends on being to monkeypatch this function to operate. I know it's
@@ -1156,7 +1155,8 @@ def format_file_in_place(
     then = datetime.fromtimestamp(src.stat().st_mtime, timezone.utc)
     header = b""
     with open(src, "rb") as buf:
-        if mode.skip_source_first_line:
+        # The first line of a notebook is JSON, not source code.
+        if mode.skip_source_first_line and not mode.is_ipynb:
             header = buf.readline()
         src_contents, encoding, newline = decode_bytes(buf.read(), mode)
     try:
@@ -1220,11 +1220,13 @@ def format_stdin_to_stdout(
     :func:`format_file_contents`.
     """
     then = datetime.now(timezone.utc)
+    # The first line of a notebook is JSON, not source code.
+    skip_first_line = mode.skip_source_first_line and not mode.is_ipynb
 
     header_str = ""
     if content is None:
         buf = io.BytesIO(sys.stdin.buffer.read())
-        header = buf.readline() if mode.skip_source_first_line else b""
+        header = buf.readline() if skip_first_line else b""
         src, encoding, newline = decode_bytes(buf.read(), mode)
         header_str = header.decode(encoding)
         if newline != "\n" and header_str.endswith(newline):
@@ -1233,7 +1235,7 @@ def format_stdin_to_stdout(
             header_str = header_str[: -len(newline)] + "\n"
     else:
         src, encoding, newline = content, "utf-8", "\n"
-        if mode.skip_source_first_line:
+        if skip_first_line:
             stream = io.StringIO(content, newline="")
             header_str = stream.readline()
             src = stream.read()

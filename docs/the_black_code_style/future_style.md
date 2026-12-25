@@ -52,7 +52,8 @@ Currently, the following features are included in the preview style:
   statements, and remove redundant parentheses around such `yield` expressions.
   ([see below](labels/parenthesize-tuple-in-yield))
 - `fmt_off_class_blank_lines`: Preserve two blank lines before a top-level class whose
-  definition starts inside a `# fmt: off` block after an import.
+  definition starts inside a `# fmt: off` block after an import, also when comments come
+  right before the block.
 - `remove_redundant_generator_parentheses`: Remove redundant parentheses around
   generator expressions. ([see below](labels/remove-redundant-generator-parentheses))
 - `symmetric_collection_operations`: Keep optional parentheses around long binary
@@ -832,6 +833,10 @@ foo(
     ],
 )
 ```
+
+Parentheses around an implicitly concatenated string that is the only element of a
+collection are kept. Without them, the strings would look like separate elements with a
+missing comma.
 
 ## Unstable style
 
