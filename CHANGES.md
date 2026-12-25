@@ -32,7 +32,7 @@
 - Skip Jupyter notebook cells with a non-Python cell magic below a Python one, such as
   `%%bash` below `%%time`, instead of formatting their body as Python (#5930)
 - Fix crash producing invalid code when `# fmt: skip` is on the colon line of a
-  multiline `match` header (#XXXX)
+  multiline `match` header (#5964)
 
 ### Preview style
 
