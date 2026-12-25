@@ -40,6 +40,8 @@
 
 <!-- Changes that affect Black's preview style -->
 
+- Keep parentheses around single-operator expressions in comprehension `in` clauses
+  under `wrap_comprehension_in` instead of exploding an operand (#5856)
 - Fix comments being removed from a dict value in redundant parentheses when the key
   contains an operator, such as `a + b:  # comment` followed by `(c),` (#5870)
 - Keep hugging parentheses around a collection argument consistently when the collection
