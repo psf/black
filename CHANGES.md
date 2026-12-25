@@ -32,7 +32,7 @@
 - Skip Jupyter notebook cells with a non-Python cell magic below a Python one, such as
   `%%bash` below `%%time`, instead of formatting their body as Python (#5930)
 - Fix crash on a starred tuple target in nested parentheses that are split over lines,
-  such as `((first,` ... `*rest)) = a` (#0000)
+  such as `((first,` ... `*rest)) = a` (#5971)
 
 ### Preview style
 
