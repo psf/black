@@ -21,6 +21,8 @@
   line separator (#5840)
 - Skip Jupyter notebooks whose `kernelspec` declares a non-Python language when the
   optional `language_info` metadata is missing (#5832)
+- Fix crash when `# fmt: skip` is on the last line of a parameter with a default value
+  whose type starts on the line above (#5853)
 - Fix quote normalization escaping quotes inside f-string and t-string replacement
   fields with nested braces, preceding escaped braces, or multiline expressions (#5793)
 - Fix Jupyter notebook cells with CRLF line endings ending in a stray carriage return
