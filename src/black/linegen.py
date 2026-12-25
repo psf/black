@@ -3025,6 +3025,10 @@ def remove_with_parens(
     #     ...                                         # testlist_gexp which then
     #                                                 # contains multiple asexpr_test(s)
     if node.type == syms.atom:
+        if len(node.children) < 3:
+            # Empty brackets, or `# fmt: off` hid a bracket in a standalone comment.
+            return
+
         if _is_parenthesized_tuple(node.children[1]):
             # A tuple used as one context manager, like `with ((a, b)):`. Without
             # the outer parentheses it would read as two context managers.
