@@ -652,6 +652,16 @@ def is_one_element_subscript(node: LN) -> bool:
     )
 
 
+def is_parenthesized_atom(node: LN) -> bool:
+    """Return True if `node` is an expression in one pair of parentheses."""
+    return (
+        node.type == syms.atom
+        and len(node.children) == 3
+        and is_lpar_token(node.children[0])
+        and is_rpar_token(node.children[2])
+    )
+
+
 def is_tuple(node: LN) -> bool:
     """Return True if `node` holds a tuple."""
     if node.type != syms.atom:

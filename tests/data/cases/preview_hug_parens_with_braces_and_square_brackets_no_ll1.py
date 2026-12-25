@@ -55,13 +55,13 @@ func((
     "long long long long line",
     "long long long long long line",
 ))
-func(((
+func((
     "long line",
     "long long line",
     "long long long line",
     "long long long long line",
     "long long long long long line",
-)))
+))
 func([[
     "long line",
     "long long line",
