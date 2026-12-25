@@ -64,6 +64,8 @@
   `case x if f"{x + 1}" in y:` (#5956)
 - Fix crash when splitting a long raw string that contains `\N`, such as
   `r"C:\New folder"`, when using the unstable `string_processing` feature (#5959)
+- Keep parentheses around an implicitly concatenated string that is the only element of
+  a collection when hugging brackets (#5926)
 
 ### Configuration
 

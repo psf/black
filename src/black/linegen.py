@@ -1382,6 +1382,15 @@ def _first_right_hand_split(
             and inner_body_leaves[-1].type in CLOSING_BRACKETS
             and inner_body_leaves[-1].opening_bracket
             is inner_body_leaves[unpacking_offset]
+            # Hugging invisible parentheses drops them. Keep them around
+            # implicitly concatenated strings, which would otherwise look like
+            # a missing comma.
+            and not (
+                not inner_body_leaves[unpacking_offset].value
+                and _is_implicitly_concatenated_string(
+                    inner_body_leaves[unpacking_offset].parent
+                )
+            )
         ):
             if unpacking_offset:
                 hugged_opening_leaves.append(inner_body_leaves.pop(0))
@@ -2417,7 +2426,7 @@ def _has_redundant_generator_parentheses(node: LN) -> bool:
     return is_generator(middle) or _has_redundant_generator_parentheses(middle)
 
 
-def _is_implicitly_concatenated_string(node: LN) -> bool:
+def _is_implicitly_concatenated_string(node: LN | None) -> bool:
     """Return True if node wraps implicitly concatenated strings."""
     if not isinstance(node, Node) or node.type != syms.atom or len(node.children) < 3:
         return False
