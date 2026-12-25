@@ -73,7 +73,8 @@
   when the pattern matches only the directory, like `^/generated/$` (#5833)
 - Add `--ignore-fmt-comments` option (#5822)
 - Add `--project-root` option to use a directory as the project root instead of
-  detecting it, so exclude patterns and `pyproject.toml` lookup are relative to it (#5975)
+  detecting it, so exclude patterns and `pyproject.toml` lookup are relative to it
+  (#5975)
 - Fix a `PermissionError` crash when formatting files on Windows network drives where
   path resolution is denied (#5886)
 - Skip subdirectories that cannot be read during file discovery instead of crashing with

@@ -338,10 +338,10 @@ see [Configuration format](#configuration-format) for more information.
 
 These options use regular expressions, not shell globs. Paths have a leading `/` and are
 relative to the [project root](#where-black-looks-for-the-file) that _Black_ discovers,
-or to the directory given with `--project-root`.
-For example, `^/foo\.py$` matches only `foo.py` in that root. If no `pyproject.toml`,
-`.git`, or `.hg` is found, the project root may be the root of the file system; use
-`--verbose` to see which root _Black_ selected.
+or to the directory given with `--project-root`. For example, `^/foo\.py$` matches only
+`foo.py` in that root. If no `pyproject.toml`, `.git`, or `.hg` is found, the project
+root may be the root of the file system; use `--verbose` to see which root _Black_
+selected.
 
 #### `--extend-exclude`
 
@@ -550,8 +550,8 @@ command line. If it's not there, it looks in parent directories. It stops lookin
 it finds the file, or a `.git` directory, or a `.hg` directory, or the root of the file
 system, whichever comes first.
 
-If you pass `--project-root`, _Black_ uses that directory as the project root instead
-of detecting one: it looks for `pyproject.toml` there, and falls back to the global
+If you pass `--project-root`, _Black_ uses that directory as the project root instead of
+detecting one: it looks for `pyproject.toml` there, and falls back to the global
 configuration if there is none.
 
 If you're formatting only standard input, _Black_ will look for configuration starting
