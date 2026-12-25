@@ -123,6 +123,11 @@
       "description": "A regular expression that selects files during recursive searches. Black applies it after exclusions from .gitignore and command line options. An empty value matches all remaining files. Use forward slashes for paths on all platforms (Windows, too).",
       "default": "(\\.pyi?|\\.ipynb)$"
     },
+    "show-files": {
+      "type": "boolean",
+      "description": "Don't format anything, just print the files Black would format, one per line, after applying the inclusion and exclusion rules.",
+      "default": false
+    },
     "workers": {
       "type": "integer",
       "description": "When Black formats multiple files, it may use a process pool to speed up formatting. This option controls the number of parallel workers. This can also be specified via the BLACK_NUM_WORKERS environment variable. Defaults to the number of CPUs in the system."
@@ -144,6 +149,11 @@
     "no-cache": {
       "type": "boolean",
       "description": "Skip reading and writing the cache, forcing Black to reformat all included files. Overrides --cache-dir.",
+      "default": false
+    },
+    "ignore-fmt-comments": {
+      "type": "boolean",
+      "description": "Don't respect `# fmt: on/off/skip` comments.",
       "default": false
     }
   }

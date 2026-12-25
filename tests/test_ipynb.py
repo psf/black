@@ -896,6 +896,43 @@ def test_ipynb_flag(tmp_path: pathlib.Path) -> None:
     assert expected in result.output
 
 
+def test_skip_source_first_line_ignored_for_ipynb_file(tmp_path: pathlib.Path) -> None:
+    nb = get_case_path("jupyter", "notebook_trailing_newline.ipynb")
+    expected = format_file_contents(
+        nb.read_text(encoding="utf-8"), fast=False, mode=JUPYTER_MODE
+    )
+    tmp_nb = tmp_path / "notebook.ipynb"
+    tmp_nb.write_bytes(nb.read_bytes())
+    result = runner.invoke(
+        main, [str(tmp_nb), "--skip-source-first-line", f"--config={EMPTY_CONFIG}"]
+    )
+    assert result.exit_code == 0, result.output
+    assert tmp_nb.read_text(encoding="utf-8") == expected
+
+
+@pytest.mark.parametrize("indent", [None, 1])
+@pytest.mark.parametrize(
+    "args", [["-", "--ipynb"], ["-", "--stdin-filename=nb.ipynb"], ["--ipynb"]]
+)
+def test_skip_source_first_line_ignored_for_ipynb_string(
+    args: list[str], indent: int | None
+) -> None:
+    notebook = {
+        "cells": [{"cell_type": "code", "source": ["x=1"], "outputs": []}],
+        "metadata": {},
+    }
+    src = json.dumps(notebook, indent=indent)
+    if "-" not in args:
+        args = [*args, "--code", src]
+    result = runner.invoke(
+        main,
+        [*args, "-q", "--skip-source-first-line", f"--config={EMPTY_CONFIG}"],
+        input=src,
+    )
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout)["cells"][0]["source"] == ["x = 1"]
+
+
 def test_line_ranges_with_ipynb_file(tmp_path: pathlib.Path) -> None:
     # Notebooks detected by their extension can't use --line-ranges either.
     nb = get_case_path("jupyter", "notebook_trailing_newline.ipynb")

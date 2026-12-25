@@ -112,6 +112,10 @@ def find_black_version_in_array(array: object) -> str | None:
             # Rudimentary PEP 508 parsing.
             item = item.split(";")[0]
             item = EXTRAS_RE.sub("", item).strip()
+            # Poetry writes specifiers in parentheses: "black (>=26.1.0,<27.0.0)".
+            name, paren, specifier = item.partition("(")
+            if paren and specifier.endswith(")"):
+                item = (name + specifier.removesuffix(")")).strip()
             if item == "black":
                 print(
                     "::error::Version specifier missing for 'black' dependency in "
