@@ -138,7 +138,7 @@ details.
 
 #### `-x, --skip-source-first-line`
 
-Skip the first line of the source code.
+Skip the first line of the source code. This has no effect on Jupyter Notebooks.
 
 #### `-S, --skip-string-normalization`
 
