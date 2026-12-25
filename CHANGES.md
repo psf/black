@@ -31,6 +31,10 @@
   parenthesized target, such as `((obj).attr): int = 5` and `((obj)[0]): int` (#5813)
 - Skip Jupyter notebook cells with a non-Python cell magic below a Python one, such as
   `%%bash` below `%%time`, instead of formatting their body as Python (#5930)
+- Fix crash on a starred tuple target in nested parentheses that are split over lines,
+  such as `((first,` ... `*rest)) = a` (#5971)
+- Fix crash on an awaited expression with several redundant parentheses, such as
+  `await (((a).b)())` (#5972)
 
 ### Preview style
 
@@ -42,6 +46,8 @@
   contains a magic trailing comma (#5837)
 - Don't wrap long dictionary values in parentheses if it introduces another level of
   splitting (#5817)
+- Keep two blank lines before a top-level `# fmt: off` or `# fmt: skip` class after
+  imports when comments come right before it (#5885)
 - Fix comments being removed from a `case` guard when the next line in the same brackets
   ends with `# fmt: skip` (#5907)
 - Fix crash on a comparison operand whose opening parenthesis is followed by a comment
@@ -54,6 +60,8 @@
   when using the unstable `string_processing` feature (#5922)
 - Fix crash and extra spaces inside f-strings in a `case` guard, such as
   `case x if f"{x + 1}" in y:` (#5956)
+- Fix crash when splitting a long raw string that contains `\N`, such as
+  `r"C:\New folder"`, when using the unstable `string_processing` feature (#5959)
 - Keep parentheses around an implicitly concatenated string that is the only element of
   a collection when hugging brackets (#5926)
 
@@ -75,10 +83,14 @@
 - Fall back to `~/.config/black` when `XDG_CONFIG_HOME` is set to an empty string
   (#5903)
 - Honor `--skip-source-first-line` when formatting a string with `--code` (#5914)
+- Fix `--skip-source-first-line` making Jupyter notebooks fail to parse, by ignoring the
+  option for notebooks (#5954)
 - Show an error that names the file instead of crashing when a `.gitignore` is not UTF-8
   (#5929)
 - Read `pyproject.toml` on each `parse_pyproject_toml` call, so that a long-running
   process such as the Vim plugin sees edits (#5935)
+- Skip invalid `.gitignore` files when formatting explicit files or standard input, or
+  when using `--exclude` (#5963)
 
 ### Packaging
 
@@ -97,6 +109,7 @@
 
 <!-- Changes that improve Black's performance. -->
 
+- Clean up temporary cache file when `Cache.write` fails with `OSError` (#5970)
 - Speed up splitting long lines, especially deeply nested collections such as large
   dictionary literals (#5859)
 - Make the AST safety check faster: collect its lines in one list (#5892)
@@ -148,6 +161,11 @@
 ### Integrations
 
 <!-- For example, Docker, GitHub Actions, pre-commit, editors -->
+
+- Fix the GitHub Action's `use_pyproject` option not finding Black when its version is
+  in parentheses, as written by Poetry, such as `black (>=26.1.0,<27.0.0)` (#5953)
+- Treat a major-only `version` input in the GitHub Action, such as `26`, as `~=26.0`
+  instead of `==26`, matching `required-version` in `pyproject.toml` (#5959)
 
 ### Documentation
 
