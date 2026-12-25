@@ -1054,6 +1054,22 @@ def _generate_ignored_nodes_from_fmt_skip(
         ):
             ignored_nodes.insert(0, grandparent.prev_sibling)
         yield from iter(ignored_nodes)
+    elif (
+        parent is not None
+        and parent.type == syms.match_stmt
+        and leaf.type == token.NEWLINE
+    ):
+        # `match_stmt` has no `suite` node: its header siblings (`match`,
+        # `subject_expr`, `:`) sit directly before the `NEWLINE` leaf.
+        leaf.prefix = ""
+        while prev_sibling is not None and not (
+            isinstance(prev_sibling, Leaf)
+            and prev_sibling.type == STANDALONE_COMMENT
+            and prev_sibling.fmt_pass_converted_first_leaf is None
+        ):
+            ignored_nodes.insert(0, prev_sibling)
+            prev_sibling = prev_sibling.prev_sibling
+        yield from iter(ignored_nodes)
     elif prev_sibling is not None:
         # Generates the nodes to be ignored by `fmt: skip`.
 
