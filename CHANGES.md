@@ -151,6 +151,8 @@
 
 - Fix the GitHub Action's `use_pyproject` option not finding Black when its version is
   in parentheses, as written by Poetry, such as `black (>=26.1.0,<27.0.0)` (#5953)
+- Vim: Keep marks, the jump list and the change list when formatting, and keep the
+  cursor and folds on the same code, by replacing only the lines that changed (#5967)
 
 ### Documentation
 
