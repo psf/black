@@ -77,6 +77,8 @@
   `r"C:\New folder"`, when using the unstable `string_processing` feature (#5959)
 - Keep parentheses around an implicitly concatenated string that is the only element of
   a collection when hugging brackets (#5926)
+- Retain spaces within split power operator chains, making the need for the
+  `simplify_power_operator_hugging` feature obsolete (#5945)
 
 ### Configuration
 
