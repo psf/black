@@ -647,6 +647,16 @@ class BlackTestCase(BlackBaseTestCase):
             ff(test_file, mode=mode, write_back=black.WriteBack.YES)
             self.assertEqual(test_file.read_bytes(), expected)
 
+    def test_skip_source_first_line_with_cr_newlines(self) -> None:
+        with TemporaryDirectory() as workspace:
+            test_file = Path(workspace) / "skip_header.py"
+            test_file.write_bytes(b"Header will be skipped\rx=1\ry=2\r")
+            mode = replace(DEFAULT_MODE, skip_source_first_line=True)
+            ff(test_file, mode=mode, write_back=black.WriteBack.YES)
+            self.assertEqual(
+                test_file.read_bytes(), b"Header will be skipped\rx = 1\ry = 2\r"
+            )
+
     def test_skip_source_first_line_with_crlf_newlines(self) -> None:
         code = b"Header will be skipped\r\ni = [1,2,3]\r\nj = [1,2,3]\r\n"
         expected = b"Header will be skipped\r\ni = [1, 2, 3]\r\nj = [1, 2, 3]\r\n"
@@ -681,7 +691,7 @@ class BlackTestCase(BlackBaseTestCase):
             self.assertIn(f" {header}\n-i = [1,2,3]\n+i = [1, 2, 3]", result.stdout)
 
     def test_skip_source_first_line_via_stdin(self) -> None:
-        for nl in ["\n", "\r\n"]:
+        for nl in ["\n", "\r\n", "\r"]:
             code = nl.join(["This is not valid Python syntax", "i = [1,2,3]", ""])
             expected = nl.join(["This is not valid Python syntax", "i = [1, 2, 3]", ""])
             result = BlackRunner().invoke(

@@ -1132,6 +1132,19 @@ def reformat_one(
         report.failed(src, exc, line_offset=int(mode.skip_source_first_line))
 
 
+def _decode_source(
+    src: bytes, mode: Mode
+) -> tuple[bytes, FileContent, Encoding, NewLine]:
+    header = b""
+    # The first line of a notebook is JSON, not source code.
+    if mode.skip_source_first_line and not mode.is_ipynb:
+        # Split before detecting the source encoding. Binary readline() misses bare CR.
+        match = re.search(rb"\r\n|[\r\n]", src)
+        end = match.end() if match else len(src)
+        header, src = src[:end], src[end:]
+    return header, *decode_bytes(src, mode)
+
+
 def format_file_in_place(
     src: Path,
     fast: bool,
@@ -1153,12 +1166,7 @@ def format_file_in_place(
         mode = replace(mode, is_ipynb=True)
 
     then = datetime.fromtimestamp(src.stat().st_mtime, timezone.utc)
-    header = b""
-    with open(src, "rb") as buf:
-        # The first line of a notebook is JSON, not source code.
-        if mode.skip_source_first_line and not mode.is_ipynb:
-            header = buf.readline()
-        src_contents, encoding, newline = decode_bytes(buf.read(), mode)
+    header, src_contents, encoding, newline = _decode_source(src.read_bytes(), mode)
     try:
         dst_contents = format_file_contents(
             src_contents, fast=fast, mode=mode, lines=lines
@@ -1220,14 +1228,9 @@ def format_stdin_to_stdout(
     :func:`format_file_contents`.
     """
     then = datetime.now(timezone.utc)
-    # The first line of a notebook is JSON, not source code.
-    skip_first_line = mode.skip_source_first_line and not mode.is_ipynb
-
     header_str = ""
     if content is None:
-        buf = io.BytesIO(sys.stdin.buffer.read())
-        header = buf.readline() if skip_first_line else b""
-        src, encoding, newline = decode_bytes(buf.read(), mode)
+        header, src, encoding, newline = _decode_source(sys.stdin.buffer.read(), mode)
         header_str = header.decode(encoding)
         if newline != "\n" and header_str.endswith(newline):
             # The output is written with `newline` translation, which would turn
@@ -1235,7 +1238,7 @@ def format_stdin_to_stdout(
             header_str = header_str[: -len(newline)] + "\n"
     else:
         src, encoding, newline = content, "utf-8", "\n"
-        if skip_first_line:
+        if mode.skip_source_first_line and not mode.is_ipynb:
             stream = io.StringIO(content, newline="")
             header_str = stream.readline()
             src = stream.read()
