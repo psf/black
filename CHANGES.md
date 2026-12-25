@@ -29,6 +29,8 @@
   instead of failing to reinstate the semicolon or mutating invalid syntax (#5878)
 - Fix unparseable output for an annotated assignment whose target starts with a
   parenthesized target, such as `((obj).attr): int = 5` and `((obj)[0]): int` (#5813)
+- Fix a crash when `# fmt: skip` is used on an opening bracket of a `with` header that
+  has an `as` clause, by leaving a header with hidden code unwrapped (#5909)
 - Skip Jupyter notebook cells with a non-Python cell magic below a Python one, such as
   `%%bash` below `%%time`, instead of formatting their body as Python (#5930)
 - Fix crash on a starred tuple target in nested parentheses that are split over lines,
