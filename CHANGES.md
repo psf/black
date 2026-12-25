@@ -44,6 +44,8 @@
   contains a magic trailing comma (#5837)
 - Don't wrap long dictionary values in parentheses if it introduces another level of
   splitting (#5817)
+- Keep trailing comments on their own lines in an attribute chain instead of joining the
+  chain and merging the comments (#5862)
 - Fix comments being removed from a `case` guard when the next line in the same brackets
   ends with `# fmt: skip` (#5907)
 - Fix crash on a comparison operand whose opening parenthesis is followed by a comment
