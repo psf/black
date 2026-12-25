@@ -40,6 +40,8 @@
 
 <!-- Changes that affect Black's preview style -->
 
+- Keep parentheses around single-operator expressions in comprehension `in` clauses
+  under `wrap_comprehension_in` instead of exploding an operand (#5856)
 - Fix comments being removed from a dict value in redundant parentheses when the key
   contains an operator, such as `a + b:  # comment` followed by `(c),` (#5870)
 - Keep hugging parentheses around a collection argument consistently when the collection
@@ -60,6 +62,8 @@
   when using the unstable `string_processing` feature (#5922)
 - Fix crash and extra spaces inside f-strings in a `case` guard, such as
   `case x if f"{x + 1}" in y:` (#5956)
+- Fix crash when splitting a long raw string that contains `\N`, such as
+  `r"C:\New folder"`, when using the unstable `string_processing` feature (#5959)
 - Preserve call parentheses around a single string argument when the callee is a literal
   or ellipsis, such as `f"{a}"("b")`, `t"{a=}"("y")`, `1j("a")`, or `...("a")`, under
   `string_processing` (#5973)
@@ -163,6 +167,8 @@
 
 - Fix the GitHub Action's `use_pyproject` option not finding Black when its version is
   in parentheses, as written by Poetry, such as `black (>=26.1.0,<27.0.0)` (#5953)
+- Treat a major-only `version` input in the GitHub Action, such as `26`, as `~=26.0`
+  instead of `==26`, matching `required-version` in `pyproject.toml` (#5959)
 
 ### Documentation
 

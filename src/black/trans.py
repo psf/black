@@ -1188,6 +1188,10 @@ class BaseStringSplitter(StringTransformer, CustomSplitMapMixin):
             would result in the splitting of an \N{...} expression (which is NOT
             allowed).
         """
+        # Raw strings have no named escapes, so \N is plain text in them.
+        if "r" in get_string_prefix(string).lower():
+            return
+
         # True - the previous backslash was unescaped
         # False - the previous backslash was escaped *or* there was no backslash
         previous_was_unescaped_backslash = False
