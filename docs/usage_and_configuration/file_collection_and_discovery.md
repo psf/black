@@ -45,8 +45,9 @@ python -m black --no-cache .
 
 ## .gitignore
 
-If `--exclude` is not set, _Black_ will automatically ignore files and directories in
-`.gitignore` file(s), if present.
+When searching directories recursively, _Black_ respects `.gitignore` files unless you
+set `--exclude`. It skips `.gitignore` for files named explicitly on the command line
+and for standard input.
 
 If you want _Black_ to continue using `.gitignore` while also configuring the exclusion
 rules, please use `--extend-exclude`.

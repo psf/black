@@ -79,6 +79,8 @@
   (#5929)
 - Read `pyproject.toml` on each `parse_pyproject_toml` call, so that a long-running
   process such as the Vim plugin sees edits (#5935)
+- Skip invalid `.gitignore` files when formatting explicit files or standard input, or
+  when using `--exclude` (#5963)
 
 ### Packaging
 
