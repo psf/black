@@ -14,7 +14,6 @@ from typing import Final, Union, cast
 from black.brackets import (
     COMMA_PRIORITY,
     COMPARATOR_PRIORITY,
-    COMPREHENSION_PRIORITY,
     DOT_PRIORITY,
     LOGIC_PRIORITY,
     STRING_PRIORITY,
@@ -1935,11 +1934,10 @@ def delimiter_split(
     """
     if len(line.leaves) == 0:
         raise CannotSplit("Line empty") from None
-    last_leaf = line.leaves[-1]
 
     bt = line.bracket_tracker
     try:
-        delimiter_priority = bt.max_delimiter_priority(exclude={id(last_leaf)})
+        delimiter_priority = bt.max_delimiter_priority(exclude={id(line.leaves[-1])})
     except ValueError:
         raise CannotSplit("No delimiters found") from None
 
@@ -1953,32 +1951,55 @@ def delimiter_split(
     ):
         raise CannotSplit("Splitting a single attribute from its owner looks wrong")
 
-    rhs: RHSResult | None = None
+    leaves = list(line.leaves)
     if (
         Preview.keep_commented_expressions_together in mode
-        and not comment_before_trailer
         and line.contains_standalone_comments()
         and delimiter_priority != COMMA_PRIORITY
     ):
         comment_indices = [
-            i for i, leaf in enumerate(line.leaves) if leaf.type == STANDALONE_COMMENT
-        ]
-        delimiter_indices = [
-            i
-            for i, leaf in enumerate(line.leaves)
-            if bt.delimiters.get(id(leaf)) == delimiter_priority
+            i for i, leaf in enumerate(leaves) if leaf.type == STANDALONE_COMMENT
         ]
 
-        # A standalone comment at either end of the bracketed expression
-        # forces a line break there anyway.
-        if comment_indices[0] < delimiter_indices[0] or (
-            delimiter_priority != COMPREHENSION_PRIORITY
-            and comment_indices[-1] > delimiter_indices[-1]
-            and line.leaves[comment_indices[-1]].bracket_depth
-            == line.leaves[delimiter_indices[-1]].bracket_depth
+        # A comment at either end only needs splitting off first if the code
+        # could otherwise stay joined, i.e. there's no comment between code.
+        code_indices = [i for i in range(len(leaves)) if i not in comment_indices]
+        first_code, last_code = code_indices[0], code_indices[-1]
+        if not comment_before_trailer and not any(
+            first_code < i < last_code for i in comment_indices
         ):
             raise CannotSplit("Standalone comments should be split first")
 
+        # Move top-level comments between code back to a split point
+        if delimiter_priority != STRING_PRIORITY:
+            delimiter_indices = [
+                i
+                for i, leaf in enumerate(leaves)
+                if bt.delimiters.get(id(leaf)) == delimiter_priority
+            ]
+            for d in delimiter_indices:
+                start = end = d + 1
+
+                # `async for`, `not in`, `is not`
+                op = leaves[start]
+                two_words = op.type == token.ASYNC or (
+                    op.parent and op.parent.type == syms.comp_op
+                )
+                words = 2 if two_words else 1
+
+                while words or (
+                    end in comment_indices
+                    and leaves[end].fmt_pass_converted_first_leaf is None
+                ):
+                    words -= end not in comment_indices
+                    end += 1
+
+                # Put any comments following the operator before it
+                leaves[start:end] = sorted(
+                    leaves[start:end], key=lambda leaf: leaf.type != STANDALONE_COMMENT
+                )
+
+    rhs: RHSResult | None = None
     if (
         Preview.hug_comparator in mode
         and delimiter_priority == COMPARATOR_PRIORITY
@@ -2019,12 +2040,12 @@ def delimiter_split(
             current_line.append(leaf)
 
     last_non_comment_leaf = _get_last_non_comment_leaf(line)
-    for leaf_idx, leaf in enumerate(line.leaves):
+    for leaf_idx, leaf in enumerate(leaves):
         append_to_line(leaf)
 
         if id(leaf) in line.comments:
             previous_priority = leaf_idx > 0 and bt.delimiters.get(
-                id(line.leaves[leaf_idx - 1])
+                id(leaves[leaf_idx - 1])
             )
             if (
                 previous_priority != delimiter_priority
@@ -2037,7 +2058,7 @@ def delimiter_split(
         if trailing_comma_safe and leaf.bracket_depth == lowest_depth:
             trailing_comma_safe = _can_add_trailing_comma(leaf, features)
 
-        if last_leaf.type == STANDALONE_COMMENT and leaf_idx == last_non_comment_leaf:
+        if leaves[-1].type == STANDALONE_COMMENT and leaf_idx == last_non_comment_leaf:
             current_line = _safe_add_trailing_comma(
                 trailing_comma_safe, delimiter_priority, current_line
             )
@@ -2045,11 +2066,11 @@ def delimiter_split(
         leaf_priority = bt.delimiters.get(id(leaf))
         if leaf_priority == delimiter_priority:
             if (
-                leaf_idx + 1 < len(line.leaves)
+                leaf_idx + 1 < len(leaves)
                 and delimiter_priority not in MIGRATE_COMMENT_DELIMITERS
-                and id(line.leaves[leaf_idx + 1]) in line.comments
+                and id(leaves[leaf_idx + 1]) in line.comments
             ):
-                for comment_after in line.comments_after(line.leaves[leaf_idx + 1]):
+                for comment_after in line.comments_after(leaves[leaf_idx + 1]):
                     append_to_line(comment_after)
 
             split_lines.append(current_line)

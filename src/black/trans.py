@@ -1062,7 +1062,8 @@ class StringParenStripper(StringTransformer, CustomSplitMapMixin):
                                     # A non-empty trailer, e.g. .format(x).
                                     and LL[next_idx - 1].type in CLOSING_BRACKETS
                                     and LL[next_idx - 2].type not in OPENING_BRACKETS
-                                ) or (
+                                )
+                                or (
                                     next_idx == string_idx + 1
                                     and is_valid_index(next_idx + 1)
                                     and parent_type(LL[next_idx + 1])
