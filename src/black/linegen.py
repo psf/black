@@ -490,35 +490,17 @@ class LineGenerator(Visitor[Line]):
                         remove_subscript_parens
                         and child.children[0].type == token.LSQB
                         and child.children[2].type == token.RSQB
-                        and child.children[1].type == syms.atom
                     ):
-                        atom = child.children[1]
-                        if not is_empty_tuple(atom) and not is_generator(atom):
-                            maybe_make_parens_invisible_in_atom(
-                                atom,
-                                parent=child,
-                                mode=self.mode,
-                                features=self.features,
-                                remove_brackets_around_comma=True,
-                                is_subscript=True,
+                        middle = child.children[1]
+                        if middle.type == syms.subscriptlist:
+                            for atom in middle.children:
+                                unwrap_subscript_parens(
+                                    atom, middle, self.mode, self.features
+                                )
+                        else:
+                            unwrap_subscript_parens(
+                                middle, child, self.mode, self.features
                             )
-                            if is_atom_with_invisible_parens(atom):
-                                inner = atom.children[1]
-                                if inner.type == syms.testlist_gexp:
-                                    inner.type = syms.subscriptlist
-                                first_paren = atom.children[0]
-                                last_paren = atom.children[-1]
-                                atom.replace(inner)
-                                if first_paren.prefix.strip():
-                                    first_inner = first_leaf_of(inner)
-                                    if first_inner:
-                                        first_inner.prefix = (
-                                            first_paren.prefix + first_inner.prefix
-                                        )
-                                if last_paren.prefix.strip():
-                                    child.children[-1].prefix = (
-                                        last_paren.prefix + child.children[-1].prefix
-                                    )
 
         remove_await_parens(node, mode=self.mode, features=self.features)
 
@@ -2894,6 +2876,31 @@ def remove_await_parens(
                 remove_await_parens(bracket_contents, mode, features, index=0)
 
 
+def unwrap_subscript_parens(
+    atom: LN, child: LN, mode: Mode, features: Collection[Feature]
+) -> None:
+    maybe_make_parens_invisible_in_atom(
+        atom,
+        parent=child,
+        mode=mode,
+        features=features,
+        remove_brackets_around_comma=False,
+        is_subscript=True,
+    )
+    if is_atom_with_invisible_parens(atom):
+        inner = atom.children[1]
+        first_paren = atom.children[0]
+        last_paren = atom.children[-1]
+        atom.replace(inner)
+        if first_paren.prefix.strip():
+            first_inner = first_leaf_of(inner)
+            if first_inner:
+                first_inner.prefix = first_paren.prefix + first_inner.prefix
+        if last_paren.prefix.strip():
+            after = inner.next_sibling or child.children[-1]
+            after.prefix = last_paren.prefix + after.prefix
+
+
 def _maybe_wrap_cms_in_parens(
     node: Node, mode: Mode, features: Collection[Feature]
 ) -> None:
@@ -3171,7 +3178,7 @@ def maybe_make_parens_invisible_in_atom(
     if (
         node.type not in (syms.atom, syms.expr)
         or is_empty_tuple(node)
-        or (not is_subscript and is_one_tuple(node))
+        or is_one_tuple(node)
         or (is_tuple(node) and parent.type == syms.asexpr_test)
         or (
             is_tuple(node)
@@ -3185,6 +3192,7 @@ def maybe_make_parens_invisible_in_atom(
                 parent.type != syms.simple_stmt
                 or Preview.remove_redundant_top_level_parentheses not in mode
             )
+            and not (is_subscript and node.children[1].type == syms.atom)
         )
         or (
             # This condition tries to prevent removing non-optional brackets
