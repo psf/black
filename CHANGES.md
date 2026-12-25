@@ -149,6 +149,9 @@
 
 <!-- For example, Docker, GitHub Actions, pre-commit, editors -->
 
+- Vim: Keep marks, the jump list and the change list when formatting, and keep the
+  cursor and folds on the same code, by replacing only the lines that changed (#5967)
+
 ### Documentation
 
 <!-- Major changes to documentation and policies.

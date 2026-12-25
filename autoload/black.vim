@@ -1,5 +1,6 @@
 python3 << EndPython3
 import collections
+import difflib
 import os
 import sys
 import vim
@@ -240,20 +241,20 @@ def Black(**kwargs):
     except Exception as exc:
         print(f"Black: {exc}")
     else:
-        current_buffer = vim.current.window.buffer
-        cursors = []
-        for i, tabpage in enumerate(vim.tabpages):
-            if tabpage.valid:
-                for j, window in enumerate(tabpage.windows):
-                    if window.valid and window.buffer == current_buffer:
-                        cursors.append((i, j, window.cursor))
-        vim.current.buffer[:] = new_buffer_str.split("\n")[:-1]
-        for i, j, cursor in cursors:
-            window = vim.tabpages[i].windows[j]
-            try:
-                window.cursor = cursor
-            except vim.error:
-                window.cursor = (len(window.buffer), 0)
+        buffer = vim.current.buffer
+        new_lines = new_buffer_str.split("\n")[:-1]
+        # Vim deletes the marks of lines that are replaced as a range, so only touch the
+        # changed lines, one at a time. Go backwards because adding or removing lines
+        # moves the ones below.
+        matcher = difflib.SequenceMatcher(None, buffer[:], new_lines)
+        for tag, i1, i2, j1, j2 in reversed(matcher.get_opcodes()):
+            if tag == "equal":
+                continue
+            while i1 < i2 and j1 < j2:
+                buffer[i1] = new_lines[j1]
+                i1 += 1
+                j1 += 1
+            buffer[i1:i2] = new_lines[j1:j2]
         if not quiet:
             print(f"Black: reformatted in {time.time() - start:.4f}s.")
 
