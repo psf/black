@@ -1145,6 +1145,13 @@ class BlackTestCase(BlackBaseTestCase):
             output = str(report)
         self.assertEqual(output, unstyle(output))
 
+    def test_report_ignores_empty_no_color(self) -> None:
+        report = Report()
+        report.done(Path("f1"), black.Changed.YES)
+        with patch.dict(os.environ, {"NO_COLOR": ""}):
+            output = str(report)
+        self.assertIn("\033[", output)
+
     def test_lib2to3_parse(self) -> None:
         with self.assertRaises(black.InvalidInput) as exc_info:
             black.lib2to3_parse("invalid syntax")
