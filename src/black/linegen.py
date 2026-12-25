@@ -2781,14 +2781,16 @@ def normalize_invisible_parens(
                     # (e.g. a `# fmt: skip` line), but here that prefix still
                     # holds the comments before it, which haven't been emitted
                     # yet. Restore it so that those comments aren't lost.
-                    standalone_prefixes = [
+                    # It also adds whitespace to the prefixes in the fields of an
+                    # f-string, which is later written out as it is in the tree.
+                    original_prefixes = [
                         (leaf, leaf.prefix)
                         for leaf in leaves
-                        if leaf.type == STANDALONE_COMMENT
+                        if leaf.type == STANDALONE_COMMENT or _is_in_fstring_field(leaf)
                     ]
                     for leaf in leaves:
                         mock_line.append(leaf)
-                    for leaf, prefix in standalone_prefixes:
+                    for leaf, prefix in original_prefixes:
                         leaf.prefix = prefix
                     # If it's a guard AND it's short, we DON'T wrap
                     if not is_line_short_enough(mock_line, mode=mode):
@@ -2801,6 +2803,19 @@ def normalize_invisible_parens(
         check_lpar = isinstance(child, Leaf) and (
             child.value in parens_after or comma_check
         )
+
+
+def _is_in_fstring_field(leaf: Leaf) -> bool:
+    """Is `leaf` in a replacement field of an f-string or t-string?"""
+    node = leaf.parent
+    while node is not None:
+        if node.type in {
+            syms.fstring_replacement_field,
+            syms.tstring_replacement_field,
+        }:
+            return True
+        node = node.parent
+    return False
 
 
 def _normalize_import_from(parent: Node, child: LN, index: int) -> None:

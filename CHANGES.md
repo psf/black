@@ -52,6 +52,8 @@
   followed by a trailer, when a comment makes the first line too long (#5939)
 - Fix an unstable formatting error when splitting a raw string argument in a long call
   when using the unstable `string_processing` feature (#5922)
+- Fix crash and extra spaces inside f-strings in a `case` guard, such as
+  `case x if f"{x + 1}" in y:` (#5956)
 
 ### Configuration
 
