@@ -80,9 +80,6 @@
 
 <!-- Changes to how Black is packaged, such as dependency requirements -->
 
-- Cap `pathspec` dependency to `<2` (`pathspec>=1.0.0,<2`) and remove tests that
-  asserted `pathspec` rejects bare `!` in `.gitignore` (#5955)
-
 ### Parser
 
 <!-- Changes to the parser or to version autodetection -->
