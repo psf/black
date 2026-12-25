@@ -60,9 +60,9 @@
   when using the unstable `string_processing` feature (#5922)
 - Fix crash and extra spaces inside f-strings in a `case` guard, such as
   `case x if f"{x + 1}" in y:` (#5956)
-- Preserve call parentheses around a single string argument when the callee is a
-  literal or ellipsis, such as `f"{a}"("b")`, `t"{a=}"("y")`, `1j("a")`, or `...("a")`,
-  under `string_processing` (#5973)
+- Preserve call parentheses around a single string argument when the callee is a literal
+  or ellipsis, such as `f"{a}"("b")`, `t"{a=}"("y")`, `1j("a")`, or `...("a")`, under
+  `string_processing` (#5973)
 
 ### Configuration
 
