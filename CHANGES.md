@@ -67,7 +67,7 @@
 - Fall back to `~/.config/black` when `XDG_CONFIG_HOME` is set to an empty string
   (#5903)
 - Fall back to the default cache directory when `BLACK_CACHE_DIR` is set to an empty
-  string (#5903)
+  string (#5936)
 - Honor `--skip-source-first-line` when formatting a string with `--code` (#5914)
 - Show an error that names the file instead of crashing when a `.gitignore` is not UTF-8
   (#5929)
