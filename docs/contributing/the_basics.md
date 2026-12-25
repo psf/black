@@ -36,6 +36,7 @@ the root of the black repo:
 (.venv)$ tox -e run_self # Format Black itself (required!)
 (.venv)$ pre-commit run -a # Linting
 (.venv)$ tox -e py # Unit tests (also run by CI)
+(.venv)$ tox -e min-deps # Unit tests with the lowest supported dependencies (also run by CI)
 (.venv)$ tox -e fuzz # Fuzz testing (optional)
 
 (.venv)$ tox --parallel=auto # Run format, tests, and fuzz in parallel

@@ -318,6 +318,7 @@ class Mode:
     preview: bool = False
     unstable: bool = False
     enabled_features: set[Preview] = field(default_factory=set)
+    ignore_fmt_comments: bool = False
 
     def __contains__(self, feature: Preview) -> bool:
         """
@@ -363,6 +364,7 @@ class Mode:
             str(int(self.magic_trailing_comma)),
             str(int(self.preview)),
             str(int(self.unstable)),
+            str(int(self.ignore_fmt_comments)),
             features_and_magics,
         ]
         return ".".join(parts)
@@ -379,5 +381,6 @@ class Mode:
             frozenset(self.python_cell_magics),
             self.preview,
             self.unstable,
+            self.ignore_fmt_comments,
             frozenset(self.enabled_features),
         ))
