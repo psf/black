@@ -929,7 +929,6 @@ def get_sources(
     using_default_exclude = exclude is None
     exclude = re_compile_maybe_verbose(DEFAULT_EXCLUDES) if exclude is None else exclude
     gitignore: dict[Path, GitIgnoreSpec] | None = None
-    root_gitignore = get_gitignore(root)
 
     for s in src:
         if s == "-" and stdin_filename:
@@ -999,7 +998,7 @@ def get_sources(
 
             if using_default_exclude:
                 gitignore = {
-                    src_root: root_gitignore,
+                    src_root: get_gitignore(root),
                     path: get_gitignore(path),
                 }
             sources.update(
@@ -1053,7 +1052,7 @@ def reformat_code(
     except Exception as exc:
         if report.verbose:
             traceback.print_exc()
-        report.failed(path, exc)
+        report.failed(path, exc, line_offset=int(mode.skip_source_first_line))
 
 
 # diff-shades depends on being to monkeypatch this function to operate. I know it's
