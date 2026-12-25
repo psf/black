@@ -32,7 +32,7 @@
 - Skip Jupyter notebook cells with a non-Python cell magic below a Python one, such as
   `%%bash` below `%%time`, instead of formatting their body as Python (#5930)
 - Fix crash on an awaited expression with several redundant parentheses, such as
-  `await (((a).b)())` (#0000)
+  `await (((a).b)())` (#5972)
 
 ### Preview style
 
