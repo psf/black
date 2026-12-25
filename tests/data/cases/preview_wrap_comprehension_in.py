@@ -151,6 +151,31 @@ filtered_trait_instructions: list[str] = [
     # foo7
 ]
 
+# Binary expressions with call/bracketed operands should wrap in parens rather
+# than exploding one operand
+to_prune = sorted(
+    migration
+    for migration in set(executor.loader.applied_migrations) - set(executor.loader.disk_migrations)
+    if migration[0] == app_label
+)
+
+imports = {
+    imp
+    for arg in set(strategy._LazyStrategy__args) | set(strategy._LazyStrategy__kwargs.values())
+    for imp in _imports_for_object(_strip_typevars(arg))
+}
+
+async def async_comp():
+    return [
+        migration
+        async for migration in set(executor.loader.applied_migrations) - set(executor.loader.disk_migrations)
+    ]
+
+elems = [
+    elem
+    for elem in (parent.path.odd_element(-1),) + parent.additional_source_entities
+]
+
 # output
 [
     a
@@ -318,4 +343,42 @@ filtered_trait_instructions: list[str] = [
     a
     for a in b
     # foo7
+]
+
+# Binary expressions with call/bracketed operands should wrap in parens rather
+# than exploding one operand
+to_prune = sorted(
+    migration
+    for migration in (
+        set(executor.loader.applied_migrations)
+        - set(executor.loader.disk_migrations)
+    )
+    if migration[0] == app_label
+)
+
+imports = {
+    imp
+    for arg in (
+        set(strategy._LazyStrategy__args)
+        | set(strategy._LazyStrategy__kwargs.values())
+    )
+    for imp in _imports_for_object(_strip_typevars(arg))
+}
+
+
+async def async_comp():
+    return [
+        migration
+        async for migration in (
+            set(executor.loader.applied_migrations)
+            - set(executor.loader.disk_migrations)
+        )
+    ]
+
+
+elems = [
+    elem
+    for elem in (
+        (parent.path.odd_element(-1),) + parent.additional_source_entities
+    )
 ]
