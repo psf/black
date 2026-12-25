@@ -54,6 +54,9 @@
   ends with `# fmt: skip` (#5907)
 - Fix crash on a comparison operand whose opening parenthesis is followed by a comment
   (#5910)
+- Recognize strings starting with `\n` in
+  `split_implicit_string_concatenations_at_newlines` and ignore triple-quoted strings
+  (#5950)
 - Fix crash and extra parentheses on a comparison operand with a comment on its own line
   before the closing parenthesis (#5916)
 - Fix crash on a chained assignment whose value is a list in redundant parentheses
