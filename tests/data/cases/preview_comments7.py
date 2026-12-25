@@ -152,7 +152,6 @@ my_dict = {
 }
 
 # output
-
 from .config import (
     Any,
     Bool,
@@ -319,5 +318,5 @@ my_dict = {
     "key": (
         "A very very very very very very very very very very very very very very very"
         " very long string literal"
-    )  # type: ignore
+    ),  # type: ignore
 }

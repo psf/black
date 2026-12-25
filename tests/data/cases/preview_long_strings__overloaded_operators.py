@@ -53,7 +53,6 @@ x * ("directory subdirectory file.txt") % y
 x * "directory subdirectory file.txt" % y  # keep this
 
 # output
-
 x += (
     "directory"
     " subdirectory"
@@ -286,7 +285,7 @@ f(
     * "directory"
     " subdirectory"
     " file.txt"
-    % y
+    % y,
 )
 x * (
     "directory"

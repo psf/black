@@ -57,7 +57,6 @@ assert (
 )
 
 # output
-
 # Regression test for https://github.com/psf/black/issues/4514
 # Black used to split between a variable and its comparator (`if t / not in`)
 # whenever the RHS was a bracketed expression that had to break. With the fix,
@@ -130,5 +129,5 @@ assert (
 
 # `assert` with `in` and a chained call as RHS.
 assert f"{existing_section}\n{init_basic_toml_no_readme}" in pyproject_file.read_text(
-    encoding="utf-8"
+    encoding="utf-8",
 )

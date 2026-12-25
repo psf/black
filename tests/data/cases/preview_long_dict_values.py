@@ -222,7 +222,7 @@ ranges = {
 
 # output
 x = {
-    "xx_xxxxx_xxxxxxxxxx_xxxxxxxxx_xx": "xx:xxxxxxxxxxxxxxxxx_xxxxx_xxxxxxx_xxxxxxxxxxx{xx}xxx_xxxxx_xxxxxxxxx_xxxxxxxxxxxx_xxxx"
+    "xx_xxxxx_xxxxxxxxxx_xxxxxxxxx_xx": "xx:xxxxxxxxxxxxxxxxx_xxxxx_xxxxxxx_xxxxxxxxxxx{xx}xxx_xxxxx_xxxxxxxxx_xxxxxxxxxxxx_xxxx",
 }
 x = {
     "xx_xxxxx_xxxxxxxxxx_xxxxxxxxx_xx": (
@@ -237,7 +237,7 @@ x = {
     ),
 }
 x = {
-    "xx_xxxxx_xxxxxxxxxx_xxxxxxxxx_xx": "xx:xxxxxxxxxxxxxxxxx_xxxxx_xxxxxxx_xxxxxxxxxx"
+    "xx_xxxxx_xxxxxxxxxx_xxxxxxxxx_xx": "xx:xxxxxxxxxxxxxxxxx_xxxxx_xxxxxxx_xxxxxxxxxx",
 }
 {
     "url": (
@@ -259,7 +259,7 @@ x = {
 }
 {
     "a": """
-"""
+""",
 }
 
 my_dict = {
@@ -280,7 +280,7 @@ tasks = {
     loop.run_in_executor(): src,
     loop.run_in_executor(xx_xxxxxxxxxxxxxxxxx_xxxxx_xxxxxxx_xxxxxxxxxxxxxx): src,
     loop.run_in_executor(
-        xx_xxxxxxxxxxxxxxxxx_xxxxx_xxxxxxx_xxxxxxxxxxxxxx_xxxxx_xxxxx
+        xx_xxxxxxxxxxxxxxxxx_xxxxx_xxxxxxx_xxxxxxxxxxxxxx_xxxxx_xxxxx,
     ): src,
     loop.run_in_executor(): (
         xx_xxxxxxxxxxxxxxxxx_xxxxx_xxxxxxx_xxxxxxxxxxxxxx_xxxxx_xxxxxxxxx_xxxxxxxxxxxx_xxxx
@@ -339,17 +339,17 @@ def foo():
 
 {
     "content": base64.b64encode(
-        (Path(__file__).parent.parent / "patches" / "libavif.patch").read_bytes()
+        (Path(__file__).parent.parent / "patches" / "libavif.patch").read_bytes(),
     ).decode(),
     "content": base64.b64encode(
-        (Path(__file__).parent.parent / "patches" / "libavif.patch").read_bytes()
+        (Path(__file__).parent.parent / "patches" / "libavif.patch").read_bytes(),
     ).decode(),
 }
 
 my_dict = {
     "a key in my dict": (
         a_very_long_variable * and_a_very_long_function_call() / 100000.0
-    )
+    ),
 }
 my_dict = {
     "a key in my dict": (
@@ -357,14 +357,14 @@ my_dict = {
         * and_a_very_long_function_call()
         * and_another_long_func()
         / 100000.0
-    )
+    ),
 }
 my_dict = {
     "a key in my dict": (
         MyClass.some_attribute.first_call()
         .second_call()
         .third_call(some_args="some value")
-    )
+    ),
 }
 
 {
@@ -377,12 +377,12 @@ my_dict = {
                             xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx={
                                 "x": x.xx,
                                 "x": x.x,
-                            }
-                        )
+                            },
+                        ),
                     )
-                )
-            )
-        }
+                ),
+            ),
+        },
     ),
 }
 
@@ -419,7 +419,7 @@ class Random:
                         "actionTimestamp": (
                             Timestamp(seconds=1530584000, nanos=0).ToJsonString()
                         ),
-                    }
+                    },
                 },
             })
         )

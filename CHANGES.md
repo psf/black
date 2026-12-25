@@ -42,6 +42,8 @@
   contains an operator, such as `a + b:  # comment` followed by `(c),` (#5870)
 - Keep hugging parentheses around a collection argument consistently when the collection
   contains a magic trailing comma (#5837)
+- Add a trailing comma when a single element or argument is split onto its own line in a
+  call, class definition, list, set or dict, matching function definitions (#5867)
 - Don't wrap long dictionary values in parentheses if it introduces another level of
   splitting (#5817)
 - Fix comments being removed from a `case` guard when the next line in the same brackets
