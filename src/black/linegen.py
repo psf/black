@@ -3384,6 +3384,17 @@ def generate_trailers_to_omit(line: Line, line_length: int) -> Iterator[set[Leaf
             break
 
         has_inline_comment = leaf_length > len(leaf.value) + len(leaf.prefix)
+        if (
+            has_inline_comment
+            and leaf.type != STANDALONE_COMMENT
+            and index == len(line.leaves) - 1
+            and line.magic_trailing_comma
+            and Preview.fix_magic_trailing_comma_trailer_split in line.mode
+        ):
+            # A comment after the last leaf ends up after the tail whichever
+            # trailers are omitted, so it shouldn't stop us from keeping them
+            # on the closing line of the magic trailing comma's brackets.
+            has_inline_comment = False
         if leaf.type == STANDALONE_COMMENT or has_inline_comment:
             break
 

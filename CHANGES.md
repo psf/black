@@ -61,6 +61,8 @@
   before the closing parenthesis (#5916)
 - Fix crash on a chained assignment whose value is a list in redundant parentheses
   followed by a trailer, when a comment makes the first line too long (#5939)
+- Keep trailers on the closing line of brackets with a magic trailing comma when the
+  line ends with a comment, such as `)[0]  # comment` (#5976)
 - Keep parentheses around tuples as-written (#5946)
 - Fix an unstable formatting error when splitting a raw string argument in a long call
   when using the unstable `string_processing` feature (#5922)
