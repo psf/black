@@ -36,6 +36,8 @@
 
 <!-- Changes that affect Black's preview style -->
 
+- Fix `string_processing` removing the parentheses around a `%`-formatted string at the
+  start of a split method chain, which changed the meaning of the code (#5931)
 - Fix comments being removed from a dict value in redundant parentheses when the key
   contains an operator, such as `a + b:  # comment` followed by `(c),` (#5870)
 - Keep hugging parentheses around a collection argument consistently when the collection

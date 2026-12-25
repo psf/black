@@ -21,6 +21,8 @@ from black.nodes import (
     MATH_OPERATORS,
     OPENING_BRACKETS,
     STANDALONE_COMMENT,
+    first_leaf_of,
+    furthest_ancestor_with_last_leaf,
     is_empty_lpar,
     is_empty_par,
     is_empty_rpar,
@@ -932,6 +934,12 @@ class StringMerger(StringTransformer, CustomSplitMapMixin):
         return Ok(None)
 
 
+def _next_leaf(leaf: Leaf) -> Leaf | None:
+    """Returns the leaf that follows `leaf` in the syntax tree, if any."""
+    sibling = furthest_ancestor_with_last_leaf(leaf).next_sibling
+    return first_leaf_of(sibling) if sibling is not None else None
+
+
 class StringParenStripper(StringTransformer, CustomSplitMapMixin):
     """StringTransformer that strips surrounding parentheses from strings.
 
@@ -1041,8 +1049,13 @@ class StringParenStripper(StringTransformer, CustomSplitMapMixin):
                 and not is_empty_rpar(LL[next_idx])
             ):
                 # That RPAR should NOT be followed by anything with higher
-                # precedence than PERCENT
-                if is_valid_index(next_idx + 1) and LL[next_idx + 1].type in {
+                # precedence than PERCENT. When the RPAR ends the line (e.g. a
+                # method chain was split at its dots), check the syntax tree.
+                if is_valid_index(next_idx + 1):
+                    following: Leaf | None = LL[next_idx + 1]
+                else:
+                    following = _next_leaf(LL[next_idx])
+                if following is not None and following.type in {
                     token.DOUBLESTAR,
                     token.LSQB,
                     token.LPAR,
