@@ -42,12 +42,18 @@
   contains a magic trailing comma (#5837)
 - Don't wrap long dictionary values in parentheses if it introduces another level of
   splitting (#5817)
+- Fix comments being removed from a `case` guard when the next line in the same brackets
+  ends with `# fmt: skip` (#5907)
 - Fix crash on a comparison operand whose opening parenthesis is followed by a comment
   (#5910)
 - Fix crash and extra parentheses on a comparison operand with a comment on its own line
   before the closing parenthesis (#5916)
+- Fix crash on a chained assignment whose value is a list in redundant parentheses
+  followed by a trailer, when a comment makes the first line too long (#5939)
 - Fix an unstable formatting error when splitting a raw string argument in a long call
   when using the unstable `string_processing` feature (#5922)
+- Fix crash and extra spaces inside f-strings in a `case` guard, such as
+  `case x if f"{x + 1}" in y:` (#5956)
 - Keep parentheses around an implicitly concatenated string that is the only element of
   a collection when hugging brackets (#5926)
 
@@ -71,6 +77,8 @@
 - Honor `--skip-source-first-line` when formatting a string with `--code` (#5914)
 - Show an error that names the file instead of crashing when a `.gitignore` is not UTF-8
   (#5929)
+- Read `pyproject.toml` on each `parse_pyproject_toml` call, so that a long-running
+  process such as the Vim plugin sees edits (#5935)
 
 ### Packaging
 
@@ -82,6 +90,8 @@
 
 - Fix parsing of unpacking on the right-hand side of an augmented assignment, such as
   `x += *a, b` (#5844)
+- Fix parsing of `match` and `case` lines that use another soft keyword as a name after
+  a colon, such as `match (a, {"kind": type(a)}):` (#5957)
 
 ### Performance
 
@@ -130,6 +140,10 @@
   the diff in the source's encoding like `black --diff` does (#5847)
 - Return HTTP 400 for malformed patch versions in the `X-Python-Variant` request header,
   such as `3.6.invalid` (#5851)
+- Reject Jupyter notebooks in `blackd-format`, which rewrote them as Python and left
+  invalid JSON (#5934)
+- Report an invalid `blackd-format --url` value, such as a malformed IPv6 literal, as an
+  error instead of crashing with a traceback (#5949)
 
 ### Integrations
 

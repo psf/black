@@ -141,6 +141,20 @@ def test_unreachable_server(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
     assert src.read_bytes().decode() == UNFORMATTED
 
 
+@pytest.mark.parametrize("url", ["", "http://[::1", "://x"])
+def test_invalid_url_is_an_error_not_a_traceback(
+    url: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    src = tmp_path / "a.py"
+    src.write_bytes(UNFORMATTED.encode())
+
+    code = blackd_format.main([f"--url={url}", str(src)])
+
+    assert code == 123
+    assert "invalid blackd URL" in capsys.readouterr().err
+    assert src.read_bytes().decode() == UNFORMATTED
+
+
 @pytest.mark.parametrize("status", [201, 202, 206])
 def test_unexpected_success_status_preserves_file(
     status: int, tmp_path: Path, capsys: pytest.CaptureFixture[str]
@@ -206,6 +220,21 @@ def test_incomplete_response(
     err = capsys.readouterr().err
     assert f"error: cannot format {bad}: error talking to blackd" in err
     assert "2 files failed to reformat." in err
+
+
+def test_notebook_is_rejected(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    notebook = b'{"cells": [], "metadata": {}, "nbformat": 4, "nbformat_minor": 5}\n'
+    src = tmp_path / "nb.ipynb"
+    src.write_bytes(notebook)
+    monkeypatch.setattr(blackd_format, "request_format", lambda *_: b"changed\n")
+
+    assert blackd_format.main([str(src)]) == 123
+    assert src.read_bytes() == notebook
+    assert "Jupyter notebooks are not supported" in capsys.readouterr().err
 
 
 def test_directory_is_rejected(
