@@ -39,6 +39,7 @@ UNSTABLE = "X-Unstable"
 ENABLE_UNSTABLE_FEATURE = "X-Enable-Unstable-Feature"
 FAST_OR_SAFE_HEADER = "X-Fast-Or-Safe"
 DIFF_HEADER = "X-Diff"
+IGNORE_FMT_COMMENTS_HEADER = "X-Ignore-Fmt-Comments"
 
 BLACK_HEADERS = [
     PROTOCOL_VERSION_HEADER,
@@ -163,9 +164,13 @@ async def handle(
                 status=501, text="This server only supports protocol version 1"
             )
 
-        fast = False
-        if request.headers.get(FAST_OR_SAFE_HEADER, "safe") == "fast":
-            fast = True
+        fast_or_safe = request.headers.get(FAST_OR_SAFE_HEADER, "safe")
+        if fast_or_safe not in ("safe", "fast"):
+            return web.Response(
+                status=400,
+                text=f"Invalid value for {FAST_OR_SAFE_HEADER}: {fast_or_safe}",
+            )
+        fast = fast_or_safe == "fast"
         try:
             mode = parse_mode(request.headers)
         except HeaderError as e:
@@ -180,9 +185,8 @@ async def handle(
 
         header = ""
         if mode.skip_source_first_line:
-            first_newline_position: int = req_str.find("\n") + 1
-            header = req_str[:first_newline_position]
-            req_str = req_str[first_newline_position:]
+            first_line, newline, req_str = req_str.partition("\n")
+            header = first_line + newline
 
         only_diff = bool(request.headers.get(DIFF_HEADER, False))
         formatted_str = await format_code(
@@ -253,7 +257,11 @@ def parse_mode(headers: MultiMapping[str]) -> black.Mode:
     try:
         line_length = int(headers.get(LINE_LENGTH_HEADER, black.DEFAULT_LINE_LENGTH))
     except ValueError:
-        raise HeaderError("Invalid line length header value") from None
+        raise HeaderError(
+            f"Invalid value for {LINE_LENGTH_HEADER}: {headers.get(LINE_LENGTH_HEADER)}"
+        ) from None
+    if line_length < 1:
+        raise HeaderError(f"{LINE_LENGTH_HEADER} must be a positive integer")
 
     if PYTHON_VARIANT_HEADER in headers:
         value = headers[PYTHON_VARIANT_HEADER]
@@ -272,6 +280,8 @@ def parse_mode(headers: MultiMapping[str]) -> black.Mode:
     )
     skip_magic_trailing_comma = bool(headers.get(SKIP_MAGIC_TRAILING_COMMA, False))
     skip_source_first_line = bool(headers.get(SKIP_SOURCE_FIRST_LINE, False))
+
+    ignore_fmt_comments = bool(headers.get(IGNORE_FMT_COMMENTS_HEADER, False))
 
     preview = bool(headers.get(PREVIEW, False))
     unstable = bool(headers.get(UNSTABLE, False))
@@ -297,6 +307,7 @@ def parse_mode(headers: MultiMapping[str]) -> black.Mode:
         preview=preview,
         unstable=unstable,
         enabled_features=enable_features,
+        ignore_fmt_comments=ignore_fmt_comments,
     )
 
 
@@ -314,6 +325,10 @@ def parse_python_variant_header(value: str) -> tuple[bool, set[black.TargetVersi
                 raise InvalidVariantHeader("expected e.g. '3.7', 'py3.5'")
             if "." in version:
                 major_str, *rest = version.split(".")
+                if len(rest) > 1 and (
+                    len(rest) != 2 or not rest[1].isascii() or not rest[1].isdecimal()
+                ):
+                    raise InvalidVariantHeader("expected e.g. '3.7', 'py3.5', '3.6.4'")
             else:
                 major_str = version[0]
                 rest = [version[1:]] if len(version) > 1 else []

@@ -291,13 +291,14 @@ class Preview(Enum):
     remove_redundant_top_level_parentheses = auto()
     end_fmt_off_at_closing_bracket = auto()
     parenthesize_one_item_sequence_patterns = auto()
+    split_standalone_boolean_expressions = auto()
+    split_async_function_arguments_before_type_parameters = auto()
+    wrap_long_string_return_type = auto()
 
 
 UNSTABLE_FEATURES: set[Preview] = {
     # Many issues, see summary in https://github.com/psf/black/issues/4208
     Preview.string_processing,
-    # See issue #4036 (crash), #4098, #4099 (proposed tweaks)
-    Preview.hug_parens_with_braces_and_square_brackets,
 }
 
 
@@ -317,6 +318,7 @@ class Mode:
     preview: bool = False
     unstable: bool = False
     enabled_features: set[Preview] = field(default_factory=set)
+    ignore_fmt_comments: bool = False
 
     def __contains__(self, feature: Preview) -> bool:
         """
@@ -362,6 +364,7 @@ class Mode:
             str(int(self.magic_trailing_comma)),
             str(int(self.preview)),
             str(int(self.unstable)),
+            str(int(self.ignore_fmt_comments)),
             features_and_magics,
         ]
         return ".".join(parts)
@@ -378,5 +381,6 @@ class Mode:
             frozenset(self.python_cell_magics),
             self.preview,
             self.unstable,
+            self.ignore_fmt_comments,
             frozenset(self.enabled_features),
         ))
