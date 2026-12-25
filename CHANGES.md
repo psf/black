@@ -32,6 +32,9 @@
 - Skip Jupyter notebook cells with a non-Python cell magic below a Python one, such as
   `%%bash` below `%%time`, instead of formatting their body as Python (#5930)
 
+- Preserve `with` headers with `# fmt: skip` on an opening parenthesis to avoid
+  producing invalid code (#5865)
+
 ### Preview style
 
 <!-- Changes that affect Black's preview style -->
