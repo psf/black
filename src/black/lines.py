@@ -58,6 +58,9 @@ class Line:
     inside_brackets: bool = False
     should_split_rhs: bool = False
     magic_trailing_comma: Leaf | None = None
+    removed_trailing_commas: set[LeafID] = field(
+        default_factory=set, repr=False, compare=False
+    )
     _complex_subscript_cache: dict[LeafID, bool] = field(
         default_factory=dict, repr=False
     )
@@ -478,6 +481,7 @@ class Line:
     def remove_trailing_comma(self) -> None:
         """Remove the trailing comma and moves the comments attached to it."""
         trailing_comma = self.leaves.pop()
+        self.removed_trailing_commas.add(id(trailing_comma))
         trailing_comma_comments = self.comments.pop(id(trailing_comma), [])
         self.comments.setdefault(id(self.leaves[-1]), []).extend(
             trailing_comma_comments
@@ -543,6 +547,7 @@ class Line:
             inside_brackets=self.inside_brackets,
             should_split_rhs=self.should_split_rhs,
             magic_trailing_comma=self.magic_trailing_comma,
+            removed_trailing_commas=self.removed_trailing_commas,
         )
 
     def __str__(self) -> str:

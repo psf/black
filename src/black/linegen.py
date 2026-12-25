@@ -51,6 +51,7 @@ from black.nodes import (
     ensure_visible,
     first_leaf_of,
     fstring_tstring_to_string,
+    furthest_ancestor_with_last_leaf,
     get_annotation_type,
     has_sibling_with_type,
     is_arith_like,
@@ -1720,7 +1721,11 @@ def bracket_split_build_line(
     such has its first leaf's prefix normalized and a trailing comma added when
     expected.
     """
-    result = Line(mode=original.mode, depth=original.depth)
+    result = Line(
+        mode=original.mode,
+        depth=original.depth,
+        removed_trailing_commas=original.removed_trailing_commas,
+    )
     if component is _BracketSplitComponent.body:
         result.inside_brackets = True
         result.depth += 1
@@ -1801,7 +1806,7 @@ def _can_add_trailing_comma(leaf: Leaf, features: Collection[Feature]) -> bool:
     return True
 
 
-def _has_unmatched_closing_bracket(line: Line) -> bool:
+def _has_unmatched_brackets(line: Line) -> bool:
     depth = 0
     for leaf in line.leaves:
         if leaf.type in OPENING_BRACKETS:
@@ -1810,7 +1815,23 @@ def _has_unmatched_closing_bracket(line: Line) -> bool:
             if depth == 0:
                 return True
             depth -= 1
-    return False
+    return depth != 0
+
+
+def _next_leaf(leaf: Leaf) -> Leaf | None:
+    next_node = furthest_ancestor_with_last_leaf(leaf).next_sibling
+    return first_leaf_of(next_node) if next_node else None
+
+
+def _continues_on_later_line(line: Line) -> bool:
+    """Does the collection that `line` ends in go on after a standalone comment?"""
+    last_leaf_idx = _get_last_non_comment_leaf(line)
+    if last_leaf_idx is None:
+        return False
+    next_leaf = _next_leaf(line.leaves[last_leaf_idx])
+    if next_leaf is not None and id(next_leaf) in line.removed_trailing_commas:
+        next_leaf = _next_leaf(next_leaf)
+    return next_leaf is not None and next_leaf.type not in CLOSING_BRACKETS
 
 
 def _safe_add_trailing_comma(safe: bool, delimiter_priority: int, line: Line) -> Line:
@@ -2021,13 +2042,18 @@ def delimiter_split(
             raise CannotSplit("Dict key delimiter will explode via right_hand_split")
 
     current_line = Line(
-        mode=line.mode, depth=line.depth, inside_brackets=line.inside_brackets
+        mode=line.mode,
+        depth=line.depth,
+        inside_brackets=line.inside_brackets,
+        removed_trailing_commas=line.removed_trailing_commas,
     )
     split_lines: list[Line] = []
     lowest_depth = sys.maxsize
-    # If the opening bracket was split onto an earlier line, this line isn't a whole
-    # collection and a trailing comma at its end would land outside of it.
-    trailing_comma_safe = not _has_unmatched_closing_bracket(line)
+    # If either bracket was split onto another line, this line isn't a whole collection
+    # and a trailing comma at its end would land outside of it or in the middle of it.
+    trailing_comma_safe = not (
+        _has_unmatched_brackets(line) or _continues_on_later_line(line)
+    )
 
     def append_to_line(leaf: Leaf) -> None:
         """Append `leaf` to current line or to new line if appending impossible."""
@@ -2038,7 +2064,10 @@ def delimiter_split(
             split_lines.append(current_line)
 
             current_line = Line(
-                mode=line.mode, depth=line.depth, inside_brackets=line.inside_brackets
+                mode=line.mode,
+                depth=line.depth,
+                inside_brackets=line.inside_brackets,
+                removed_trailing_commas=line.removed_trailing_commas,
             )
             current_line.append(leaf)
 
@@ -2087,7 +2116,10 @@ def delimiter_split(
 
             split_lines.append(current_line)
             current_line = Line(
-                mode=line.mode, depth=line.depth, inside_brackets=line.inside_brackets
+                mode=line.mode,
+                depth=line.depth,
+                inside_brackets=line.inside_brackets,
+                removed_trailing_commas=line.removed_trailing_commas,
             )
 
     if current_line:
@@ -2201,7 +2233,10 @@ def string_concat_split(
         raise CannotSplit("No implicit string concatenation at this depth")
 
     current_line = Line(
-        mode=line.mode, depth=line.depth, inside_brackets=line.inside_brackets
+        mode=line.mode,
+        depth=line.depth,
+        inside_brackets=line.inside_brackets,
+        removed_trailing_commas=line.removed_trailing_commas,
     )
 
     # Break after split points, and also after element separators so a
@@ -2213,7 +2248,10 @@ def string_concat_split(
         if leaf_idx in split_points or is_separator:
             yield current_line
             current_line = Line(
-                mode=line.mode, depth=line.depth, inside_brackets=line.inside_brackets
+                mode=line.mode,
+                depth=line.depth,
+                inside_brackets=line.inside_brackets,
+                removed_trailing_commas=line.removed_trailing_commas,
             )
 
     if current_line:
@@ -2229,7 +2267,10 @@ def standalone_comment_split(
         raise CannotSplit("Line does not have any standalone comments")
 
     current_line = Line(
-        mode=line.mode, depth=line.depth, inside_brackets=line.inside_brackets
+        mode=line.mode,
+        depth=line.depth,
+        inside_brackets=line.inside_brackets,
+        removed_trailing_commas=line.removed_trailing_commas,
     )
 
     def append_to_line(leaf: Leaf) -> Iterator[Line]:
@@ -2241,7 +2282,10 @@ def standalone_comment_split(
             yield current_line
 
             current_line = Line(
-                line.mode, depth=line.depth, inside_brackets=line.inside_brackets
+                line.mode,
+                depth=line.depth,
+                inside_brackets=line.inside_brackets,
+                removed_trailing_commas=line.removed_trailing_commas,
             )
             current_line.append(leaf)
 
@@ -2268,7 +2312,10 @@ def type_ignore_comment_split(
         raise CannotSplit("Line does not have multiple type ignore comments")
 
     current_line = Line(
-        mode=line.mode, depth=line.depth, inside_brackets=line.inside_brackets
+        mode=line.mode,
+        depth=line.depth,
+        inside_brackets=line.inside_brackets,
+        removed_trailing_commas=line.removed_trailing_commas,
     )
     for leaf in line.leaves:
         current_line.append(leaf, preformatted=True)
@@ -2278,7 +2325,10 @@ def type_ignore_comment_split(
         if comments:
             yield current_line
             current_line = Line(
-                mode=line.mode, depth=line.depth, inside_brackets=line.inside_brackets
+                mode=line.mode,
+                depth=line.depth,
+                inside_brackets=line.inside_brackets,
+                removed_trailing_commas=line.removed_trailing_commas,
             )
 
     if current_line:
@@ -2288,7 +2338,10 @@ def type_ignore_comment_split(
 def _force_standalone_comment_split(line: Line) -> Iterator[Line]:
     """Last-resort split at every standalone-comment boundary."""
     current_line = Line(
-        mode=line.mode, depth=line.depth, inside_brackets=line.inside_brackets
+        mode=line.mode,
+        depth=line.depth,
+        inside_brackets=line.inside_brackets,
+        removed_trailing_commas=line.removed_trailing_commas,
     )
     for leaf in line.leaves:
         if (
@@ -2307,7 +2360,10 @@ def _force_standalone_comment_split(line: Line) -> Iterator[Line]:
         ):
             yield current_line
             current_line = Line(
-                mode=line.mode, depth=line.depth, inside_brackets=line.inside_brackets
+                mode=line.mode,
+                depth=line.depth,
+                inside_brackets=line.inside_brackets,
+                removed_trailing_commas=line.removed_trailing_commas,
             )
         current_line.append(leaf, preformatted=True)
         for comment_after in line.comments_after(leaf):
