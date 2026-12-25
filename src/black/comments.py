@@ -1015,6 +1015,14 @@ def _children_lead_ignored_nodes(node: LN, ignored_nodes: list[LN]) -> bool:
     )
 
 
+def _has_unescaped_newline(prefix: str) -> bool:
+    """Return True if `prefix` contains a newline not escaped by a backslash."""
+    return any(
+        line.lstrip().startswith("#") or not line.rstrip("\r").endswith("\\")
+        for line in prefix.split("\n")[:-1]
+    )
+
+
 def _generate_ignored_nodes_from_fmt_skip(
     leaf: Leaf, comment: ProtoComment, mode: Mode
 ) -> Iterator[LN]:
@@ -1090,7 +1098,10 @@ def _generate_ignored_nodes_from_fmt_skip(
         # Track seen nodes to detect cycles that can occur after tree modifications
         seen_nodes = {id(current_node)}
 
-        while "\n" not in current_node.prefix and current_node.prev_sibling is not None:
+        while (
+            not _has_unescaped_newline(current_node.prefix)
+            and current_node.prev_sibling is not None
+        ):
             leaf_nodes = list(current_node.prev_sibling.leaves())
             next_node = leaf_nodes[-1] if leaf_nodes else current_node
 
