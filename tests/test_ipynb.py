@@ -926,7 +926,7 @@ def test_skip_source_first_line_ignored_for_ipynb_string(
         args = [*args, "--code", src]
     result = runner.invoke(
         main,
-        [*args, "--skip-source-first-line", f"--config={EMPTY_CONFIG}"],
+        [*args, "-q", "--skip-source-first-line", f"--config={EMPTY_CONFIG}"],
         input=src,
     )
     assert result.exit_code == 0, result.output
