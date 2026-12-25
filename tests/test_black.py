@@ -22,7 +22,7 @@ from contextlib import contextmanager, redirect_stderr
 from dataclasses import fields, replace
 from importlib.metadata import version as imp_version
 from io import BytesIO
-from pathlib import Path, WindowsPath
+from pathlib import Path
 from platform import system
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 from typing import Any, TypeVar
