@@ -33,6 +33,8 @@
   `%%bash` below `%%time`, instead of formatting their body as Python (#5930)
 - Fix crash on a starred tuple target in nested parentheses that are split over lines,
   such as `((first,` ... `*rest)) = a` (#5971)
+- Fix crash on an awaited expression with several redundant parentheses, such as
+  `await (((a).b)())` (#5972)
 
 ### Preview style
 
@@ -81,6 +83,8 @@
   (#5929)
 - Read `pyproject.toml` on each `parse_pyproject_toml` call, so that a long-running
   process such as the Vim plugin sees edits (#5935)
+- Skip invalid `.gitignore` files when formatting explicit files or standard input, or
+  when using `--exclude` (#5963)
 
 ### Packaging
 
@@ -150,6 +154,9 @@
 ### Integrations
 
 <!-- For example, Docker, GitHub Actions, pre-commit, editors -->
+
+- Fix the GitHub Action's `use_pyproject` option not finding Black when its version is
+  in parentheses, as written by Poetry, such as `black (>=26.1.0,<27.0.0)` (#5953)
 
 ### Documentation
 

@@ -2832,20 +2832,26 @@ def _normalize_import_from(parent: Node, child: LN, index: int) -> None:
         parent.append_child(Leaf(token.RPAR, ""))
 
 
-def remove_await_parens(node: Node, mode: Mode, features: Collection[Feature]) -> None:
-    if node.children[0].type == token.AWAIT and len(node.children) > 1:
+def remove_await_parens(
+    node: Node, mode: Mode, features: Collection[Feature], index: int = 1
+) -> None:
+    """Remove redundant brackets around the child of `node` at `index`.
+
+    That child follows an `await`, or starts an awaited expression if `index` is 0.
+    """
+    if index == 0 or (node.children[0].type == token.AWAIT and len(node.children) > 1):
         if (
-            node.children[1].type == syms.atom
-            and node.children[1].children[0].type == token.LPAR
+            node.children[index].type == syms.atom
+            and node.children[index].children[0].type == token.LPAR
         ):
             if maybe_make_parens_invisible_in_atom(
-                node.children[1],
+                node.children[index],
                 parent=node,
                 mode=mode,
                 features=features,
                 remove_brackets_around_comma=True,
             ):
-                wrap_in_parentheses(node, node.children[1], visible=False)
+                wrap_in_parentheses(node, node.children[index], visible=False)
 
             # Since await is an expression we shouldn't remove
             # brackets in cases where this would change
@@ -2854,9 +2860,9 @@ def remove_await_parens(node: Node, mode: Mode, features: Collection[Feature]) -
             # power nodes that aren't also await expressions themselves.
             # https://peps.python.org/pep-0492/#updated-operator-precedence-table
             # N.B. We've still removed any redundant nested brackets though :)
-            opening_bracket = cast(Leaf, node.children[1].children[0])
-            closing_bracket = cast(Leaf, node.children[1].children[-1])
-            bracket_contents = node.children[1].children[1]
+            opening_bracket = cast(Leaf, node.children[index].children[0])
+            closing_bracket = cast(Leaf, node.children[index].children[-1])
+            bracket_contents = node.children[index].children[1]
             if isinstance(bracket_contents, Node) and (
                 bracket_contents.type != syms.power
                 or bracket_contents.children[0].type == token.AWAIT
@@ -2867,6 +2873,10 @@ def remove_await_parens(node: Node, mode: Mode, features: Collection[Feature]) -
             ):
                 ensure_visible(opening_bracket)
                 ensure_visible(closing_bracket)
+            elif isinstance(bracket_contents, Node):
+                # What's left can start with redundant brackets too, for example
+                # `await (((a).b)())`.
+                remove_await_parens(bracket_contents, mode, features, index=0)
 
 
 def _maybe_wrap_cms_in_parens(
