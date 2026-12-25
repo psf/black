@@ -60,6 +60,8 @@
   when using the unstable `string_processing` feature (#5922)
 - Fix crash and extra spaces inside f-strings in a `case` guard, such as
   `case x if f"{x + 1}" in y:` (#5956)
+- Fix crash when splitting a long raw string that contains `\N`, such as
+  `r"C:\New folder"`, when using the unstable `string_processing` feature (#5959)
 
 ### Configuration
 
@@ -160,6 +162,8 @@
 
 - Fix the GitHub Action's `use_pyproject` option not finding Black when its version is
   in parentheses, as written by Poetry, such as `black (>=26.1.0,<27.0.0)` (#5953)
+- Treat a major-only `version` input in the GitHub Action, such as `26`, as `~=26.0`
+  instead of `==26`, matching `required-version` in `pyproject.toml` (#5959)
 
 ### Documentation
 
