@@ -40,6 +40,8 @@
 
 <!-- Changes that affect Black's preview style -->
 
+- Wrap a split positional string argument in parentheses when a neighboring argument
+  starts with a string literal in the unstable `string_processing` style (#5719)
 - Fix comments being removed from a dict value in redundant parentheses when the key
   contains an operator, such as `a + b:  # comment` followed by `(c),` (#5870)
 - Keep hugging parentheses around a collection argument consistently when the collection
