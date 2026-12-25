@@ -990,11 +990,14 @@ class StringParenStripper(StringTransformer, CustomSplitMapMixin):
             # That LPAR should NOT be preceded by a colon (which could be a
             # dictionary value), function name, or a closing bracket (which
             # could be a function returning a function or a list/dictionary
-            # containing a function)...
+            # containing a function), nor be a call's opening parenthesis
+            # (e.g. when calling a literal or ellipsis like `f"{a}"("b")`,
+            # `t"{a=}"("y")`, `1j("a")`, or `...("a")`)...
             if is_valid_index(idx - 2) and (
                 LL[idx - 2].type == token.COLON
                 or LL[idx - 2].type == token.NAME
                 or LL[idx - 2].type in CLOSING_BRACKETS
+                or parent_type(LL[idx - 1]) == syms.trailer
             ):
                 continue
 
