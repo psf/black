@@ -123,6 +123,15 @@ class WriteBack(Enum):
 FileMode = Mode
 
 
+def _store_project_root(
+    ctx: click.Context, param: click.Parameter | None, value: Path | None
+) -> Path | None:
+    """Remember an explicit --project-root so config discovery can use it."""
+    if value is not None:
+        ctx.params["project_root"] = value
+    return value
+
+
 def read_pyproject_toml(
     ctx: click.Context, param: click.Parameter | None, value: str | None
 ) -> str | None:
@@ -132,9 +141,29 @@ def read_pyproject_toml(
     otherwise.
     """
     if not value:
-        value = find_pyproject_toml(
-            ctx.params.get("src", ()), ctx.params.get("stdin_filename", None)
-        )
+        project_root: Path | None = ctx.params.get("project_root")
+        if project_root is not None:
+            # A known project root replaces the root discovery: only look for
+            # a pyproject.toml there, then fall back to the user-level file.
+            path_pyproject_toml = project_root / "pyproject.toml"
+            if path_pyproject_toml.is_file():
+                value = str(path_pyproject_toml)
+            else:
+                try:
+                    path_user_pyproject_toml = find_user_pyproject_toml()
+                except (PermissionError, RuntimeError) as e:
+                    err(f"Ignoring user configuration directory due to {e!r}")
+                    path_user_pyproject_toml = None
+                value = (
+                    str(path_user_pyproject_toml)
+                    if path_user_pyproject_toml is not None
+                    and path_user_pyproject_toml.is_file()
+                    else None
+                )
+        else:
+            value = find_pyproject_toml(
+                ctx.params.get("src", ()), ctx.params.get("stdin_filename", None)
+            )
         if value is None:
             return None
 
@@ -580,6 +609,24 @@ class LenientChoice(click.Choice):  # type: ignore[type-arg]
     help="Read configuration options from a configuration file.",
 )
 @click.option(
+    "--project-root",
+    type=click.Path(
+        exists=True,
+        file_okay=False,
+        dir_okay=True,
+        readable=True,
+        resolve_path=True,
+        path_type=Path,
+    ),
+    is_eager=True,
+    callback=_store_project_root,
+    help=(
+        "Use this directory as the project root instead of detecting it from"
+        " the sources. Exclusion patterns are relative to it, and"
+        " pyproject.toml is looked up there."
+    ),
+)
+@click.option(
     "--cache-dir",
     type=click.Path(file_okay=False, path_type=Path),
     help="Store the cache in this directory. Takes precedence over BLACK_CACHE_DIR.",
@@ -629,6 +676,7 @@ def main(
     workers: int | None,
     src: tuple[str, ...],
     config: str | None,
+    project_root: Path | None,
     cache_dir: Path | None,
     no_cache: bool,
     ignore_fmt_comments: bool,
@@ -666,9 +714,13 @@ def main(
         )
         ctx.exit(1)
 
-    root, method = (
-        find_project_root(src, stdin_filename) if code is None else (None, None)
-    )
+    if project_root is not None:
+        root: Path | None = project_root
+        method: str | None = "--project-root option"
+    else:
+        root, method = (
+            find_project_root(src, stdin_filename) if code is None else (None, None)
+        )
     ctx.obj["root"] = root
 
     if code is None:
@@ -696,10 +748,13 @@ def main(
 
     if verbose:
         if root:
-            out(
-                f"Identified `{root}` as project root containing a {method}.",
-                fg="blue",
-            )
+            if project_root is not None:
+                out(f"Using `{root}` as project root (--project-root).", fg="blue")
+            else:
+                out(
+                    f"Identified `{root}` as project root containing a {method}.",
+                    fg="blue",
+                )
 
         if config:
             config_source = ctx.get_parameter_source("config")
