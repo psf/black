@@ -944,25 +944,37 @@ def _should_keep_compound_statement_inline(
     return any(leaf.type == token.SEMI for leaf in body_node.leaves())
 
 
-def _get_compound_statement_header(
-    body_node: Node, simple_stmt_parent: Node, *, ignored: Collection[LN] = ()
-) -> list[LN]:
-    """Get header nodes for a compound statement that should be preserved inline.
+def _starts_in_compound_statement_header(ignored: list[LN], body_node: Node) -> bool:
+    """Return True if `ignored` starts in the middle of the header before `body_node`.
 
-    Leaves of `ignored` are left out, so they aren't added a second time.
+    The nodes of a physical line start in the middle of the header if the line above
+    ends with a backslash:
+        if a and \\
+           b: pass  # fmt: skip
     """
-    if not _should_keep_compound_statement_inline(body_node, simple_stmt_parent):
-        return []
+    first: LN | None = ignored[0] if ignored else None
+    while first is not None and first.parent is not body_node.parent:
+        first = first.parent
+    return first is not None and first is not body_node
+
+
+def _add_compound_statement_header(
+    ignored: list[LN], body_node: Node, simple_stmt_parent: Node
+) -> list[LN]:
+    """Add the header of a compound statement that should be preserved inline."""
+    if not (
+        _should_keep_compound_statement_inline(body_node, simple_stmt_parent)
+        or _starts_in_compound_statement_header(ignored, body_node)
+    ):
+        return ignored
 
     # Get the compound statement (parent of body)
     compound_stmt = body_node.parent
     if compound_stmt is None or compound_stmt.type not in _COMPOUND_STATEMENTS:
-        return []
+        return ignored
 
-    covered = {id(leaf) for node in ignored for leaf in node.leaves()}
-
-    # Collect all header leaves before the body
-    header_leaves: list[LN] = []
+    # Collect the whole header before the body
+    header: list[LN] = []
     # `async with`/`async for`/`async def` wrap the compound statement in an
     # async_stmt, so the leading ASYNC token is a sibling of compound_stmt rather
     # than a child. Pick it up first, otherwise it is left out of the ignored
@@ -972,26 +984,30 @@ def _get_compound_statement_header(
         and compound_stmt.parent.type == syms.async_stmt
         and compound_stmt.prev_sibling is not None
         and compound_stmt.prev_sibling.type == token.ASYNC
-        and id(compound_stmt.prev_sibling) not in covered
     ):
-        header_leaves.append(compound_stmt.prev_sibling)
+        header.append(compound_stmt.prev_sibling)
     for child in compound_stmt.children:
         if child is body_node:
             break
         if child.type in (STANDALONE_COMMENT, syms.suite, syms.simple_stmt):
             # An earlier clause's body, or an earlier clause/comment block already
             # hidden into a STANDALONE_COMMENT. This clause's header starts after it.
-            header_leaves = []
-        elif isinstance(child, Leaf):
-            if child.type not in (token.NEWLINE, token.INDENT) and (
-                id(child) not in covered
-            ):
-                header_leaves.append(child)
-        else:
-            header_leaves.extend(
-                leaf for leaf in child.leaves() if id(leaf) not in covered
-            )
-    return header_leaves
+            header = []
+        elif child.type not in (token.NEWLINE, token.INDENT):
+            header.append(child)
+
+    # `ignored` can already have some or all of the header, e.g. when the body starts
+    # with a bare name as in `if x: a; b  # fmt: skip`. Replace a part of the header
+    # with all of it. Adding only the missing leaves would leave the nodes they come
+    # from in the tree without children, and visitors that expect children crash.
+    header_leaves = {id(leaf) for node in header for leaf in node.leaves()}
+    if header_leaves <= {id(leaf) for node in ignored for leaf in node.leaves()}:
+        return ignored
+    return header + [
+        node
+        for node in ignored
+        if not any(id(leaf) in header_leaves for leaf in node.leaves())
+    ]
 
 
 def _find_closest_previous_sibling(node: LN) -> LN | None:
@@ -1164,18 +1180,14 @@ def _generate_ignored_nodes_from_fmt_skip(
                 if _children_lead_ignored_nodes(current_node, ignored_nodes):
                     ignored_nodes[: len(current_node.children)] = [current_node]
 
-        # Special handling for compound statements with semicolon-separated bodies
+        # Special handling for compound statements with semicolon-separated bodies or
+        # with a backslash in the header
         if isinstance(parent, Node):
             body_node = _find_compound_statement_context(parent)
             if body_node is not None:
-                # The walk above can already reach the header, e.g. when the body
-                # starts with a bare name as in `if x: a; b  # fmt: skip`, so pass
-                # the nodes it found to avoid adding those header leaves twice.
-                header_nodes = _get_compound_statement_header(
-                    body_node, parent, ignored=ignored_nodes
+                ignored_nodes = _add_compound_statement_header(
+                    ignored_nodes, body_node, parent
                 )
-                if header_nodes:
-                    ignored_nodes = header_nodes + ignored_nodes
 
         # If the nodes captured for the comment's physical line leave a bracket
         # open, the `# fmt: skip` sits inside a multi-line bracketed statement
