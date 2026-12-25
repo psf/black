@@ -40,6 +40,8 @@
   contains an operator, such as `a + b:  # comment` followed by `(c),` (#5870)
 - Keep hugging parentheses around a collection argument consistently when the collection
   contains a magic trailing comma (#5837)
+- In the preview bracket-hugging style, pair nested brackets even when the inner
+  contents fit on one line but the complete expression does not (#5718)
 - Don't wrap long dictionary values in parentheses if it introduces another level of
   splitting (#5817)
 - Fix comments being removed from a `case` guard when the next line in the same brackets
