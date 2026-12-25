@@ -9,6 +9,7 @@ from collections.abc import Collection, Iterable, Iterator
 from dataclasses import replace
 from enum import Enum, auto
 from functools import partial, wraps
+from itertools import pairwise
 from typing import Final, Union, cast
 
 from black.brackets import (
@@ -1882,6 +1883,22 @@ def _has_unmatched_closing_bracket(line: Line) -> bool:
     return False
 
 
+def _is_element_continued(leaf: Leaf, next_leaf: Leaf) -> bool:
+    """Is there code between `leaf` and the end of the collection it is in?
+
+    Besides a closing bracket, `in` ends the targets of a comprehension and a colon ends
+    the parameters of a lambda. A trailing comma is valid before any of them.
+    """
+    if next_leaf.type in CLOSING_BRACKETS:
+        return False
+    parent_type = next_leaf.parent.type if next_leaf.parent else None
+    if parent_type in {syms.comp_for, syms.old_comp_for}:
+        return next_leaf.value != "in"
+    if parent_type in {syms.lambdef, syms.old_lambdef}:
+        return next_leaf.type != token.COLON or leaf.value == "lambda"
+    return True
+
+
 def _safe_add_trailing_comma(safe: bool, delimiter_priority: int, line: Line) -> Line:
     if (
         safe
@@ -2103,8 +2120,13 @@ def delimiter_split(
     split_lines: list[Line] = []
     lowest_depth = sys.maxsize
     # If the opening bracket was split onto an earlier line, this line isn't a whole
-    # collection and a trailing comma at its end would land outside of it.
-    trailing_comma_safe = not _has_unmatched_closing_bracket(line)
+    # collection and a trailing comma at its end would land outside of it. If a closing
+    # bracket is on a later line, the comma would land in the middle of an element.
+    trailing_comma_safe = not (
+        Feature.FORBID_TRAILING_COMMA in features
+        or bt.any_open_brackets()
+        or _has_unmatched_closing_bracket(line)
+    )
 
     def append_to_line(leaf: Leaf) -> None:
         """Append `leaf` to current line or to new line if appending impossible."""
@@ -3588,22 +3610,47 @@ def run_transformer(
         for bracket in line.bracket_tracker.invisible
         if bracket.bracket_depth == 0
     ]
+    # A standalone comment can split `line` in the middle of an element. Only `line`
+    # knows what comes next: the tree still has trailing commas that were removed.
+    features_set = set(features)
+    is_continued: dict[LeafID, bool] = {}
+    if (
+        Feature.FORBID_TRAILING_COMMA in features_set
+        or line.contains_standalone_comments()
+    ):
+        code_leaves = [leaf for leaf in line.leaves if not _is_comment(leaf)]
+        is_continued = {
+            id(leaf): _is_element_continued(leaf, next_leaf)
+            for leaf, next_leaf in pairwise(code_leaves)
+        }
     result: list[Line] = []
     for transformed_line in transform(line, features, mode):
         transformed_line_str = line_to_string(transformed_line)
         if transformed_line_str == line_str:
             raise CannotTransform("Line transformer returned an unchanged result")
 
+        line_features = features_set
+        if (
+            is_continued
+            and (last_leaf_idx := _get_last_non_comment_leaf(transformed_line))
+            is not None
+        ):
+            # The last leaf of `line` isn't in here, it's continued if `line` is
+            continued = is_continued.get(id(transformed_line.leaves[last_leaf_idx]))
+            if continued:
+                line_features = features_set | {Feature.FORBID_TRAILING_COMMA}
+            elif continued is not None:
+                line_features = features_set - {Feature.FORBID_TRAILING_COMMA}
+
         result.extend(
             transform_line(
                 transformed_line,
                 mode=mode,
-                features=features,
+                features=line_features,
                 line_str=transformed_line_str,
             )
         )
 
-    features_set = set(features)
     if (
         Feature.FORCE_OPTIONAL_PARENTHESES in features_set
         or transform is not right_hand_split_with_omits
