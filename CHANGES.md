@@ -153,6 +153,8 @@
 - Report a configuration error if `project.requires-python` is not a string (#5820)
 - Don't print `SyntaxWarning`s, such as for invalid escape sequences, when formatting
   Jupyter notebooks (#5915)
+- Fix `--diff` output that `patch` and `git apply` reject for files that start with a
+  UTF-8 byte order mark, also in `blackd-format` (#5981)
 
 ### _Blackd_
 
