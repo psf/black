@@ -66,7 +66,7 @@
   a `PermissionError` (#5897)
 - Fall back to `~/.config/black` when `XDG_CONFIG_HOME` is set to an empty string
   (#5903)
-- Honor `--skip-source-first-line` when formatting a string with `--code` (#5914)
+- Honor `--skip-source-first-line` when formatting a string with `--code` (#5914, #5937)
 - Show an error that names the file instead of crashing when a `.gitignore` is not UTF-8
   (#5929)
 - Read `pyproject.toml` on each `parse_pyproject_toml` call, so that a long-running
