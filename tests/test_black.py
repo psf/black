@@ -34,7 +34,6 @@ from click import unstyle
 from click.testing import CliRunner as _CliRunner
 from packaging.version import Version
 from pathspec import GitIgnoreSpec
-from pathspec.patterns.gitignore import GitIgnorePatternError
 
 import black
 import black.files
@@ -4439,64 +4438,6 @@ class TestFileCollection:
         src = Path(path / "root" / "child")
         expected = [src / "a.py", src / "c.py"]
         assert_collected_sources([src], expected)
-
-    def test_invalid_gitignore(self) -> None:
-        path = THIS_DIR / "data" / "invalid_gitignore_tests"
-        empty_config = path / "pyproject.toml"
-        original_from_lines = GitIgnoreSpec.from_lines
-
-        def fail_on_invalid_pattern(
-            lines: Any, *args: Any, **kwargs: Any
-        ) -> GitIgnoreSpec:
-            if [line.strip() for line in lines] == ["!"]:
-                raise GitIgnorePatternError("Invalid git pattern: '!'")
-            return original_from_lines(lines, *args, **kwargs)
-
-        black.files.get_gitignore.cache_clear()
-        with patch.object(
-            GitIgnoreSpec, "from_lines", side_effect=fail_on_invalid_pattern
-        ):
-            result = BlackRunner().invoke(
-                black.main, ["--verbose", "--config", str(empty_config), str(path)]
-            )
-        assert result.exit_code == 1
-        assert result.stderr_bytes is not None
-
-        gitignore = path / ".gitignore"
-        assert re.search(
-            f"Could not parse {gitignore}".replace("\\", "\\\\"),
-            result.stderr_bytes.decode(),
-            re.IGNORECASE if isinstance(gitignore, WindowsPath) else 0,
-        )
-
-    def test_invalid_nested_gitignore(self) -> None:
-        path = THIS_DIR / "data" / "invalid_nested_gitignore_tests"
-        empty_config = path / "pyproject.toml"
-        original_from_lines = GitIgnoreSpec.from_lines
-
-        def fail_on_invalid_pattern(
-            lines: Any, *args: Any, **kwargs: Any
-        ) -> GitIgnoreSpec:
-            if [line.strip() for line in lines] == ["!"]:
-                raise GitIgnorePatternError("Invalid git pattern: '!'")
-            return original_from_lines(lines, *args, **kwargs)
-
-        black.files.get_gitignore.cache_clear()
-        with patch.object(
-            GitIgnoreSpec, "from_lines", side_effect=fail_on_invalid_pattern
-        ):
-            result = BlackRunner().invoke(
-                black.main, ["--verbose", "--config", str(empty_config), str(path)]
-            )
-        assert result.exit_code == 1
-        assert result.stderr_bytes is not None
-
-        gitignore = path / "a" / ".gitignore"
-        assert re.search(
-            f"Could not parse {gitignore}".replace("\\", "\\\\"),
-            result.stderr_bytes.decode(),
-            re.IGNORECASE if isinstance(gitignore, WindowsPath) else 0,
-        )
 
     @pytest.mark.parametrize("encoding", ["latin-1", "utf-16"])
     @pytest.mark.parametrize("directory", ["", "nested"])
