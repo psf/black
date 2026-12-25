@@ -52,9 +52,27 @@ class TokenProxy:
         self._tokens = generator
         self._counter = 0
         self._release_ranges: list[ReleaseRange] = []
+        # Where the active lookahead starts in the last release range, and the
+        # position it has reached.
+        self._lookahead_start = 0
+        self._lookahead_position = -1
 
     @contextmanager
     def release(self) -> Iterator["TokenProxy"]:
+        if self._release_ranges and self._release_ranges[-1].end is None:
+            # A lookahead inside another one: share its tokens, and start right
+            # after the token that the outer lookahead is at.
+            start, position = self._lookahead_start, self._lookahead_position
+            self._lookahead_start = position + 1
+            try:
+                yield self
+            finally:
+                self._lookahead_start = start
+                self._lookahead_position = position
+            return
+
+        self._lookahead_start = 0
+        self._lookahead_position = -1
         release_range = ReleaseRange(self._counter)
         self._release_ranges.append(release_range)
         try:
@@ -66,6 +84,8 @@ class TokenProxy:
 
     def eat(self, point: int) -> Any:
         eaten_tokens = self._release_ranges[-1].tokens
+        point += self._lookahead_start
+        self._lookahead_position = point
         if point < len(eaten_tokens):
             return eaten_tokens[point]
         else:

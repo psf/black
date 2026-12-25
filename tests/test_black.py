@@ -5276,3 +5276,25 @@ def test_cache_stat_error_is_a_miss(tmp_path: Path) -> None:
     with patch.object(type(cache_file), "exists", side_effect=OSError("too long")):
         cache = black.Cache.read(DEFAULT_MODE, tmp_path)
     assert cache.file_data == {}
+
+
+def test_cache_write_cleans_up_temp_file_on_oserror() -> None:
+    import tempfile
+    from pathlib import Path
+    from unittest.mock import patch
+
+    from black.cache import Cache
+    from black.mode import Mode
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        tmp = Path(tmpdir)
+        cache_file = tmp / "cache.pickle"
+        src = tmp / "sample.py"
+        src.write_text("x = 1\n", encoding="utf-8")
+
+        cache = Cache(mode=Mode(), cache_file=cache_file, file_data={})
+        with patch("black.cache.os.replace", side_effect=OSError("replace failed")):
+            cache.write([src])
+
+        remaining = [p for p in tmp.iterdir() if p != src]
+        assert remaining == []
