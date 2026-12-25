@@ -3269,6 +3269,21 @@ def maybe_make_parens_invisible_in_atom(
     return True
 
 
+def _is_comparison_rhs(opening_bracket: Leaf) -> bool:
+    """Whether `opening_bracket` starts the right operand of a comparison."""
+    atom = opening_bracket.parent
+    if atom is None or atom.type != syms.atom or atom.parent is None:
+        return False
+    comparison = atom.parent
+    if comparison.type != syms.comparison:
+        return False
+    try:
+        operand_index = comparison.children.index(atom)
+    except ValueError:
+        return False
+    return operand_index >= 2 and operand_index % 2 == 0
+
+
 def should_split_line(line: Line, opening_bracket: Leaf) -> bool:
     """Should `line` be immediately split with `delimiter_split()` after RHS?"""
 
@@ -3291,8 +3306,18 @@ def should_split_line(line: Line, opening_bracket: Leaf) -> bool:
 
     return max_priority == COMMA_PRIORITY and (
         (line.mode.magic_trailing_comma and trailing_comma)
-        # always explode imports
-        or opening_bracket.parent.type in {syms.atom, syms.import_from}
+        # Always explode imports.
+        or opening_bracket.parent.type == syms.import_from
+        # A short collection on the RHS of a comparison need not be expanded
+        # just because the comparison itself had to be split around its brackets.
+        or (
+            opening_bracket.parent.type == syms.atom
+            and not (
+                opening_bracket.value == "["
+                and _is_comparison_rhs(opening_bracket)
+                and is_line_short_enough(line, mode=line.mode)
+            )
+        )
     )
 
 
