@@ -2,6 +2,7 @@
 Generating lines of code.
 """
 
+import keyword
 import re
 import sys
 from collections.abc import Collection, Iterable, Iterator
@@ -85,6 +86,7 @@ from black.nodes import (
 )
 from black.numerics import normalize_numeric_literal
 from black.strings import (
+    LINE_BREAK_RE,
     STRING_PREFIX_CHARS,
     fix_multiline_docstring,
     get_string_prefix,
@@ -295,18 +297,10 @@ class LineGenerator(Visitor[Line]):
                     # Allow parens around the value if otherwise the key would split
                     key and max_delimiter_priority(key.children) > 0
                 ):
-                    while (
-                        child
-                        and len(child.children) == 3
-                        and is_lpar_token(child.children[0])
-                        and is_rpar_token(child.children[-1])
-                        # Only look through invisible parens; visible ones here
-                        # are required (e.g. around a tuple, walrus or `yield`)
-                        and not child.children[0].value
-                    ):
-                        child = child.children[1]
-
-                    wrap_in_parentheses(node, child, visible=False, index=i)
+                    # Parens made invisible above already wrap the value. Replacing
+                    # them with new ones would drop the comments in their prefixes.
+                    if not is_atom_with_invisible_parens(child):
+                        wrap_in_parentheses(node, child, visible=False, index=i)
 
         yield from self.visit_default(node)
 
@@ -496,35 +490,17 @@ class LineGenerator(Visitor[Line]):
                         remove_subscript_parens
                         and child.children[0].type == token.LSQB
                         and child.children[2].type == token.RSQB
-                        and child.children[1].type == syms.atom
                     ):
-                        atom = child.children[1]
-                        if not is_empty_tuple(atom) and not is_generator(atom):
-                            maybe_make_parens_invisible_in_atom(
-                                atom,
-                                parent=child,
-                                mode=self.mode,
-                                features=self.features,
-                                remove_brackets_around_comma=True,
-                                is_subscript=True,
+                        middle = child.children[1]
+                        if middle.type == syms.subscriptlist:
+                            for atom in middle.children:
+                                unwrap_subscript_parens(
+                                    atom, middle, self.mode, self.features
+                                )
+                        else:
+                            unwrap_subscript_parens(
+                                middle, child, self.mode, self.features
                             )
-                            if is_atom_with_invisible_parens(atom):
-                                inner = atom.children[1]
-                                if inner.type == syms.testlist_gexp:
-                                    inner.type = syms.subscriptlist
-                                first_paren = atom.children[0]
-                                last_paren = atom.children[-1]
-                                atom.replace(inner)
-                                if first_paren.prefix.strip():
-                                    first_inner = first_leaf_of(inner)
-                                    if first_inner:
-                                        first_inner.prefix = (
-                                            first_paren.prefix + first_inner.prefix
-                                        )
-                                if last_paren.prefix.strip():
-                                    child.children[-1].prefix = (
-                                        last_paren.prefix + child.children[-1].prefix
-                                    )
 
         remove_await_parens(node, mode=self.mode, features=self.features)
 
@@ -557,11 +533,13 @@ class LineGenerator(Visitor[Line]):
         # lose indentation. Normal STANDALONE_COMMENT nodes go through
         # visit_default.
         value = leaf.value
-        lines = value.splitlines()
+        # Not splitlines(): match list_comments() and treat non-newline separators
+        # like form feeds as part of the same line.
+        lines = LINE_BREAK_RE.split(value)
         is_fmt_off_block = (
             len(lines) >= 2
-            and contains_fmt_directive(lines[0], FMT_OFF)
-            and contains_fmt_directive(lines[-1], FMT_ON)
+            and contains_fmt_directive(lines[0], self.mode, FMT_OFF)
+            and contains_fmt_directive(lines[-1], self.mode, FMT_ON)
         )
         if is_fmt_off_block:
             is_after_invisible_lpar = (
@@ -577,7 +555,7 @@ class LineGenerator(Visitor[Line]):
             # Only process prefix comments if there actually is a prefix with comments
             if leaf.prefix and any(
                 line.strip().startswith("#")
-                and not contains_fmt_directive(line.strip())
+                and not contains_fmt_directive(line.strip(), self.mode)
                 for line in leaf.prefix.split("\n")
             ):
                 for comment in generate_comments(leaf, mode=self.mode):
@@ -701,7 +679,9 @@ class LineGenerator(Visitor[Line]):
                 # exceeding the maximum line length.
                 # If docstring is one line, we don't put the closing quotes on a
                 # separate line because it looks ugly (#3320).
-                lines = docstring.splitlines()
+                # Match lines_with_leading_tabs_expanded(): str.splitlines() also breaks
+                # on form feeds and other separators that aren't line breaks here.
+                lines = LINE_BREAK_RE.split(docstring)
                 last_line_length = (
                     len(lines[-1]) if docstring and not docstring.endswith("\n") else 0
                 )
@@ -962,13 +942,19 @@ def _hugging_power_ops_line_to_string(
 
 
 def transform_line(
-    line: Line, mode: Mode, features: Collection[Feature] = ()
+    line: Line,
+    mode: Mode,
+    features: Collection[Feature] = (),
+    *,
+    line_str: str = "",
 ) -> Iterator[Line]:
     """Transform a `line`, potentially splitting it into many lines.
 
     They should fit in the allotted `line_length` but might not be able to.
 
     `features` are syntactical features that may be used in the output.
+
+    `line_str` is `line_to_string(line)` if the caller already computed it.
     """
     if line.is_comment:
         yield line
@@ -985,7 +971,8 @@ def transform_line(
         yield line
         return
 
-    line_str = line_to_string(line)
+    if not line_str:
+        line_str = line_to_string(line)
 
     if Preview.simplify_power_operator_hugging in mode:
         line_str_hugging_power_ops = line_str
@@ -1382,6 +1369,15 @@ def _first_right_hand_split(
             and inner_body_leaves[-1].type in CLOSING_BRACKETS
             and inner_body_leaves[-1].opening_bracket
             is inner_body_leaves[unpacking_offset]
+            # Hugging invisible parentheses drops them. Keep them around
+            # implicitly concatenated strings, which would otherwise look like
+            # a missing comma.
+            and not (
+                not inner_body_leaves[unpacking_offset].value
+                and _is_implicitly_concatenated_string(
+                    inner_body_leaves[unpacking_offset].parent
+                )
+            )
         ):
             if unpacking_offset:
                 hugged_opening_leaves.append(inner_body_leaves.pop(0))
@@ -1568,7 +1564,23 @@ def _prefer_split_rhs_oop_over_rhs(
         )
 
     # the split is right after `=`
-    if not (len(rhs.head.leaves) >= 2 and rhs.head.leaves[-2].type == token.EQUAL):
+    before_opening_bracket = rhs.head.leaves[:-1]
+    if (
+        Preview.remove_redundant_list_parentheses in mode
+        and rhs.opening_bracket.parent is not None
+        and _has_redundant_list_parentheses(rhs.opening_bracket.parent)
+    ):
+        # Skip optional parens that were already omitted, like the ones around the
+        # right-hand side of `x = ([...]).method()` once the redundant parens around
+        # the list are invisible too, so that the split is treated the same as when
+        # the list had no parens.
+        while (
+            before_opening_bracket
+            and before_opening_bracket[-1].type == token.LPAR
+            and not before_opening_bracket[-1].value
+        ):
+            before_opening_bracket = before_opening_bracket[:-1]
+    if not (before_opening_bracket and before_opening_bracket[-1].type == token.EQUAL):
         # Unless omitting them would make the assignment head overlong
         if (
             Preview.parenthesize_expressions_with_comments in mode
@@ -1738,14 +1750,16 @@ def bracket_split_build_line(
     if component is _BracketSplitComponent.head:
         leaves_to_track = get_leaves_inside_matching_brackets(leaves)
     # Populate the line
+    comments = original.comments
     for leaf in leaves:
         result.append(
             leaf,
             preformatted=True,
             track_bracket=id(leaf) in leaves_to_track,
         )
-        for comment_after in original.comments_after(leaf):
-            result.append(comment_after, preformatted=True)
+        if comments:
+            for comment_after in original.comments_after(leaf):
+                result.append(comment_after, preformatted=True)
     if component is _BracketSplitComponent.body and should_split_line(
         result, opening_bracket
     ):
@@ -1918,7 +1932,7 @@ def _can_defer_dict_key_delimiter_to_rhs(
 @dont_increase_indentation
 def delimiter_split(
     line: Line, features: Collection[Feature], mode: Mode
-) -> Iterator[Line]:
+) -> list[Line]:
     """Split according to delimiters of the highest priority.
 
     If the appropriate Features are given, the split will add trailing commas
@@ -1982,15 +1996,6 @@ def delimiter_split(
 
     if (
         rhs is not None
-        and Preview.hug_comparator in mode
-        and delimiter_priority == COMPARATOR_PRIORITY
-        and bt.delimiter_count_with_priority(delimiter_priority) == 1
-        and _can_defer_lone_comparator_to_rhs(line, rhs, mode)
-    ):
-        raise CannotSplit("Bracketed RHS will explode via right_hand_split")
-
-    if (
-        rhs is not None
         and Preview.keep_dict_keys_with_operators in mode
         and _can_defer_dict_key_delimiter_to_rhs(line, rhs, mode)
     ):
@@ -1999,40 +2004,39 @@ def delimiter_split(
     current_line = Line(
         mode=line.mode, depth=line.depth, inside_brackets=line.inside_brackets
     )
+    split_lines: list[Line] = []
     lowest_depth = sys.maxsize
     # If the opening bracket was split onto an earlier line, this line isn't a whole
     # collection and a trailing comma at its end would land outside of it.
     trailing_comma_safe = not _has_unmatched_closing_bracket(line)
 
-    def append_to_line(leaf: Leaf) -> Iterator[Line]:
+    def append_to_line(leaf: Leaf) -> None:
         """Append `leaf` to current line or to new line if appending impossible."""
         nonlocal current_line
         try:
             current_line.append_safe(leaf, preformatted=True)
         except ValueError:
-            yield current_line
+            split_lines.append(current_line)
 
             current_line = Line(
                 mode=line.mode, depth=line.depth, inside_brackets=line.inside_brackets
             )
             current_line.append(leaf)
 
-    def append_comments(leaf: Leaf) -> Iterator[Line]:
-        for comment_after in line.comments_after(leaf):
-            yield from append_to_line(comment_after)
-
     last_non_comment_leaf = _get_last_non_comment_leaf(line)
     for leaf_idx, leaf in enumerate(line.leaves):
-        yield from append_to_line(leaf)
+        append_to_line(leaf)
 
-        previous_priority = leaf_idx > 0 and bt.delimiters.get(
-            id(line.leaves[leaf_idx - 1])
-        )
-        if (
-            previous_priority != delimiter_priority
-            or delimiter_priority in MIGRATE_COMMENT_DELIMITERS
-        ):
-            yield from append_comments(leaf)
+        if id(leaf) in line.comments:
+            previous_priority = leaf_idx > 0 and bt.delimiters.get(
+                id(line.leaves[leaf_idx - 1])
+            )
+            if (
+                previous_priority != delimiter_priority
+                or delimiter_priority in MIGRATE_COMMENT_DELIMITERS
+            ):
+                for comment_after in line.comments_after(leaf):
+                    append_to_line(comment_after)
 
         lowest_depth = min(lowest_depth, leaf.bracket_depth)
         if trailing_comma_safe and leaf.bracket_depth == lowest_depth:
@@ -2048,10 +2052,12 @@ def delimiter_split(
             if (
                 leaf_idx + 1 < len(line.leaves)
                 and delimiter_priority not in MIGRATE_COMMENT_DELIMITERS
+                and id(line.leaves[leaf_idx + 1]) in line.comments
             ):
-                yield from append_comments(line.leaves[leaf_idx + 1])
+                for comment_after in line.comments_after(line.leaves[leaf_idx + 1]):
+                    append_to_line(comment_after)
 
-            yield current_line
+            split_lines.append(current_line)
             current_line = Line(
                 mode=line.mode, depth=line.depth, inside_brackets=line.inside_brackets
             )
@@ -2060,7 +2066,23 @@ def delimiter_split(
         current_line = _safe_add_trailing_comma(
             trailing_comma_safe, delimiter_priority, current_line
         )
-        yield current_line
+        split_lines.append(current_line)
+
+    if (
+        rhs is not None
+        and Preview.hug_comparator in mode
+        and delimiter_priority == COMPARATOR_PRIORITY
+        and bt.delimiter_count_with_priority(delimiter_priority) == 1
+        and _can_defer_lone_comparator_to_rhs(line, rhs, mode)
+        and any(
+            split_line.contains_magic_trailing_comma()
+            or not is_line_short_enough(split_line, mode=mode)
+            for split_line in split_lines
+        )
+    ):
+        raise CannotSplit("Bracketed RHS will explode via right_hand_split")
+
+    return split_lines
 
 
 def _string_literal_ends_with_newline(leaf: Leaf) -> bool:
@@ -2397,7 +2419,7 @@ def _has_redundant_generator_parentheses(node: LN) -> bool:
     return is_generator(middle) or _has_redundant_generator_parentheses(middle)
 
 
-def _is_implicitly_concatenated_string(node: LN) -> bool:
+def _is_implicitly_concatenated_string(node: LN | None) -> bool:
     """Return True if node wraps implicitly concatenated strings."""
     if not isinstance(node, Node) or node.type != syms.atom or len(node.children) < 3:
         return False
@@ -2524,7 +2546,9 @@ def _normalize_comparison_operands(
     """Remove redundant parentheses around operands in a comparison expression."""
     for i in range(0, len(node.children), 2):
         operand = node.children[i]
-        if operand.type == syms.atom and not _is_atom_multiline(operand):
+        if operand.type == syms.atom and not _is_atom_multiline(
+            operand, ignore_trailing_comments=True
+        ):
             maybe_make_parens_invisible_in_atom(
                 operand, parent=node, mode=mode, features=features
             )
@@ -2552,7 +2576,7 @@ def normalize_invisible_parens(
     existing visible parentheses for other tuples and generator expressions.
     """
     for pc in list_comments(node.prefix, is_endmarker=False, mode=mode):
-        if contains_fmt_directive(pc.value, FMT_OFF):
+        if contains_fmt_directive(pc.value, mode, FMT_OFF):
             # This `node` has a prefix with `# fmt: off`, don't mess with parens.
             return
 
@@ -2754,8 +2778,22 @@ def normalize_invisible_parens(
                     and node.type == syms.guard
                 ):
                     mock_line = Line(mode=mode)
-                    for leaf in child.leaves():
+                    leaves = list(child.leaves())
+                    # `Line.append` clears the prefix of a standalone comment
+                    # (e.g. a `# fmt: skip` line), but here that prefix still
+                    # holds the comments before it, which haven't been emitted
+                    # yet. Restore it so that those comments aren't lost.
+                    # It also adds whitespace to the prefixes in the fields of an
+                    # f-string, which is later written out as it is in the tree.
+                    original_prefixes = [
+                        (leaf, leaf.prefix)
+                        for leaf in leaves
+                        if leaf.type == STANDALONE_COMMENT or _is_in_fstring_field(leaf)
+                    ]
+                    for leaf in leaves:
                         mock_line.append(leaf)
+                    for leaf, prefix in original_prefixes:
+                        leaf.prefix = prefix
                     # If it's a guard AND it's short, we DON'T wrap
                     if not is_line_short_enough(mock_line, mode=mode):
                         wrap_in_parentheses(node, child, visible=False, index=index)
@@ -2767,6 +2805,19 @@ def normalize_invisible_parens(
         check_lpar = isinstance(child, Leaf) and (
             child.value in parens_after or comma_check
         )
+
+
+def _is_in_fstring_field(leaf: Leaf) -> bool:
+    """Is `leaf` in a replacement field of an f-string or t-string?"""
+    node = leaf.parent
+    while node is not None:
+        if node.type in {
+            syms.fstring_replacement_field,
+            syms.tstring_replacement_field,
+        }:
+            return True
+        node = node.parent
+    return False
 
 
 def _normalize_import_from(parent: Node, child: LN, index: int) -> None:
@@ -2783,20 +2834,26 @@ def _normalize_import_from(parent: Node, child: LN, index: int) -> None:
         parent.append_child(Leaf(token.RPAR, ""))
 
 
-def remove_await_parens(node: Node, mode: Mode, features: Collection[Feature]) -> None:
-    if node.children[0].type == token.AWAIT and len(node.children) > 1:
+def remove_await_parens(
+    node: Node, mode: Mode, features: Collection[Feature], index: int = 1
+) -> None:
+    """Remove redundant brackets around the child of `node` at `index`.
+
+    That child follows an `await`, or starts an awaited expression if `index` is 0.
+    """
+    if index == 0 or (node.children[0].type == token.AWAIT and len(node.children) > 1):
         if (
-            node.children[1].type == syms.atom
-            and node.children[1].children[0].type == token.LPAR
+            node.children[index].type == syms.atom
+            and node.children[index].children[0].type == token.LPAR
         ):
             if maybe_make_parens_invisible_in_atom(
-                node.children[1],
+                node.children[index],
                 parent=node,
                 mode=mode,
                 features=features,
                 remove_brackets_around_comma=True,
             ):
-                wrap_in_parentheses(node, node.children[1], visible=False)
+                wrap_in_parentheses(node, node.children[index], visible=False)
 
             # Since await is an expression we shouldn't remove
             # brackets in cases where this would change
@@ -2805,9 +2862,9 @@ def remove_await_parens(node: Node, mode: Mode, features: Collection[Feature]) -
             # power nodes that aren't also await expressions themselves.
             # https://peps.python.org/pep-0492/#updated-operator-precedence-table
             # N.B. We've still removed any redundant nested brackets though :)
-            opening_bracket = cast(Leaf, node.children[1].children[0])
-            closing_bracket = cast(Leaf, node.children[1].children[-1])
-            bracket_contents = node.children[1].children[1]
+            opening_bracket = cast(Leaf, node.children[index].children[0])
+            closing_bracket = cast(Leaf, node.children[index].children[-1])
+            bracket_contents = node.children[index].children[1]
             if isinstance(bracket_contents, Node) and (
                 bracket_contents.type != syms.power
                 or bracket_contents.children[0].type == token.AWAIT
@@ -2818,6 +2875,35 @@ def remove_await_parens(node: Node, mode: Mode, features: Collection[Feature]) -
             ):
                 ensure_visible(opening_bracket)
                 ensure_visible(closing_bracket)
+            elif isinstance(bracket_contents, Node):
+                # What's left can start with redundant brackets too, for example
+                # `await (((a).b)())`.
+                remove_await_parens(bracket_contents, mode, features, index=0)
+
+
+def unwrap_subscript_parens(
+    atom: LN, child: LN, mode: Mode, features: Collection[Feature]
+) -> None:
+    maybe_make_parens_invisible_in_atom(
+        atom,
+        parent=child,
+        mode=mode,
+        features=features,
+        remove_brackets_around_comma=False,
+        is_subscript=True,
+    )
+    if is_atom_with_invisible_parens(atom):
+        inner = atom.children[1]
+        first_paren = atom.children[0]
+        last_paren = atom.children[-1]
+        atom.replace(inner)
+        if first_paren.prefix.strip():
+            first_inner = first_leaf_of(inner)
+            if first_inner:
+                first_inner.prefix = first_paren.prefix + first_inner.prefix
+        if last_paren.prefix.strip():
+            after = inner.next_sibling or child.children[-1]
+            after.prefix = last_paren.prefix + after.prefix
 
 
 def _maybe_wrap_cms_in_parens(
@@ -2963,14 +3049,47 @@ def _atom_has_magic_trailing_comma(node: LN, mode: Mode) -> bool:
     return is_one_tuple(node)
 
 
+def _is_single_target(node: LN) -> bool:
+    """Does `node` match CPython's `single_target` grammar rule?
+
+    That rule covers a plain name, an attribute or subscript target, and any of
+    those wrapped in parentheses -- everything `'(' single_target ')'` accepts.
+    """
+    if isinstance(node, Leaf):
+        # Keywords such as `yield`, `None` and `True` are NAME leaves here, but
+        # CPython's NAME token is an identifier only.
+        return node.type == token.NAME and not keyword.iskeyword(node.value)
+
+    if node.type == syms.atom:
+        return (
+            len(node.children) == 3
+            and is_lpar_token(node.children[0])
+            and _is_single_target(node.children[1])
+        )
+
+    if node.type == syms.power and node.children[0].type != token.AWAIT:
+        trailer = node.children[-1]
+        return trailer.type == syms.trailer and trailer.children[0].type in (
+            token.DOT,
+            token.LSQB,
+        )
+
+    return False
+
+
 def _is_parenthesized_annotation_target(node: Node, child: Node) -> bool:
-    """Is `child` a parenthesized plain name that `node` annotates?
+    """Does `child` need its parentheses to stay the target that `node` annotates?
 
     `(x): int = 5` and `x: int = 5` do not do the same thing: only the second one
     records `x` in `__annotations__`, because the parentheses make the target
     non-simple (`AnnAssign.simple` is 0). Dropping them changes what the module
-    does at runtime, so they have to stay. Attribute and subscript targets are
-    non-simple either way, so those are left alone here.
+    does at runtime, so they have to stay.
+
+    An attribute or subscript target is non-simple with or without them, but it
+    still needs them when it begins with a parenthesized target of its own.
+    CPython's grammar tries `'(' single_target ')'` before
+    `single_subscript_attribute_target` and commits to the first match, so
+    `((obj).attr): int = 5` parses while `(obj).attr: int = 5` is a syntax error.
     """
     if len(node.children) < 2:
         return False
@@ -2988,7 +3107,20 @@ def _is_parenthesized_annotation_target(node: Node, child: Node) -> bool:
     ):
         target = target.children[1]
 
-    return isinstance(target, Leaf) and target.type == token.NAME
+    if isinstance(target, Leaf):
+        return target.type == token.NAME
+
+    if target.type != syms.power:
+        return False
+
+    base = target.children[0]
+    return (
+        isinstance(base, Node)
+        and base.type == syms.atom
+        and len(base.children) == 3
+        and is_lpar_token(base.children[0])
+        and _is_single_target(base.children[1])
+    )
 
 
 def _atom_has_inner_comments(node: LN) -> bool:
@@ -3002,8 +3134,14 @@ def _atom_has_inner_comments(node: LN) -> bool:
     )
 
 
-def _is_atom_multiline(node: LN) -> bool:
-    """Check if an atom node is multiline (indicating intentional formatting)."""
+def _is_atom_multiline(node: LN, *, ignore_trailing_comments: bool = False) -> bool:
+    """Check if an atom node is multiline (indicating intentional formatting).
+
+    With `ignore_trailing_comments`, a newline that only ends a comment trailing
+    the previous token does not count: Black may move that comment out of the
+    brackets, and the next pass would then see a one-line atom. A comment on its own
+    line before the closing bracket does count, since it always stays on its own line.
+    """
     if not isinstance(node, Node) or len(node.children) < 3:
         return False
 
@@ -3012,7 +3150,15 @@ def _is_atom_multiline(node: LN) -> bool:
     middle = node.children[1]
     for child in middle.pre_order():
         if isinstance(child, Leaf) and "\n" in child.prefix:
+            if ignore_trailing_comments:
+                first_line, rest = child.prefix.split("\n", 1)
+                if first_line.lstrip().startswith("#") and "\n" not in rest:
+                    continue
             return True
+
+    if ignore_trailing_comments:
+        _, *own_lines = node.children[-1].prefix.split("\n")
+        return any(line.lstrip().startswith("#") for line in own_lines)
 
     return False
 
@@ -3037,7 +3183,7 @@ def maybe_make_parens_invisible_in_atom(
     if (
         node.type not in (syms.atom, syms.expr)
         or is_empty_tuple(node)
-        or (not is_subscript and is_one_tuple(node))
+        or is_one_tuple(node)
         or (is_tuple(node) and parent.type == syms.asexpr_test)
         or (
             is_tuple(node)
@@ -3051,6 +3197,7 @@ def maybe_make_parens_invisible_in_atom(
                 parent.type != syms.simple_stmt
                 or Preview.remove_redundant_top_level_parentheses not in mode
             )
+            and not (is_subscript and node.children[1].type == syms.atom)
         )
         or (
             # This condition tries to prevent removing non-optional brackets
@@ -3136,6 +3283,7 @@ def maybe_make_parens_invisible_in_atom(
             mode=mode,
             features=features,
             remove_brackets_around_comma=remove_brackets_around_comma,
+            allow_star_expr=allow_star_expr,
             remove_generator_parens=remove_generator_parens,
             is_subscript=is_subscript,
         )
@@ -3322,10 +3470,18 @@ def run_transformer(
     ]
     result: list[Line] = []
     for transformed_line in transform(line, features, mode):
-        if str(transformed_line).strip("\n") == line_str:
+        transformed_line_str = line_to_string(transformed_line)
+        if transformed_line_str == line_str:
             raise CannotTransform("Line transformer returned an unchanged result")
 
-        result.extend(transform_line(transformed_line, mode=mode, features=features))
+        result.extend(
+            transform_line(
+                transformed_line,
+                mode=mode,
+                features=features,
+                line_str=transformed_line_str,
+            )
+        )
 
     features_set = set(features)
     if (
@@ -3343,23 +3499,57 @@ def run_transformer(
         # migrates the comment outside the subscript, which then oscillates with
         # a deeper-bracket split on the next formatter pass (issue #4733).
         or _over_length_only_due_to_subscript_comment(result[0], mode)
-        # If any leaves have no parents (which _can_ occur since
-        # `transform(line)` potentially destroys the line's underlying node
-        # structure), then we can't proceed. Doing so would cause the below
-        # call to `append_leaves()` to fail.
-        or any(
-            leaf.parent is None
-            for leaf in line.leaves
-            if (
-                Preview.parenthesize_expressions_with_comments not in mode
-                or leaf.type != STANDALONE_COMMENT
-            )
-        )
     ):
         return result
 
+    # A recursive transform can detach leaves from the original tree. In
+    # particular, merging raw strings on a split line replaces the trailing
+    # comma, preventing the retry that split the string in the first place
+    # (#5905). In that case use the transformed leaves, if still attached.
+    retry_lines = [line]
+    if any(
+        leaf.parent is None
+        for leaf in line.leaves
+        if (
+            Preview.parenthesize_expressions_with_comments not in mode
+            or leaf.type != STANDALONE_COMMENT
+        )
+    ):
+        if Preview.string_processing not in mode or any(
+            leaf.parent is None and leaf.type != token.COMMA
+            for part in result
+            for leaf in part.leaves
+        ):
+            return result
+        # Lines produced by the string transformers can carry comments keyed by
+        # leaves they no longer contain; append_leaves() would drop those.
+        if any(
+            leaf_id not in {id(leaf) for leaf in part.leaves}
+            for part in result
+            for leaf_id, comments in part.comments.items()
+            if comments
+        ):
+            return result
+        merger = StringMerger(mode.line_length, mode.string_normalization)
+        merged_raw_strings = [
+            leaf.value
+            for part in result
+            for leaf in part.leaves
+            if leaf.type == token.STRING
+            and "r" in get_string_prefix(leaf.value).lower()
+            and merger.has_custom_splits(leaf.value)
+        ]
+        if not merged_raw_strings:
+            return result
+        # Retry as if the merged literals were the input. Keeping their old
+        # split points could make an otherwise unsplittable string fit.
+        for value in merged_raw_strings:
+            merger.pop_custom_splits(value)
+        retry_lines = result
+
     line_copy = line.clone()
-    append_leaves(line_copy, line, line.leaves)
+    for part in retry_lines:
+        append_leaves(line_copy, part, part.leaves)
     features_fop = features_set | {Feature.FORCE_OPTIONAL_PARENTHESES}
     second_opinion = run_transformer(
         line_copy, transform, mode, features_fop, line_str=line_str

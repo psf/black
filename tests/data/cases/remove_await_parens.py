@@ -89,6 +89,13 @@ async def main():
     await (a[b])
     await (a[b ** c])
 
+# Remove nested brackets inside the awaited expression in one pass
+async def main():
+    await (((asyncio).sleep)(1))
+    await ((((a).b).c)[0])
+    await (((await a).b)())
+    await (((a ** b).c)())
+
 # output
 import asyncio
 
@@ -193,3 +200,11 @@ async def main():
     await (a + b)
     await a[b]
     await a[b**c]
+
+
+# Remove nested brackets inside the awaited expression in one pass
+async def main():
+    await asyncio.sleep(1)
+    await a.b.c[0]
+    await (await a).b()
+    await (a**b).c()

@@ -218,7 +218,13 @@ class Line:
     @property
     def is_chained_assignment(self) -> bool:
         """Is the line a chained assignment"""
-        return [leaf.type for leaf in self.leaves].count(token.EQUAL) > 1
+        seen_equal = False
+        for leaf in self.leaves:
+            if leaf.type == token.EQUAL:
+                if seen_equal:
+                    return True
+                seen_equal = True
+        return False
 
     @property
     def opens_block(self) -> bool:
@@ -547,18 +553,27 @@ class Line:
         indent = "    " * self.depth
         leaves = iter(self.leaves)
         first = next(leaves)
-        res = f"{first.prefix}{indent}{first.value}"
-        res += "".join(str(leaf) for leaf in leaves)
-        comments = list(itertools.chain.from_iterable(self.comments.values()))
-        if len(comments) > 1:
-            # Python only recognizes a `# type: ignore` at the start of a comment, so
-            # it has to come first when comments from several lines end up on one.
-            comments.sort(
-                key=lambda comment: not is_type_ignore_comment(comment, mode=self.mode)
-            )
-        res += "".join(str(comment) for comment in comments)
-
-        return res + "\n"
+        parts = [first.prefix, indent, first.value]
+        for leaf in leaves:
+            prefix = leaf.prefix
+            if prefix:
+                parts.append(prefix)
+            parts.append(leaf.value)
+        if self.comments:
+            comments = list(itertools.chain.from_iterable(self.comments.values()))
+            if len(comments) > 1:
+                # Python only recognizes a `# type: ignore` at the start of a comment,
+                # so it has to come first when comments from several lines end up on
+                # one.
+                comments.sort(
+                    key=lambda comment: not is_type_ignore_comment(
+                        comment, mode=self.mode
+                    )
+                )
+            for comment in comments:
+                parts.append(str(comment))
+        parts.append("\n")
+        return "".join(parts)
 
     def __bool__(self) -> bool:
         """Return True if the line has leaves or comments."""
@@ -1064,7 +1079,7 @@ class EmptyLineTracker:
                 not current_line.is_fmt_pass_converted()
                 and not (
                     first_leaf.type == STANDALONE_COMMENT
-                    and contains_fmt_directive(first_leaf.value, FMT_ON)
+                    and contains_fmt_directive(first_leaf.value, self.mode, FMT_ON)
                     and self.previous_line is not None
                     and self.previous_line.is_fmt_pass_converted()
                 )
@@ -1205,15 +1220,27 @@ class EmptyLineTracker:
 
         if (
             Preview.fmt_off_class_blank_lines in self.mode
-            and self.previous_line.is_import
-            and self.previous_line.depth == 0
             and current_line.depth == 0
             and current_line.is_fmt_pass_converted(
                 first_leaf_matches=lambda leaf: leaf.value == "class"
             )
             and current_line.leaves[0].line_ranges_selected is None
         ):
-            return 2, 0
+            if self.previous_line.is_import and self.previous_line.depth == 0:
+                return 2, 0
+            # Comments right before the class belong to it, as they do for a
+            # class Black formats, so the empty lines go before the comments.
+            slc = self.semantic_leading_comment
+            if (
+                self.previous_line.is_comment
+                and before == 0
+                and slc is not None
+                and slc.previous_block is not None
+                and slc.previous_block.original_line.is_import
+                and slc.previous_block.original_line.depth == 0
+            ):
+                slc.before = max(slc.before, 2) - slc.previous_block.after
+                return 0, 0
 
         if (
             self.previous_line.is_import
@@ -1823,6 +1850,22 @@ def can_omit_invisible_parens(
         ):
             # Retaining the optional parentheses lets the delimiter splitter put
             # each display operand on its own line instead of exploding just one.
+            return False
+        if (
+            Preview.wrap_comprehension_in in mode
+            and max_priority > DOT_PRIORITY
+            and rhs.opening_bracket.parent
+            and rhs.opening_bracket.parent.parent
+            and rhs.opening_bracket.parent.parent.type in {
+                syms.comp_for,
+                syms.old_comp_for,
+            }
+            and len(rhs.head.leaves) >= 2
+            and rhs.head.leaves[-2].type == token.NAME
+            and rhs.head.leaves[-2].value == "in"
+        ):
+            # Retaining the optional parentheses lets delimiter_split break at
+            # the operator instead of exploding one operand.
             return False
         # Otherwise it may also read better, but we don't do it today and requires
         # careful considerations for all possible cases. See
