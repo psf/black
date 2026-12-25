@@ -13,9 +13,6 @@
 
 <!-- Changes that affect Black's stable style -->
 
-- Fix major-only GitHub Action version inputs to match pyproject configuration (#5959)
-- Avoid a crash while splitting raw strings containing an incomplete `\\N` sequence (#5959)
-
 - Fix a crash that emptied a Jupyter notebook containing a lone surrogate, such as half
   of an emoji in a cell output (#5918)
 - Fix crashes and misformatting when docstrings or comment-only `# fmt: off` /
@@ -55,6 +52,8 @@
   followed by a trailer, when a comment makes the first line too long (#5939)
 - Fix an unstable formatting error when splitting a raw string argument in a long call
   when using the unstable `string_processing` feature (#5922)
+- Fix crash when splitting a long raw string that contains `\N`, such as
+  `r"C:\New folder"`, when using the unstable `string_processing` feature (#5959)
 
 ### Configuration
 
@@ -143,6 +142,9 @@
 ### Integrations
 
 <!-- For example, Docker, GitHub Actions, pre-commit, editors -->
+
+- Treat a major-only `version` input in the GitHub Action, such as `26`, as `~=26.0`
+  instead of `==26`, matching `required-version` in `pyproject.toml` (#5959)
 
 ### Documentation
 
