@@ -79,6 +79,8 @@
   (#5929)
 - Read `pyproject.toml` on each `parse_pyproject_toml` call, so that a long-running
   process such as the Vim plugin sees edits (#5935)
+- Treat a cache file containing a valid pickle with an unexpected structure as a cache
+  miss instead of failing or crashing (#5898)
 
 ### Packaging
 
