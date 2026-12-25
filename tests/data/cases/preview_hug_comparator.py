@@ -55,6 +55,16 @@ assert (
 assert (
     f"{existing_section}\n{init_basic_toml_no_readme}" in pyproject_file.read_text(encoding="utf-8")
 )
+if (
+    shape.shapey
+    >= PatternShapes[j].shapey + PatternShapes[j].shapethickness + PatternShapes[j].shapethickness
+):
+    continue
+if (
+    str_width(line_to_string(line)) - str_width(tail) - str_width(tail)
+    <= self.line_length()
+):
+    continue
 
 # output
 
@@ -132,3 +142,15 @@ assert (
 assert f"{existing_section}\n{init_basic_toml_no_readme}" in pyproject_file.read_text(
     encoding="utf-8"
 )
+if (
+    shape.shapey
+    >= PatternShapes[j].shapey
+    + PatternShapes[j].shapethickness
+    + PatternShapes[j].shapethickness
+):
+    continue
+if (
+    str_width(line_to_string(line)) - str_width(tail) - str_width(tail)
+    <= self.line_length()
+):
+    continue
