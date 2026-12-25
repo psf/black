@@ -959,6 +959,7 @@ class StringParenStripper(StringTransformer, CustomSplitMapMixin):
         is_valid_index = is_valid_index_factory(LL)
 
         string_indices = []
+        line_is_short_enough: bool | None = None
 
         idx = -1
         while True:
@@ -1050,8 +1051,12 @@ class StringParenStripper(StringTransformer, CustomSplitMapMixin):
                 }:
                     continue
 
+                # Rendering the line takes time, so do it once for all its strings.
+                if line_is_short_enough is None:
+                    line_is_short_enough = is_line_short_enough(line, mode=line.mode)
+
                 if (
-                    not is_line_short_enough(line, mode=line.mode)
+                    not line_is_short_enough
                     and is_valid_index(string_idx - 2)
                     and (
                         LL[string_idx - 2].type == token.EQUAL
@@ -1330,10 +1335,11 @@ class BaseStringSplitter(StringTransformer, CustomSplitMapMixin):
                 "The string itself is not what is causing this line to be too long."
             )
 
-        if not string_leaf.parent or [L.type for L in string_leaf.parent.children] == [
-            token.STRING,
-            token.NEWLINE,
-        ]:
+        if not string_leaf.parent or (
+            len(string_leaf.parent.children) == 2
+            and string_leaf.parent.children[0].type == token.STRING
+            and string_leaf.parent.children[1].type == token.NEWLINE
+        ):
             return TErr(
                 f"This string ({string_leaf.value}) appears to be pointless (i.e. has"
                 " no parent)."
