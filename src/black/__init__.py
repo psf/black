@@ -60,7 +60,12 @@ from black.handle_ipynb_magics import (
     unmask_cell,
     validate_cell,
 )
-from black.linegen import LN, LineGenerator, transform_line
+from black.linegen import (
+    LN,
+    LineGenerator,
+    collapse_repeated_parentheses,
+    transform_line,
+)
 from black.lines import EmptyLineTracker, LinesBlock
 from black.mode import (
     FUTURE_FLAG_TO_FEATURE,
@@ -1629,6 +1634,8 @@ def _format_str_once(
     if lines:
         # This should be called after normalize_fmt_off.
         convert_unchanged_lines(src_node, lines, mode)
+    if Preview.collapse_repeated_parentheses in mode:
+        collapse_repeated_parentheses(src_node)
 
     line_generator = LineGenerator(mode=mode, features=line_generation_features)
     elt = EmptyLineTracker(mode=mode)

@@ -101,6 +101,9 @@ Currently, the following features are included in the preview style:
 - `remove_redundant_comparison_parentheses`: Remove redundant parentheses around
   operands in comparison expressions.
   ([see below](labels/remove-redundant-comparison-parentheses))
+- `collapse_repeated_parentheses`: Replace repeated parentheses around an expression,
+  such as `((a or b))`, with a single pair.
+  ([see below](labels/collapse-repeated-parentheses))
 - `end_fmt_off_at_closing_bracket`: Correctly indent `# fmt: off` comments inside
   brackets, such as function calls, and fix a crash when one comes right before a lone
   name, number or string.
@@ -175,6 +178,30 @@ x = 1 < 2 <= 3
 if foo() == bar():
     pass
 ```
+
+(labels/collapse-repeated-parentheses)=
+
+### Repeated parentheses
+
+Black replaces two or more pairs of parentheses around the same expression with a single
+pair:
+
+```python
+# Before
+if not ((x and y)):
+    pass
+total = price * (((1 + tax)))
+print(((a, b)))
+
+# After (with --preview)
+if not (x and y):
+    pass
+total = price * (1 + tax)
+print((a, b))
+```
+
+Both pairs stay around the tuple in `with ((a, b)):`, since `with (a, b):` has two context
+managers.
 
 (labels/keep-trailers-on-bracket-comment-overflow)=
 

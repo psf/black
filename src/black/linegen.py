@@ -67,6 +67,7 @@ from black.nodes import (
     is_name_token,
     is_one_sequence_between,
     is_one_tuple,
+    is_parenthesized_atom,
     is_parent_function_or_class,
     is_part_of_annotation,
     is_rpar_token,
@@ -3124,6 +3125,37 @@ def _is_atom_multiline(node: LN, *, ignore_trailing_comments: bool = False) -> b
         return any(line.lstrip().startswith("#") for line in own_lines)
 
     return False
+
+
+def collapse_repeated_parentheses(src_node: Node) -> None:
+    """Turn every `((expr))` in the tree into `(expr)`.
+
+    This runs before any line is generated, so the result is formatted just like the
+    source with a single pair.
+    """
+    for node in list(src_node.pre_order()):
+        while isinstance(node, Node) and _has_repeated_parentheses(node):
+            inner = node.children[1]
+            content = inner.children[1]
+            # The prefixes may hold comments
+            content.prefix = inner.prefix + content.prefix
+            node.children[2].prefix = inner.children[2].prefix + node.children[2].prefix
+            content.remove()
+            inner.replace(content)
+
+
+def _has_repeated_parentheses(node: Node) -> bool:
+    """Return True if `node` is `((expr))` and needs only one of the pairs."""
+    return (
+        is_parenthesized_atom(node)
+        and is_parenthesized_atom(node.children[1])
+        # `with (a, b):` has two items, `with ((a, b)):` has a tuple as its only one
+        and not (
+            node.parent is not None
+            and node.parent.type == syms.with_stmt
+            and is_tuple(node.children[1])
+        )
+    )
 
 
 def maybe_make_parens_invisible_in_atom(
