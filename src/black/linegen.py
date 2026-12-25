@@ -3255,6 +3255,7 @@ def maybe_make_parens_invisible_in_atom(
             mode=mode,
             features=features,
             remove_brackets_around_comma=remove_brackets_around_comma,
+            allow_star_expr=allow_star_expr,
             remove_generator_parens=remove_generator_parens,
             is_subscript=is_subscript,
         )
