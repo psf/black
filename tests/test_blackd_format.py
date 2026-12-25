@@ -141,6 +141,20 @@ def test_unreachable_server(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
     assert src.read_bytes().decode() == UNFORMATTED
 
 
+@pytest.mark.parametrize("url", ["", "http://[::1", "://x"])
+def test_invalid_url_is_an_error_not_a_traceback(
+    url: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    src = tmp_path / "a.py"
+    src.write_bytes(UNFORMATTED.encode())
+
+    code = blackd_format.main([f"--url={url}", str(src)])
+
+    assert code == 123
+    assert "invalid blackd URL" in capsys.readouterr().err
+    assert src.read_bytes().decode() == UNFORMATTED
+
+
 @pytest.mark.parametrize("status", [201, 202, 206])
 def test_unexpected_success_status_preserves_file(
     status: int, tmp_path: Path, capsys: pytest.CaptureFixture[str]

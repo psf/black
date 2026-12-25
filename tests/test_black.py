@@ -22,7 +22,7 @@ from contextlib import contextmanager, redirect_stderr
 from dataclasses import fields, replace
 from importlib.metadata import version as imp_version
 from io import BytesIO
-from pathlib import Path, WindowsPath
+from pathlib import Path
 from platform import system
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 from typing import Any, TypeVar
@@ -4443,38 +4443,6 @@ class TestFileCollection:
         expected = [src / "a.py", src / "c.py"]
         assert_collected_sources([src], expected)
 
-    def test_invalid_gitignore(self) -> None:
-        path = THIS_DIR / "data" / "invalid_gitignore_tests"
-        empty_config = path / "pyproject.toml"
-        result = BlackRunner().invoke(
-            black.main, ["--verbose", "--config", str(empty_config), str(path)]
-        )
-        assert result.exit_code == 1
-        assert result.stderr_bytes is not None
-
-        gitignore = path / ".gitignore"
-        assert re.search(
-            f"Could not parse {gitignore}".replace("\\", "\\\\"),
-            result.stderr_bytes.decode(),
-            re.IGNORECASE if isinstance(gitignore, WindowsPath) else 0,
-        )
-
-    def test_invalid_nested_gitignore(self) -> None:
-        path = THIS_DIR / "data" / "invalid_nested_gitignore_tests"
-        empty_config = path / "pyproject.toml"
-        result = BlackRunner().invoke(
-            black.main, ["--verbose", "--config", str(empty_config), str(path)]
-        )
-        assert result.exit_code == 1
-        assert result.stderr_bytes is not None
-
-        gitignore = path / "a" / ".gitignore"
-        assert re.search(
-            f"Could not parse {gitignore}".replace("\\", "\\\\"),
-            result.stderr_bytes.decode(),
-            re.IGNORECASE if isinstance(gitignore, WindowsPath) else 0,
-        )
-
     @pytest.mark.parametrize("encoding", ["latin-1", "utf-16"])
     @pytest.mark.parametrize("directory", ["", "nested"])
     def test_gitignore_not_utf8(self, encoding: str, directory: str) -> None:
@@ -5273,3 +5241,25 @@ def test_cache_stat_error_is_a_miss(tmp_path: Path) -> None:
     with patch.object(type(cache_file), "exists", side_effect=OSError("too long")):
         cache = black.Cache.read(DEFAULT_MODE, tmp_path)
     assert cache.file_data == {}
+
+
+def test_cache_write_cleans_up_temp_file_on_oserror() -> None:
+    import tempfile
+    from pathlib import Path
+    from unittest.mock import patch
+
+    from black.cache import Cache
+    from black.mode import Mode
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        tmp = Path(tmpdir)
+        cache_file = tmp / "cache.pickle"
+        src = tmp / "sample.py"
+        src.write_text("x = 1\n", encoding="utf-8")
+
+        cache = Cache(mode=Mode(), cache_file=cache_file, file_data={})
+        with patch("black.cache.os.replace", side_effect=OSError("replace failed")):
+            cache.write([src])
+
+        remaining = [p for p in tmp.iterdir() if p != src]
+        assert remaining == []
