@@ -60,12 +60,16 @@
   followed by a trailer, when a comment makes the first line too long (#5939)
 - Keep trailers on the closing line of brackets with a magic trailing comma when the
   line ends with a comment, such as `)[0]  # comment` (#5976)
+- Keep parentheses around tuples as-written (#5946)
 - Fix an unstable formatting error when splitting a raw string argument in a long call
   when using the unstable `string_processing` feature (#5922)
+- Don't hug comparators if they already fit on one line (#5839)
 - Fix crash and extra spaces inside f-strings in a `case` guard, such as
   `case x if f"{x + 1}" in y:` (#5956)
 - Fix crash when splitting a long raw string that contains `\N`, such as
   `r"C:\New folder"`, when using the unstable `string_processing` feature (#5959)
+- Keep parentheses around an implicitly concatenated string that is the only element of
+  a collection when hugging brackets (#5926)
 
 ### Configuration
 
@@ -77,14 +81,17 @@
   and exclusion rules, without formatting them (#5714)
 - Fix `--force-exclude` not excluding a directory passed explicitly on the command line
   when the pattern matches only the directory, like `^/generated/$` (#5833)
-- Add `--ignore-fmt-comments` option (#5822)
+- Add `--ignore-fmt-comments` option (#5822, #5938)
 - Fix a `PermissionError` crash when formatting files on Windows network drives where
   path resolution is denied (#5886)
 - Skip subdirectories that cannot be read during file discovery instead of crashing with
   a `PermissionError` (#5897)
+- Ignore an empty `NO_COLOR` environment variable (#5974)
 - Fall back to `~/.config/black` when `XDG_CONFIG_HOME` is set to an empty string
   (#5903)
-- Honor `--skip-source-first-line` when formatting a string with `--code` (#5914)
+- Fall back to the default cache directory when `BLACK_CACHE_DIR` is set to an empty
+  string (#5936)
+- Honor `--skip-source-first-line` when formatting a string with `--code` (#5914, #5937)
 - Fix `--skip-source-first-line` making Jupyter notebooks fail to parse, by ignoring the
   option for notebooks (#5954)
 - Show an error that names the file instead of crashing when a `.gitignore` is not UTF-8

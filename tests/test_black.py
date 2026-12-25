@@ -680,6 +680,13 @@ class BlackTestCase(BlackBaseTestCase):
             self.assertEqual(result.exit_code, 0)
             self.assertIn(f" {header}\n-i = [1,2,3]\n+i = [1, 2, 3]", result.stdout)
 
+    def test_skip_source_first_line_via_code_parse_error(self) -> None:
+        code = "#!/usr/bin/env python\nx = (\n"
+        args = ["--code", code, "-x", f"--config={EMPTY_CONFIG}"]
+        result = BlackRunner().invoke(black.main, args)
+        self.assertEqual(result.exit_code, 123)
+        self.assertIn("error: cannot parse: <string>:2:5", result.stderr)
+
     def test_skip_source_first_line_via_stdin(self) -> None:
         for nl in ["\n", "\r\n"]:
             code = nl.join(["This is not valid Python syntax", "i = [1,2,3]", ""])
@@ -1144,6 +1151,13 @@ class BlackTestCase(BlackBaseTestCase):
         with patch.dict(os.environ, {"NO_COLOR": "1"}):
             output = str(report)
         self.assertEqual(output, unstyle(output))
+
+    def test_report_ignores_empty_no_color(self) -> None:
+        report = Report()
+        report.done(Path("f1"), black.Changed.YES)
+        with patch.dict(os.environ, {"NO_COLOR": ""}):
+            output = str(report)
+        self.assertIn("\033[", output)
 
     def test_lib2to3_parse(self) -> None:
         with self.assertRaises(black.InvalidInput) as exc_info:
@@ -3610,8 +3624,12 @@ class TestCaching:
             return_value=str(workspace1),
         )
 
-        # If BLACK_CACHE_DIR is not set, use user_cache_dir
+        # If BLACK_CACHE_DIR is not set or empty, use user_cache_dir
         monkeypatch.delenv("BLACK_CACHE_DIR", raising=False)
+        with patch_user_cache_dir:
+            assert get_cache_dir().parent == workspace1
+
+        monkeypatch.setenv("BLACK_CACHE_DIR", "")
         with patch_user_cache_dir:
             assert get_cache_dir().parent == workspace1
 

@@ -869,6 +869,10 @@ foo(
 )
 ```
 
+Parentheses around an implicitly concatenated string that is the only element of a
+collection are kept. Without them, the strings would look like separate elements with a
+missing comma.
+
 ## Unstable style
 
 (labels/unstable-style)=
