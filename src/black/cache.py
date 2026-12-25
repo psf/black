@@ -35,7 +35,7 @@ def get_cache_dir(cache_dir: Path | None = None) -> Path:
     # NOTE: Function mostly exists as a clean way to test getting the cache directory.
     default_cache_dir = user_cache_dir("black")
     if cache_dir is None:
-        cache_dir = Path(os.environ.get("BLACK_CACHE_DIR", default_cache_dir))
+        cache_dir = Path(os.environ.get("BLACK_CACHE_DIR") or default_cache_dir)
     cache_dir = cache_dir / __version__
     return cache_dir
 
