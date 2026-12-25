@@ -337,7 +337,8 @@ is typically useful when setting these options in a `pyproject.toml` configurati
 see [Configuration format](#configuration-format) for more information.
 
 These options use regular expressions, not shell globs. Paths have a leading `/` and are
-relative to the [project root](#where-black-looks-for-the-file) that _Black_ discovers.
+relative to the [project root](#where-black-looks-for-the-file) that _Black_ discovers,
+or to the directory given with `--project-root`.
 For example, `^/foo\.py$` matches only `foo.py` in that root. If no `pyproject.toml`,
 `.git`, or `.hg` is found, the project root may be the root of the file system; use
 `--verbose` to see which root _Black_ selected.
@@ -448,6 +449,14 @@ Python (CPython) 3.13.7
 Read configuration options from a configuration file. See
 [below](#configuration-via-a-file) for more details on the configuration file.
 
+#### `--project-root`
+
+Use the given directory as the project root instead of detecting it from the sources.
+Exclusion patterns are then relative to that directory, and _Black_ looks for
+`pyproject.toml` there when `--config` is not given. Sources outside the project root
+are skipped. This is useful in monorepos or sandboxed builds where no `.git` directory
+or root `pyproject.toml` is visible to _Black_.
+
 ### Environment variable options
 
 _Black_ supports the following configuration via environment variables.
@@ -540,6 +549,10 @@ starting from the common base directory of all files and directories passed on t
 command line. If it's not there, it looks in parent directories. It stops looking when
 it finds the file, or a `.git` directory, or a `.hg` directory, or the root of the file
 system, whichever comes first.
+
+If you pass `--project-root`, _Black_ uses that directory as the project root instead
+of detecting one: it looks for `pyproject.toml` there, and falls back to the global
+configuration if there is none.
 
 If you're formatting only standard input, _Black_ will look for configuration starting
 from the current working directory. If you pass `--stdin-filename`, it starts from that

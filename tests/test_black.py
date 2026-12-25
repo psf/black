@@ -2127,6 +2127,111 @@ class BlackTestCase(BlackBaseTestCase):
             assert result.exit_code == 0
             assert source.read_text(encoding="utf-8") == "value = 'hello'\n"
 
+    def test_cli_project_root_option_uses_configuration_there(self) -> None:
+        with TemporaryDirectory() as workspace:
+            root = Path(workspace)
+            (root / "pyproject.toml").write_text(
+                "[tool.black]\nline-length = 20\n", encoding="utf-8"
+            )
+            pkg = root / "pkg"
+            pkg.mkdir()
+            source = pkg / "example.py"
+            source.write_text("value = [1000, 2000, 3000]\n", encoding="utf-8")
+
+            with change_directory(pkg):
+                result = BlackRunner().invoke(
+                    black.main,
+                    ["--verbose", "--project-root", "..", str(source)],
+                    catch_exceptions=False,
+                )
+
+            assert result.exit_code == 0
+            assert (
+                f"Using `{root.resolve()}` as project root (--project-root)."
+                in result.stderr
+            )
+            assert "Using configuration from project root." in result.stderr
+            assert (
+                source.read_text(encoding="utf-8")
+                == "value = [\n    1000,\n    2000,\n    3000,\n]\n"
+            )
+
+    def test_cli_project_root_option_excludes_relative_to_root(self) -> None:
+        with TemporaryDirectory() as workspace:
+            root = Path(workspace)
+            (root / "pyproject.toml").write_text(
+                '[tool.black]\nexclude = "^/pkg/generated/"\n', encoding="utf-8"
+            )
+            pkg = root / "pkg"
+            pkg.mkdir()
+            kept = pkg / "kept.py"
+            kept.write_text("x = 1\n", encoding="utf-8")
+            generated = pkg / "generated"
+            generated.mkdir()
+            skipped = generated / "skipped.py"
+            skipped.write_text("y=1\n", encoding="utf-8")
+
+            with change_directory(pkg):
+                result = BlackRunner().invoke(
+                    black.main,
+                    ["--project-root", "..", "--show-files", "."],
+                    catch_exceptions=False,
+                )
+
+            assert result.exit_code == 0
+            assert str(kept.resolve()) in result.stdout
+            assert str(skipped.resolve()) not in result.stdout
+            assert skipped.read_text(encoding="utf-8") == "y=1\n"
+
+    def test_cli_project_root_option_with_explicit_config(self) -> None:
+        with TemporaryDirectory() as workspace:
+            root = Path(workspace)
+            config = root / "configs" / "black.toml"
+            config.parent.mkdir()
+            config.write_text(
+                '[tool.black]\nexclude = "^/generated/"\n', encoding="utf-8"
+            )
+            generated = root / "generated"
+            generated.mkdir()
+            skipped = generated / "skipped.py"
+            skipped.write_text("y=1\n", encoding="utf-8")
+            kept = root / "kept.py"
+            kept.write_text("x = 1\n", encoding="utf-8")
+
+            result = BlackRunner().invoke(
+                black.main,
+                [
+                    "--config",
+                    str(config),
+                    "--project-root",
+                    str(root),
+                    "--show-files",
+                    str(root),
+                ],
+                catch_exceptions=False,
+            )
+
+            assert result.exit_code == 0
+            assert str(kept.resolve()) in result.stdout
+            assert str(skipped.resolve()) not in result.stdout
+
+    def test_cli_project_root_option_must_be_a_directory(self) -> None:
+        with TemporaryDirectory() as workspace:
+            root = Path(workspace)
+            source = root / "example.py"
+            source.write_text("x = 1\n", encoding="utf-8")
+            not_a_dir = root / "file.txt"
+            not_a_dir.write_text("", encoding="utf-8")
+
+            for value in (str(not_a_dir), str(root / "missing")):
+                with self.subTest(value=value):
+                    result = BlackRunner().invoke(
+                        black.main, ["--project-root", value, str(source)]
+                    )
+
+                    assert result.exit_code == 2
+                    assert "Invalid value for '--project-root'" in result.stderr
+
     def test_cli_rejects_malformed_pyproject_toml_without_traceback(self) -> None:
         cases: list[tuple[str, bytes]] = [
             ("malformed_black", b"[tool.black\nline-length = 88\n"),
