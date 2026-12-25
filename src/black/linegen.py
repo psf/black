@@ -1989,17 +1989,21 @@ def delimiter_split(
             ]
             for d in delimiter_indices:
                 start = end = d + 1
+
                 # `async for`, `not in`, `is not`
-                two_words = leaves[start].type == token.ASYNC or (
-                    leaves[start].parent and leaves[start].parent.type == syms.comp_op
+                op = leaves[start]
+                two_words = op.type == token.ASYNC or (
+                    op.parent and op.parent.type == syms.comp_op
                 )
                 words = 2 if two_words else 1
+
                 while words or (
                     end in comment_indices
                     and leaves[end].fmt_pass_converted_first_leaf is None
                 ):
                     words -= end not in comment_indices
                     end += 1
+
                 # Put any comments following the operator before it
                 leaves[start:end] = sorted(
                     leaves[start:end], key=lambda leaf: leaf.type != STANDALONE_COMMENT
