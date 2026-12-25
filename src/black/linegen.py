@@ -1541,6 +1541,33 @@ def _prefer_split_rhs_oop_over_rhs(
     Returns whether we should prefer the result from a split omitting optional parens
     (rhs_oop) over the original (rhs).
     """
+    # Omitting the optional parens would merge several `type: ignore`s onto one line.
+    # Only the head's last line and the tail's first line count: the rest can still be
+    # split, and so can the tail if these parens are in it.
+    if all(leaf is not rhs.opening_bracket for leaf in rhs_oop.tail.leaves):
+        last_head_line: list[Leaf] = []
+        for leaf in reversed(rhs_oop.head.leaves):
+            last_head_line.append(leaf)
+            # Empty brackets can't be split
+            if (
+                leaf.type in CLOSING_BRACKETS
+                and leaf.prev_sibling is not leaf.opening_bracket
+            ):
+                break
+        first_tail_line: list[Leaf] = []
+        for leaf in rhs_oop.tail.leaves:
+            first_tail_line.append(leaf)
+            if (
+                leaf.type in OPENING_BRACKETS
+                and leaf.next_sibling is not None
+                and leaf.next_sibling.type not in CLOSING_BRACKETS
+            ):
+                break
+        if _hugging_merges_type_ignores(
+            rhs_oop.head, last_head_line
+        ) or _hugging_merges_type_ignores(rhs_oop.tail, first_tail_line):
+            return False
+
     # contains unsplittable type ignore
     if (
         rhs_oop.head.contains_unsplittable_type_ignore()
