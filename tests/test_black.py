@@ -665,6 +665,33 @@ class BlackTestCase(BlackBaseTestCase):
             self.assertIn(" Header will be skipped\r\n-i = [1,2,3]\r\n", actual)
             self.assertNotIn("\r\r\n", actual)
 
+    def test_fmt_skip_comment_before_closing_bracket_with_crlf_newlines(self) -> None:
+        code = (
+            b"class A(\r\n"
+            b"    B,  # fmt: skip\r\n"
+            b"    # comment\r\n"
+            b"):  # fmt: skip\r\n"
+            b"    pass\r\n"
+            b"\r\n"
+            b"\r\n"
+            b"f(\r\n"
+            b"    a,  # fmt: skip\r\n"
+            b"    # comment\r\n"
+            b")  # fmt: skip\r\n"
+            b"\r\n"
+            b"x = [\r\n"
+            b"    1,  # fmt: skip\r\n"
+            b"    # comment\r\n"
+            b"    2,  # fmt: skip\r\n"
+            b"]\r\n"
+        )
+        with TemporaryDirectory() as workspace:
+            test_file = Path(workspace) / "fmt_skip_crlf.py"
+            test_file.write_bytes(code)
+            for _ in range(2):
+                ff(test_file, write_back=black.WriteBack.YES)
+                self.assertEqual(test_file.read_bytes(), code)
+
     def test_skip_source_first_line_via_code(self) -> None:
         header = "This is not valid Python syntax"
         for nl in ["\n", "\r\n"]:
