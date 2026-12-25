@@ -84,7 +84,7 @@
   (#5903)
 - Fall back to the default cache directory when `BLACK_CACHE_DIR` is set to an empty
   string (#5936)
-- Honor `--skip-source-first-line` when formatting a string with `--code` (#5914)
+- Honor `--skip-source-first-line` when formatting a string with `--code` (#5914, #5937)
 - Fix `--skip-source-first-line` making Jupyter notebooks fail to parse, by ignoring the
   option for notebooks (#5954)
 - Show an error that names the file instead of crashing when a `.gitignore` is not UTF-8

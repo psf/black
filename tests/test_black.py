@@ -680,6 +680,13 @@ class BlackTestCase(BlackBaseTestCase):
             self.assertEqual(result.exit_code, 0)
             self.assertIn(f" {header}\n-i = [1,2,3]\n+i = [1, 2, 3]", result.stdout)
 
+    def test_skip_source_first_line_via_code_parse_error(self) -> None:
+        code = "#!/usr/bin/env python\nx = (\n"
+        args = ["--code", code, "-x", f"--config={EMPTY_CONFIG}"]
+        result = BlackRunner().invoke(black.main, args)
+        self.assertEqual(result.exit_code, 123)
+        self.assertIn("error: cannot parse: <string>:2:5", result.stderr)
+
     def test_skip_source_first_line_via_stdin(self) -> None:
         for nl in ["\n", "\r\n"]:
             code = nl.join(["This is not valid Python syntax", "i = [1,2,3]", ""])
