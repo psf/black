@@ -2898,7 +2898,7 @@ def _maybe_wrap_cms_in_parens(
         isinstance(first_child, Leaf)
         and first_child.type != token.NAME
         and any(
-            contains_fmt_directive(line[line.find("#") :], FMT_SKIP)
+            contains_fmt_directive(line[line.find("#") :], mode, FMT_SKIP)
             for line in first_child.value.splitlines()
             if "#" in line
         )
