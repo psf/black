@@ -54,6 +54,8 @@
   when using the unstable `string_processing` feature (#5922)
 - Fix crash and extra spaces inside f-strings in a `case` guard, such as
   `case x if f"{x + 1}" in y:` (#5956)
+- Keep commented expressions expanded if the comment is between operands, and move
+  trailing operators to after the comment (#5962)
 
 ### Configuration
 

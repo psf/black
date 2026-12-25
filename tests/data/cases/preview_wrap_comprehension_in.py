@@ -315,7 +315,6 @@ filtered_trait_instructions: list[str] = [
 ]
 
 [
-    a
-    for a in b
+    a for a in b
     # foo7
 ]
