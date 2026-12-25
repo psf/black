@@ -65,6 +65,10 @@ Currently, the following features are included in the preview style:
 - `remove_redundant_unpacking_parentheses`: Remove redundant parentheses around
   individual variables in unpacking targets.
   ([see below](labels/remove-redundant-unpacking-parentheses))
+- `parenthesize_starred_binary_operands`: Add parentheses around arithmetic and bitwise
+  expressions in iterable unpacking, for example, `f(*(left + right))` instead of
+  `f(*left + right)`. The rule applies outside subscripts, so `x[*left | right]` stays
+  as written.
 - `split_commented_method_chains`: Split long method chains consistently when a
   standalone comment separates two calls.
 - `fix_magic_trailing_comma_trailer_split`: When a magic trailing comma forces a line to
