@@ -200,8 +200,8 @@ total = price * (1 + tax)
 print((a, b))
 ```
 
-Both pairs stay around the tuple in `with ((a, b)):`, since `with (a, b):` has two context
-managers.
+Both pairs stay around the tuple in `with ((a, b)):`, since `with (a, b):` has two
+context managers.
 
 (labels/keep-trailers-on-bracket-comment-overflow)=
 
