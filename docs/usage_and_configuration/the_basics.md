@@ -321,6 +321,9 @@ Because of our [stability policy](../the_black_code_style/index.md), this will g
 stable formatting, but still allow you to take advantage of improvements that do not
 affect formatting.
 
+You can also use a PEP 440 version specifier such as `>=26,<27` or `==26.12.0`
+to constrain the version of _Black_.
+
 #### `--exclude`
 
 A regular expression that matches files and directories that should be excluded on
