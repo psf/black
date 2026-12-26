@@ -81,6 +81,9 @@
   `simplify_power_operator_hugging` feature obsolete (#5945)
 - Don't explode a dictionary next to an operator, such as in `text % {...}`, if it
   already fits on one line (#5978)
+- Preserve call parentheses around a single string argument when the callee is a literal
+  or ellipsis, such as `f"{a}"("b")`, `t"{a=}"("y")`, `1j("a")`, or `...("a")`, under
+  `string_processing` (#5973)
 
 ### Configuration
 
