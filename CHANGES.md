@@ -160,6 +160,8 @@
 
 <!-- Changes to Blackd -->
 
+- Process repeated file paths only once in `blackd-format`, avoiding duplicate diffs and
+  concurrent writes to the same file (#5990)
 - Reject non-positive `blackd-format --line-length` values before sending requests
   (#5900)
 - Reject invalid `X-Fast-Or-Safe` header values with HTTP 400 instead of silently
