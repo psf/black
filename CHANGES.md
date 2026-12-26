@@ -111,6 +111,8 @@
   process such as the Vim plugin sees edits (#5935)
 - Skip invalid `.gitignore` files when formatting explicit files or standard input, or
   when using `--exclude` (#5963)
+- Fix `--check` skipping a Python file after caching it through a symlink with a
+  different suffix, such as `.pyi` (#5998)
 
 ### Packaging
 
