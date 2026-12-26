@@ -232,13 +232,16 @@ async def format_code(
     header: str = "",
 ) -> str:
     async with executor_semaphore:
+        # The parser expects decoded source without the leading byte order mark.
+        if not header and req_str.startswith("\ufeff"):
+            header, req_str = req_str[0], req_str[1:]
+
         loop = asyncio.get_event_loop()
         formatted_str = await loop.run_in_executor(
             executor, partial(black.format_file_contents, req_str, fast=fast, mode=mode)
         )
 
-        # Put the skipped first line back. This has to happen before diffing so the
-        # line ends up as part of the patch instead of being glued in front of it.
+        # Restore the skipped line or byte order mark before computing the diff.
         req_str = header + req_str
         formatted_str = header + formatted_str
 
