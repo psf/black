@@ -98,7 +98,8 @@ def fix_multiline_docstring(docstring: str, prefix: str) -> str:
         last_line_idx = len(lines) - 2
         for i, line in enumerate(lines[1:]):
             stripped_line = line[indent:]
-            if not has_doctest:
+            # doctest treats a line of only spaces as a blank line
+            if not has_doctest or not stripped_line.strip(" "):
                 stripped_line = stripped_line.rstrip()
             if stripped_line or i == last_line_idx:
                 trimmed.append(prefix + stripped_line)
