@@ -82,7 +82,7 @@
 - Don't explode a dictionary next to an operator, such as in `text % {...}`, if it
   already fits on one line (#5978)
 - Fix crash on a dictionary value over several lines whose last line ends with a comma
-  and `# fmt: skip` (#0000)
+  and `# fmt: skip` (#5994)
 
 ### Configuration
 
