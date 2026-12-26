@@ -1947,6 +1947,7 @@ def delimiter_split(
         raise CannotSplit("Splitting a single attribute from its owner looks wrong")
 
     leaves = list(line.leaves)
+    comments = dict(line.comments)
     if (
         Preview.keep_commented_expressions_together in mode
         and line.contains_standalone_comments()
@@ -1993,6 +1994,13 @@ def delimiter_split(
                 leaves[start:end] = sorted(
                     leaves[start:end], key=lambda leaf: leaf.type != STANDALONE_COMMENT
                 )
+                if leaves[start].type == STANDALONE_COMMENT:
+                    # Trailing comments of the operator come first, so move them as well
+                    for leaf in leaves[start:end]:
+                        comments[id(leaves[d])] = [
+                            *comments.get(id(leaves[d]), []),
+                            *comments.pop(id(leaf), []),
+                        ]
 
     rhs: RHSResult | None = None
     if (
@@ -2055,7 +2063,7 @@ def delimiter_split(
 
         append_to_line(leaf)
 
-        if id(leaf) in line.comments:
+        if id(leaf) in comments:
             previous_priority = leaf_idx > 0 and bt.delimiters.get(
                 id(leaves[leaf_idx - 1])
             )
@@ -2063,7 +2071,7 @@ def delimiter_split(
                 previous_priority != delimiter_priority
                 or delimiter_priority in MIGRATE_COMMENT_DELIMITERS
             ):
-                for comment_after in line.comments_after(leaf):
+                for comment_after in comments[id(leaf)]:
                     append_to_line(comment_after)
 
         lowest_depth = min(lowest_depth, leaf.bracket_depth)
@@ -2080,9 +2088,9 @@ def delimiter_split(
             if (
                 leaf_idx + 1 < len(leaves)
                 and delimiter_priority not in MIGRATE_COMMENT_DELIMITERS
-                and id(leaves[leaf_idx + 1]) in line.comments
+                and id(leaves[leaf_idx + 1]) in comments
             ):
-                for comment_after in line.comments_after(leaves[leaf_idx + 1]):
+                for comment_after in comments[id(leaves[leaf_idx + 1])]:
                     append_to_line(comment_after)
 
             split_lines.append(current_line)

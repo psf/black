@@ -182,6 +182,32 @@ x = (
     == 2  # trailing
 )
 
+x = (
+    aaa and  # 25 first
+    # 25 second
+    bbb
+)
+
+x = (
+    aaa  # 26 first
+    # 26 second
+    and  # 26 third
+    # 26 fourth
+    bbb  # 26 fifth
+)
+
+x = (
+    a not in  # 27 first
+    # 27 second
+    b
+)
+
+x = [
+    x for x in items if  # 28 first
+    # 28 second
+    x
+]
+
 # output
 # 1
 def f():
@@ -365,3 +391,30 @@ x = (
     # 24
     == 2  # trailing
 )
+
+x = (
+    aaa  # 25 first
+    # 25 second
+    and bbb
+)
+
+x = (
+    aaa  # 26 first
+    # 26 second
+    # 26 third
+    # 26 fourth
+    and bbb  # 26 fifth
+)
+
+x = (
+    a  # 27 first
+    # 27 second
+    not in b
+)
+
+x = [
+    x
+    for x in items  # 28 first
+    # 28 second
+    if x
+]
