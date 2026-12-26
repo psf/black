@@ -5297,3 +5297,47 @@ def test_cache_write_cleans_up_temp_file_on_oserror() -> None:
 
         remaining = [p for p in tmp.iterdir() if p != src]
         assert remaining == []
+
+
+@pytest.mark.parametrize(
+    "global_value, kwargs, expected",
+    [
+        ("", {}, set()),
+        ("py311", {}, {TargetVersion.PY311}),
+        (["py311", "py312"], {}, {TargetVersion.PY311, TargetVersion.PY312}),
+        ("py311", {"target_version": "py312"}, {TargetVersion.PY312}),
+    ],
+)
+def test_vim_plugin_target_version(
+    global_value: str | list[str],
+    kwargs: dict[str, str],
+    expected: set[TargetVersion],
+) -> None:
+    script = (PROJECT_ROOT / "autoload" / "black.vim").read_text(encoding="utf-8")
+    source = script.split("python3 << EndPython3\n")[1].split("\nEndPython3\n")[0]
+    variables = {
+        "@%": "",
+        "g:black_use_virtualenv ? 'true' : 'false'": "false",
+        "g:black_linelength": "88",
+        "g:black_fast": "0",
+        "g:black_skip_string_normalization": "0",
+        "g:black_quiet": "1",
+        "g:black_skip_magic_trailing_comma": "0",
+        "g:black_preview": "0",
+        "g:black_target_version": global_value,
+    }
+    vim = MagicMock()
+    vim.eval.side_effect = variables.__getitem__
+    namespace: dict[str, Any] = {}
+
+    with patch.dict(sys.modules, {"vim": vim}):
+        exec(source, namespace)
+        with (
+            patch("black.find_pyproject_toml", return_value=None),
+            patch(
+                "black.format_file_contents", side_effect=black.NothingChanged
+            ) as fmt,
+        ):
+            namespace["Black"](**kwargs)
+
+    assert fmt.call_args.kwargs["mode"].target_versions == expected
