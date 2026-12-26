@@ -188,6 +188,8 @@
   in parentheses, as written by Poetry, such as `black (>=26.1.0,<27.0.0)` (#5953)
 - Treat a major-only `version` input in the GitHub Action, such as `26`, as `~=26.0`
   instead of `==26`, matching `required-version` in `pyproject.toml` (#5959)
+- Vim: Keep marks, the jump list and the change list when formatting, and keep the
+  cursor and folds on the same code, by replacing only the lines that changed (#5967)
 
 ### Documentation
 
