@@ -222,6 +222,11 @@ def test_cell_magic_noop() -> None:
         ),
         pytest.param("env =  %env", "env = %env", id="Assignment to magic"),
         pytest.param(
+            "%pwd\n" * 17 + "x=1",
+            "%pwd\n" * 17 + "x = 1",
+            id="More than 16 four-character magics",
+        ),
+        pytest.param(
             "files: list[str] =!ls",
             "files: list[str] = !ls",
             id="Annotated system assignment",
