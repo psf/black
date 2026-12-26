@@ -63,7 +63,7 @@
   followed by a trailer, when a comment makes the first line too long (#5939)
 - Keep trailers on the closing line of brackets with a magic trailing comma when the
   line ends with a comment, such as `)[0]  # comment` (#5976)
-- Keep parentheses around tuples as-written (#5946)
+- Keep parentheses around tuples as-written (#5946, #5980)
 - Fix an unstable formatting error when splitting a raw string argument in a long call
   when using the unstable `string_processing` feature (#5922)
 - Don't unwrap names that could trigger automagics or autocalls in Jupyter notebooks
@@ -155,6 +155,8 @@
 - Report a configuration error if `project.requires-python` is not a string (#5820)
 - Don't print `SyntaxWarning`s, such as for invalid escape sequences, when formatting
   Jupyter notebooks (#5915)
+- Fix `--diff` output that `patch` and `git apply` reject for files that start with a
+  UTF-8 byte order mark, also in `blackd-format` (#5981)
 
 ### _Blackd_
 
