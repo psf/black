@@ -35,6 +35,8 @@
   such as `((first,` ... `*rest)) = a` (#5971)
 - Fix crash on an awaited expression with several redundant parentheses, such as
   `await (((a).b)())` (#5972)
+- Keep the indentation of brackets that contain a comment followed by an empty
+  `# fmt: off` / `# fmt: on` block (#5881)
 
 ### Preview style
 
