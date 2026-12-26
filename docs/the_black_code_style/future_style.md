@@ -290,7 +290,7 @@ tests = {
 
 This also affects operations involving dictionaries (such as string formatting with
 `%`), keeping the operator and dictionary together on the line when the dictionary
-contents can be wrapped onto new lines:
+contents have to be wrapped onto new lines anyway:
 
 ```python
 # Before

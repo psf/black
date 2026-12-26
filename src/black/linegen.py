@@ -2005,12 +2005,20 @@ def delimiter_split(
         except CannotSplit:
             pass
 
+    hug_dict_operand = False
     if (
         rhs is not None
         and Preview.keep_dict_keys_with_operators in mode
         and _can_defer_dict_key_delimiter_to_rhs(line, rhs, mode)
     ):
-        raise CannotSplit("Dict key delimiter will explode via right_hand_split")
+        # In `text % {...}` the dictionary is an operand instead of holding the key.
+        # Whether to hug it depends on how the operation splits below.
+        hug_dict_operand = (
+            rhs.opening_bracket.type == token.LBRACE
+            and rhs.head.leaves[-2].type != token.COLON
+        )
+        if not hug_dict_operand:
+            raise CannotSplit("Dict key delimiter will explode via right_hand_split")
 
     current_line = Line(
         mode=line.mode, depth=line.depth, inside_brackets=line.inside_brackets
@@ -2089,16 +2097,18 @@ def delimiter_split(
         split_lines.append(current_line)
 
     if (
-        rhs is not None
-        and Preview.hug_comparator in mode
-        and delimiter_priority == COMPARATOR_PRIORITY
-        and bt.delimiter_count_with_priority(delimiter_priority) == 1
-        and _can_defer_lone_comparator_to_rhs(line, rhs, mode)
-        and any(
-            split_line.contains_magic_trailing_comma()
-            or not is_line_short_enough(split_line, mode=mode)
-            for split_line in split_lines
+        hug_dict_operand
+        or (
+            rhs is not None
+            and Preview.hug_comparator in mode
+            and delimiter_priority == COMPARATOR_PRIORITY
+            and bt.delimiter_count_with_priority(delimiter_priority) == 1
+            and _can_defer_lone_comparator_to_rhs(line, rhs, mode)
         )
+    ) and any(
+        split_line.contains_magic_trailing_comma()
+        or not is_line_short_enough(split_line, mode=mode)
+        for split_line in split_lines
     ):
         raise CannotSplit("Bracketed RHS will explode via right_hand_split")
 
