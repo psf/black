@@ -282,6 +282,17 @@ class LineGenerator(Visitor[Line]):
                 if not child.prev_sibling or child.prev_sibling.type != token.COLON:
                     continue
 
+                value_end = last_leaf(child)
+                if (
+                    value_end is not None
+                    and value_end.type == STANDALONE_COMMENT
+                    and child.next_sibling is not None
+                    and child.next_sibling.type != token.COMMA
+                ):
+                    # `# fmt: skip` on the last line of the value also hid the comma,
+                    # so a closing parenthesis would end up after the comma.
+                    continue
+
                 if not is_walrus_assignment(child):
                     maybe_make_parens_invisible_in_atom(
                         child,
