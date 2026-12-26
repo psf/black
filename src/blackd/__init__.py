@@ -39,6 +39,7 @@ UNSTABLE = "X-Unstable"
 ENABLE_UNSTABLE_FEATURE = "X-Enable-Unstable-Feature"
 FAST_OR_SAFE_HEADER = "X-Fast-Or-Safe"
 DIFF_HEADER = "X-Diff"
+IGNORE_FMT_COMMENTS_HEADER = "X-Ignore-Fmt-Comments"
 
 BLACK_HEADERS = [
     PROTOCOL_VERSION_HEADER,
@@ -52,6 +53,7 @@ BLACK_HEADERS = [
     ENABLE_UNSTABLE_FEATURE,
     FAST_OR_SAFE_HEADER,
     DIFF_HEADER,
+    IGNORE_FMT_COMMENTS_HEADER,
 ]
 
 # Response headers
@@ -280,6 +282,8 @@ def parse_mode(headers: MultiMapping[str]) -> black.Mode:
     skip_magic_trailing_comma = bool(headers.get(SKIP_MAGIC_TRAILING_COMMA, False))
     skip_source_first_line = bool(headers.get(SKIP_SOURCE_FIRST_LINE, False))
 
+    ignore_fmt_comments = bool(headers.get(IGNORE_FMT_COMMENTS_HEADER, False))
+
     preview = bool(headers.get(PREVIEW, False))
     unstable = bool(headers.get(UNSTABLE, False))
     enable_features: set[black.Preview] = set()
@@ -304,6 +308,7 @@ def parse_mode(headers: MultiMapping[str]) -> black.Mode:
         preview=preview,
         unstable=unstable,
         enabled_features=enable_features,
+        ignore_fmt_comments=ignore_fmt_comments,
     )
 
 

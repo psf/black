@@ -53,6 +53,7 @@ def test_build_headers() -> None:
         "hug_parens_with_braces_and_square_brackets",
         "--fast",
         "f.py",
+        "--ignore-fmt-comments",
     ])
     assert blackd_format.build_headers(args) == {
         "X-Protocol-Version": "1",
@@ -64,6 +65,7 @@ def test_build_headers() -> None:
         "X-Preview": "yes",
         "X-Unstable": "yes",
         "X-Enable-Unstable-Feature": "hug_parens_with_braces_and_square_brackets",
+        "X-Ignore-Fmt-Comments": "yes",
         "X-Fast-Or-Safe": "fast",
     }
 
@@ -139,6 +141,20 @@ def test_unreachable_server(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
     assert src.read_bytes().decode() == UNFORMATTED
 
 
+@pytest.mark.parametrize("url", ["", "http://[::1", "://x"])
+def test_invalid_url_is_an_error_not_a_traceback(
+    url: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    src = tmp_path / "a.py"
+    src.write_bytes(UNFORMATTED.encode())
+
+    code = blackd_format.main([f"--url={url}", str(src)])
+
+    assert code == 123
+    assert "invalid blackd URL" in capsys.readouterr().err
+    assert src.read_bytes().decode() == UNFORMATTED
+
+
 @pytest.mark.parametrize("status", [201, 202, 206])
 def test_unexpected_success_status_preserves_file(
     status: int, tmp_path: Path, capsys: pytest.CaptureFixture[str]
@@ -204,6 +220,21 @@ def test_incomplete_response(
     err = capsys.readouterr().err
     assert f"error: cannot format {bad}: error talking to blackd" in err
     assert "2 files failed to reformat." in err
+
+
+def test_notebook_is_rejected(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    notebook = b'{"cells": [], "metadata": {}, "nbformat": 4, "nbformat_minor": 5}\n'
+    src = tmp_path / "nb.ipynb"
+    src.write_bytes(notebook)
+    monkeypatch.setattr(blackd_format, "request_format", lambda *_: b"changed\n")
+
+    assert blackd_format.main([str(src)]) == 123
+    assert src.read_bytes() == notebook
+    assert "Jupyter notebooks are not supported" in capsys.readouterr().err
 
 
 def test_directory_is_rejected(
@@ -360,6 +391,21 @@ def test_diff_uses_source_encoding_when_stdout_cannot_encode_it(
 
 
 @pytest.mark.blackd
+def test_diff_keeps_bom_in_first_line(
+    blackd_url: str, tmp_path: Path, capsysbinary: pytest.CaptureFixture[bytes]
+) -> None:
+    src = tmp_path / "a.py"
+    src.write_bytes(b"\xef\xbb\xbfx=1\n")
+
+    code = blackd_format.main([f"--url={blackd_url}", "--diff", str(src)])
+
+    assert code == 0
+    out = capsysbinary.readouterr().out
+    assert out.startswith(b"--- ")
+    assert b"\n-\xef\xbb\xbfx=1\n+\xef\xbb\xbfx = 1\n" in out
+
+
+@pytest.mark.blackd
 def test_stdin(
     blackd_url: str,
     monkeypatch: pytest.MonkeyPatch,
@@ -405,6 +451,21 @@ def test_stdin_check_writes_nothing(
 
     assert code == 1
     assert capsysbinary.readouterr().out == b""
+
+
+@pytest.mark.blackd
+def test_stdin_echoes_source_when_formatting_fails(
+    blackd_url: str,
+    monkeypatch: pytest.MonkeyPatch,
+    capsysbinary: pytest.CaptureFixture[bytes],
+) -> None:
+    stdin = io.TextIOWrapper(io.BytesIO(b"def f(:\n"), encoding="utf-8")
+    monkeypatch.setattr(sys, "stdin", stdin)
+
+    code = blackd_format.main([f"--url={blackd_url}", "-q", "-"])
+
+    assert code == 123
+    assert capsysbinary.readouterr().out == b"def f(:\n"
 
 
 @pytest.mark.blackd

@@ -382,6 +382,36 @@ def test_cell_magic_with_magic() -> None:
 @pytest.mark.parametrize(
     "src, expected",
     (
+        ("x=1\r\ny =  2", "x = 1\r\ny = 2"),
+        ("x=1\r\ny =  2\r\n", "x = 1\r\ny = 2"),
+        ("x=1\r\ny =  2\r\n\r\n", "x = 1\r\ny = 2"),
+    ),
+)
+def test_cell_crlf_has_no_trailing_carriage_return(src: str, expected: str) -> None:
+    result = format_cell(src, fast=True, mode=JUPYTER_MODE)
+    assert result == expected
+
+
+def test_notebook_crlf_cell_source_has_no_trailing_carriage_return() -> None:
+    notebook = {
+        "cells": [{
+            "cell_type": "code",
+            "execution_count": None,
+            "metadata": {},
+            "outputs": [],
+            "source": ["x=1\r\n", "y =  2"],
+        }],
+        "metadata": {},
+        "nbformat": 4,
+        "nbformat_minor": 4,
+    }
+    result = format_file_contents(json.dumps(notebook), fast=True, mode=JUPYTER_MODE)
+    assert json.loads(result)["cells"][0]["source"] == ["x = 1\r\n", "y = 2"]
+
+
+@pytest.mark.parametrize(
+    "src, expected",
+    (
         ("\n\n\n%time \n\n", "%time"),
         ("  \n\t\n%%timeit -n4\nx=2  \n\r\n", "%%timeit -n4\nx = 2"),
         (
@@ -450,6 +480,27 @@ def test_cell_magic_nested() -> None:
     src = "%%time\n%%time\n2+2"
     result = format_cell(src, fast=True, mode=JUPYTER_MODE)
     expected = "%%time\n%%time\n2 + 2"
+    assert result == expected
+
+
+@pytest.mark.parametrize(
+    "src",
+    (
+        "%%time\n%%bash\nN=4",
+        "%%capture out\n \n%%R\nx <- c(1,2)",
+        "%%time\n# comment\n%%bash\nN=4",
+        "%%time\n%%capture\n%%bash\nN=4",
+    ),
+)
+def test_non_python_cell_magic_nested_noop(src: str) -> None:
+    with pytest.raises(NothingChanged):
+        format_cell(src, fast=True, mode=JUPYTER_MODE)
+
+
+def test_cell_magic_with_non_python_cell_magic_in_string() -> None:
+    src = '%%time\ns="""\n%%bash\n"""'
+    result = format_cell(src, fast=True, mode=JUPYTER_MODE)
+    expected = '%%time\ns = """\n%%bash\n"""'
     assert result == expected
 
 
@@ -657,6 +708,25 @@ def test_entire_notebook_without_changes() -> None:
         format_file_contents(content, fast=True, mode=JUPYTER_MODE)
 
 
+@pytest.mark.parametrize("surrogate", ["\\ud83d", "\\udcff"])
+def test_notebook_with_lone_surrogate(tmp_path: pathlib.Path, surrogate: str) -> None:
+    nb = (
+        '{"cells": [{"cell_type": "code", "metadata": {}, "outputs": [{"name": '
+        f'"stdout", "output_type": "stream", "text": ["{surrogate} \\u00e9"]}}], '
+        '"source": ["x=1"]}], "metadata": {}, "nbformat": 4, "nbformat_minor": 5}'
+    )
+    path = tmp_path / "notebook.ipynb"
+    path.write_text(nb, encoding="utf-8")
+
+    result = runner.invoke(main, [str(path), f"--config={EMPTY_CONFIG}"])
+
+    assert result.exit_code == 0, result.output
+    content = path.read_text(encoding="utf-8")
+    assert surrogate in content
+    assert "\u00e9" in content
+    assert json.loads(content)["cells"][0]["source"] == ["x = 1"]
+
+
 def test_non_python_notebook() -> None:
     content = read_jupyter_notebook("jupyter", "non_python_notebook")
 
@@ -824,6 +894,43 @@ def test_ipynb_flag(tmp_path: pathlib.Path) -> None:
     )
     expected = "@@ -1,3 +1,3 @@\n %%time\n \n-print('foo')\n+print(\"foo\")\n"
     assert expected in result.output
+
+
+def test_skip_source_first_line_ignored_for_ipynb_file(tmp_path: pathlib.Path) -> None:
+    nb = get_case_path("jupyter", "notebook_trailing_newline.ipynb")
+    expected = format_file_contents(
+        nb.read_text(encoding="utf-8"), fast=False, mode=JUPYTER_MODE
+    )
+    tmp_nb = tmp_path / "notebook.ipynb"
+    tmp_nb.write_bytes(nb.read_bytes())
+    result = runner.invoke(
+        main, [str(tmp_nb), "--skip-source-first-line", f"--config={EMPTY_CONFIG}"]
+    )
+    assert result.exit_code == 0, result.output
+    assert tmp_nb.read_text(encoding="utf-8") == expected
+
+
+@pytest.mark.parametrize("indent", [None, 1])
+@pytest.mark.parametrize(
+    "args", [["-", "--ipynb"], ["-", "--stdin-filename=nb.ipynb"], ["--ipynb"]]
+)
+def test_skip_source_first_line_ignored_for_ipynb_string(
+    args: list[str], indent: int | None
+) -> None:
+    notebook = {
+        "cells": [{"cell_type": "code", "source": ["x=1"], "outputs": []}],
+        "metadata": {},
+    }
+    src = json.dumps(notebook, indent=indent)
+    if "-" not in args:
+        args = [*args, "--code", src]
+    result = runner.invoke(
+        main,
+        [*args, "-q", "--skip-source-first-line", f"--config={EMPTY_CONFIG}"],
+        input=src,
+    )
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout)["cells"][0]["source"] == ["x = 1"]
 
 
 def test_line_ranges_with_ipynb_file(tmp_path: pathlib.Path) -> None:

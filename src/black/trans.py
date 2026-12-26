@@ -7,7 +7,7 @@ from abc import ABC, abstractmethod
 from collections import defaultdict
 from collections.abc import Callable, Collection, Iterable, Iterator, Sequence
 from dataclasses import dataclass
-from typing import Any, ClassVar, Final, Literal, TypeVar, Union
+from typing import Any, ClassVar, Final, TypeVar, Union
 
 from mypy_extensions import trait
 
@@ -49,7 +49,7 @@ class CannotTransform(Exception):
 # types
 T = TypeVar("T")
 LN = Union[Leaf, Node]
-Transformer = Callable[[Line, Collection[Feature], Mode], Iterator[Line]]
+Transformer = Callable[[Line, Collection[Feature], Mode], Iterable[Line]]
 Index = int
 NodeType = int
 ParserState = int
@@ -67,152 +67,6 @@ def TErr(err_msg: str) -> Err[CannotTransform]:
     """
     cant_transform = CannotTransform(err_msg)
     return Err(cant_transform)
-
-
-# Remove when `simplify_power_operator_hugging` becomes stable.
-def hug_power_op(
-    line: Line, features: Collection[Feature], mode: Mode
-) -> Iterator[Line]:
-    """A transformer which normalizes spacing around power operators."""
-
-    # Performance optimization to avoid unnecessary Leaf clones and other ops.
-    for leaf in line.leaves:
-        if leaf.type == token.DOUBLESTAR:
-            break
-    else:
-        raise CannotTransform("No doublestar token was found in the line.")
-
-    def is_simple_lookup(index: int, kind: Literal[1, -1]) -> bool:
-        # Brackets and parentheses indicate calls, subscripts, etc. ...
-        # basically stuff that doesn't count as "simple". Only a NAME lookup
-        # or dotted lookup (eg. NAME.NAME) is OK.
-        if kind == -1:
-            return handle_is_simple_look_up_prev(line, index, {token.RPAR, token.RSQB})
-        else:
-            return handle_is_simple_lookup_forward(
-                line, index, {token.LPAR, token.LSQB}
-            )
-
-    def is_simple_operand(index: int, kind: Literal[1, -1]) -> bool:
-        # An operand is considered "simple" if's a NAME, a numeric CONSTANT, a simple
-        # lookup (see above), with or without a preceding unary operator.
-        start = line.leaves[index]
-        if start.type in {token.NAME, token.NUMBER}:
-            return is_simple_lookup(index, kind)
-
-        if start.type in {token.PLUS, token.MINUS, token.TILDE}:
-            if line.leaves[index + 1].type in {token.NAME, token.NUMBER}:
-                # kind is always one as bases with a preceding unary op will be checked
-                # for simplicity starting from the next token (so it'll hit the check
-                # above).
-                return is_simple_lookup(index + 1, kind=1)
-
-        return False
-
-    new_line = line.clone()
-    should_hug = False
-    for idx, leaf in enumerate(line.leaves):
-        hug_this_leaf = should_hug
-        should_hug = (
-            (0 < idx < len(line.leaves) - 1)
-            and leaf.type == token.DOUBLESTAR
-            and is_simple_operand(idx - 1, kind=-1)
-            and line.leaves[idx - 1].value != "lambda"
-            and is_simple_operand(idx + 1, kind=1)
-        )
-
-        if hug_this_leaf or should_hug:
-            new_leaf = leaf.clone()
-            new_leaf.prefix = ""
-        else:
-            # Only the operands around a hugged `**` need a copy. Reuse the leaf
-            # otherwise: a clone has no parent, and the trailing-comma guards in
-            # `Line.append` read the tree to tell a syntactically required comma
-            # (a one-tuple, or a one-element subscript like `a[x,]`) from a magic
-            # one. Without a parent they can't, so the comma was being dropped
-            # under --skip-magic-trailing-comma.
-            new_leaf = leaf
-
-        # We have to be careful to make a new line properly:
-        # - bracket related metadata must be maintained (handled by Line.append)
-        # - comments need to copied over, updating the leaf IDs they're attached to
-        new_line.append(new_leaf, preformatted=True)
-        for comment_leaf in line.comments_after(leaf):
-            new_line.append(comment_leaf, preformatted=True)
-
-    yield new_line
-
-
-# Remove when `simplify_power_operator_hugging` becomes stable.
-def handle_is_simple_look_up_prev(line: Line, index: int, disallowed: set[int]) -> bool:
-    """
-    Handling the determination of is_simple_lookup for the lines prior to the doublestar
-    token. This is required because of the need to isolate the chained expression
-    to determine the bracket or parenthesis belong to the single expression.
-    """
-    contains_disallowed = False
-    chain = []
-
-    while 0 <= index < len(line.leaves):
-        current = line.leaves[index]
-        chain.append(current)
-        if not contains_disallowed and current.type in disallowed:
-            contains_disallowed = True
-        if not is_expression_chained(chain):
-            return not contains_disallowed
-
-        index -= 1
-
-    return True
-
-
-# Remove when `simplify_power_operator_hugging` becomes stable.
-def handle_is_simple_lookup_forward(
-    line: Line, index: int, disallowed: set[int]
-) -> bool:
-    """
-    Handling decision is_simple_lookup for the lines behind the doublestar token.
-    This function is simplified to keep consistent with the prior logic and the forward
-    case are more straightforward and do not need to care about chained expressions.
-    """
-    while 0 <= index < len(line.leaves):
-        current = line.leaves[index]
-        if current.type in disallowed:
-            return False
-        if current.type not in {token.NAME, token.DOT} or (
-            current.type == token.NAME and current.value == "for"
-        ):
-            # If the current token isn't disallowed, we'll assume this is simple as
-            # only the disallowed tokens are semantically attached to this lookup
-            # expression we're checking. Also, stop early if we hit the 'for' bit
-            # of a comprehension.
-            return True
-
-        index += 1
-
-    return True
-
-
-# Remove when `simplify_power_operator_hugging` becomes stable.
-def is_expression_chained(chained_leaves: list[Leaf]) -> bool:
-    """
-    Function to determine if the variable is a chained call.
-    (e.g., foo.lookup, foo().lookup, (foo.lookup())) will be recognized as chained call)
-    """
-    if len(chained_leaves) < 2:
-        return True
-
-    current_leaf = chained_leaves[-1]
-    past_leaf = chained_leaves[-2]
-
-    if past_leaf.type == token.NAME:
-        return current_leaf.type in {token.DOT}
-    elif past_leaf.type in {token.RPAR, token.RSQB}:
-        return current_leaf.type in {token.RSQB, token.RPAR}
-    elif past_leaf.type in {token.LPAR, token.LSQB}:
-        return current_leaf.type in {token.NAME, token.LPAR, token.LSQB}
-    else:
-        return False
 
 
 class StringTransformer(ABC):
@@ -1062,7 +916,8 @@ class StringParenStripper(StringTransformer, CustomSplitMapMixin):
                                     # A non-empty trailer, e.g. .format(x).
                                     and LL[next_idx - 1].type in CLOSING_BRACKETS
                                     and LL[next_idx - 2].type not in OPENING_BRACKETS
-                                ) or (
+                                )
+                                or (
                                     next_idx == string_idx + 1
                                     and is_valid_index(next_idx + 1)
                                     and parent_type(LL[next_idx + 1])
@@ -1185,6 +1040,10 @@ class BaseStringSplitter(StringTransformer, CustomSplitMapMixin):
             would result in the splitting of an \N{...} expression (which is NOT
             allowed).
         """
+        # Raw strings have no named escapes, so \N is plain text in them.
+        if "r" in get_string_prefix(string).lower():
+            return
+
         # True - the previous backslash was unescaped
         # False - the previous backslash was escaped *or* there was no backslash
         previous_was_unescaped_backslash = False

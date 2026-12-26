@@ -70,6 +70,8 @@ def build_headers(args: argparse.Namespace) -> dict[str, str]:
         headers["X-Unstable"] = "yes"
     if args.enable_unstable_features:
         headers["X-Enable-Unstable-Feature"] = ",".join(args.enable_unstable_features)
+    if args.ignore_fmt_comments:
+        headers["X-Ignore-Fmt-Comments"] = "yes"
     if args.fast:
         headers["X-Fast-Or-Safe"] = "fast"
     return headers
@@ -79,13 +81,13 @@ def request_format(
     url: str, src: bytes, encoding: str, headers: dict[str, str], timeout: float
 ) -> bytes | None:
     """Send `src` to blackd. Return the formatted bytes, or None if unchanged."""
-    request = urllib.request.Request(
-        url,
-        data=src,
-        method="POST",
-        headers={**headers, "Content-Type": f"text/plain; charset={encoding}"},
-    )
     try:
+        request = urllib.request.Request(
+            url,
+            data=src,
+            method="POST",
+            headers={**headers, "Content-Type": f"text/plain; charset={encoding}"},
+        )
         with urllib.request.urlopen(request, timeout=timeout) as response:
             if response.status == 204:
                 return None
@@ -106,6 +108,10 @@ def request_format(
     except (http.client.HTTPException, OSError) as e:
         # For example a truncated response or a connection reset mid-read.
         raise BlackdError(f"error talking to blackd at {url}: {e!r}") from None
+    except ValueError as e:
+        # urllib raises ValueError for a malformed URL, e.g. an invalid
+        # IPv6 literal or a missing scheme.
+        raise BlackdError(f"invalid blackd URL {url!r}: {e}") from None
 
 
 def splitlines_no_ff(source: str) -> list[str]:
@@ -134,11 +140,15 @@ def diff(a: str, b: str, a_name: str, b_name: str) -> str:
 
 
 def format_one(src: str, args: argparse.Namespace, headers: dict[str, str]) -> Result:
+    data = b""
     try:
         if src == "-":
             data = sys.stdin.buffer.read()
         elif os.path.isdir(src):
             return Result(src, Changed.ERROR, message="is a directory, pass files")
+        elif src.endswith(".ipynb"):
+            message = "Jupyter notebooks are not supported, use black"
+            return Result(src, Changed.ERROR, message=message)
         else:
             with open(src, "rb") as f:
                 data = f.read()
@@ -154,12 +164,17 @@ def format_one(src: str, args: argparse.Namespace, headers: dict[str, str]) -> R
         then = datetime.now(timezone.utc)
         formatted = request_format(args.url, data, encoding, headers, args.timeout)
     except (OSError, SyntaxError, BlackdError) as e:
-        return Result(src, Changed.ERROR, message=str(e))
+        stdout = data if src == "-" else b""
+        return Result(src, Changed.ERROR, stdout=stdout, message=str(e))
 
     if formatted is None:
         return Result(src, Changed.NO, stdout=data if src == "-" else b"")
 
     if args.diff:
+        if encoding == "utf-8-sig":
+            # Like black, keep the byte order mark in the source's first line instead
+            # of writing it before the diff's header.
+            encoding = "utf-8"
         now = datetime.now(timezone.utc)
         # Label stdin the way black does.
         a_name, b_name = ("STDIN", "STDOUT") if src == "-" else (src, src)
@@ -271,6 +286,11 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         metavar="FEATURE",
         help="Enable one unstable feature. Repeatable.",
     )
+    parser.add_argument(
+        "--ignore-fmt-comments",
+        action="store_true",
+        help="Don't respect `# fmt: on/off/skip` comments.",
+    )
     safety = parser.add_mutually_exclusive_group()
     safety.add_argument(
         "--fast", action="store_true", help="Skip the AST safety checks."
@@ -335,6 +355,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         results = list(pool.map(lambda src: format_one(src, args, headers), args.src))
 
     for result in results:
+        if result.stdout and not (args.check or args.diff):
+            sys.stdout.buffer.write(result.stdout)
         if result.changed is Changed.ERROR:
             print(
                 f"error: cannot format {result.src}: {result.message}", file=sys.stderr
@@ -349,8 +371,6 @@ def main(argv: Sequence[str] | None = None) -> int:
                 # stdout's, which can't represent every character on Windows.
                 # The diff already includes the source line endings.
                 stdout_buffer.write(result.diff.encode(result.encoding))
-        elif result.stdout and not (args.check or args.diff):
-            sys.stdout.buffer.write(result.stdout)
         if not args.quiet and result.changed is Changed.YES and result.src != "-":
             verb = "would reformat" if args.check or args.diff else "reformatted"
             print(f"{verb} {result.src}", file=sys.stderr)

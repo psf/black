@@ -77,6 +77,8 @@ the request headers described below. Unlike _Black_, `blackd-format` does not re
 explicitly. It exits with 1 when `--check` finds files that would change, and with 123
 when any file could not be formatted.
 
+`blackd-format` rejects Jupyter notebooks (`.ipynb`). Use `black` to format them.
+
 ```{program-output} blackd-format --help
 
 ```
@@ -125,6 +127,8 @@ The headers controlling how source code is formatted are:
   `py3.5,py3.6`.
 - `X-Diff`: corresponds to the `--diff` command line flag. If present and its value is
   not an empty string, a diff of the formats will be output.
+- `X-Ignore-Fmt-Comments`: corresponds to the `--ignore-fmt-comments` command line flag.
+  If present, `# fmt: on/off/skip` will be ignored.
 
 If any of these headers are set to invalid values, `blackd` returns a `HTTP 400` error
 response, mentioning the name of the problematic header in the message body.
