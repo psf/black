@@ -4204,6 +4204,52 @@ class TestCaching:
             assert not cache.is_changed(clean)
             assert cache.is_changed(pending)
 
+    @pytest.mark.parametrize(
+        "sig", [signal.SIGINT, signal.SIGTERM], ids=["sigint", "sigterm"]
+    )
+    @event_loop()
+    def test_interrupted_check_after_tasks_complete_is_not_reported_as_success(
+        self, sig: signal.Signals
+    ) -> None:
+        if sys.platform == "win32":
+            pytest.skip("Signal handlers aren't supported on Windows")
+
+        class LateInterruptExecutor(Executor):
+            def __init__(self, max_workers: int) -> None:
+                self.signaled = False
+
+            def submit(
+                self, fn: Callable[..., Any], /, *args: Any, **kwargs: Any
+            ) -> Future[Any]:
+                future: Future[Any] = Future()
+                future.set_result(fn(*args, **kwargs))
+                if not self.signaled:
+                    self.signaled = True
+                    asyncio.get_running_loop().call_soon(os.kill, os.getpid(), sig)
+                return future
+
+        with (
+            cache_dir() as workspace,
+            patch("black.concurrency.ProcessPoolExecutor", new=LateInterruptExecutor),
+        ):
+            first = (workspace / "a.py").resolve()
+            first.write_text('print("a")\n', encoding="utf-8")
+            second = (workspace / "b.py").resolve()
+            second.write_text('print("b")\n', encoding="utf-8")
+            args = [
+                "--config",
+                str(THIS_DIR / "empty.toml"),
+                "--workers",
+                "2",
+                "--check",
+                str(workspace),
+            ]
+            result = BlackRunner().invoke(black.main, args)
+            assert result.exit_code == 1
+            assert "Aborting..." in result.stderr
+            assert "Aborted!" in result.stderr
+            assert "All done!" not in result.stderr
+
     def test_write_cache_write_fail(self) -> None:
         mode = DEFAULT_MODE
         with cache_dir() as workspace:
