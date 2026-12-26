@@ -12,7 +12,7 @@ how this parsing engine works.
 
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from typing import TYPE_CHECKING, Final, Union, cast
+from typing import TYPE_CHECKING, Final, cast
 
 from blib2to3.pgen2.grammar import Grammar
 from blib2to3.pytree import NL, Context, Leaf, Node, RawNode, convert
@@ -24,11 +24,13 @@ if TYPE_CHECKING:
     from blib2to3.pgen2.driver import TokenProxy
 
 
-Convert = Callable[[Grammar, RawNode], Union[Node, Leaf]]
-DFA = list[list[tuple[int, int]]]
-DFAS = tuple[DFA, dict[int, int]]
+Convert = Callable[[Grammar, RawNode], Node | Leaf]
+StackNode = NL | list[NL] | None
+StackEntry = tuple["CompiledDFA", int, int, StackNode]
+LastPushStep = tuple["CompiledDFA", int, int]
+PushChain = tuple[int, tuple[StackEntry, ...], LastPushStep | None]
 CompiledState = tuple[
-    dict[int, Union[int, tuple[int, "CompiledDFA", int]]],
+    dict[int, int | PushChain],
     bool,
     bool,
 ]
@@ -47,25 +49,61 @@ def _compile_grammar(grammar: Grammar) -> dict[int, CompiledDFA]:
     dfas = grammar.dfas
     compiled: dict[int, CompiledDFA] = {sym: [] for sym in dfas}
 
+    # First pass: collect raw single-step transitions and accept flags.
+    raw_dfas: dict[int, list[tuple[dict[int, int | tuple[int, int]], bool, bool]]] = {}
     for sym, (states, _first) in dfas.items():
-        c_states = compiled[sym]
+        raw_states: list[tuple[dict[int, int | tuple[int, int]], bool, bool]] = []
         for state_idx, arcs in enumerate(states):
-            trans: dict[int, Union[int, tuple[int, CompiledDFA, int]]] = {}
+            raw_trans: dict[int, int | tuple[int, int]] = {}
             can_accept = False
             for i, newstate in arcs:
                 t = labels[i][0]
                 if t >= 256:
-                    target_dfa = compiled[t]
-                    entry = (t, target_dfa, newstate)
+                    entry = (t, newstate)
                     for first_lbl in dfas[t][1]:
-                        if first_lbl not in trans:
-                            trans[first_lbl] = entry
+                        if first_lbl not in raw_trans:
+                            raw_trans[first_lbl] = entry
                 elif i == 0 and newstate == state_idx:
                     can_accept = True
-                elif i != 0:
-                    if i not in trans:
-                        trans[i] = newstate
+                elif i != 0 and i not in raw_trans:
+                    raw_trans[i] = newstate
             accept_only = can_accept and len(arcs) == 1
+            raw_states.append((raw_trans, can_accept, accept_only))
+        raw_dfas[sym] = raw_states
+
+    # Second pass: precompute full deterministic push chains down to the
+    # terminal shift, eliding intermediate accept-only frames (which start
+    # with 0 children, receive 1 child, and immediately pop it unchanged).
+    for sym, raw_states in raw_dfas.items():
+        c_states = compiled[sym]
+        for raw_trans, can_accept, accept_only in raw_states:
+            trans: dict[int, int | PushChain] = {}
+            for ilabel, action in raw_trans.items():
+                if isinstance(action, int):
+                    trans[ilabel] = action
+                else:
+                    target_sym, parent_next_state = action
+                    steps: list[LastPushStep] = []
+                    cur_sym = target_sym
+                    while True:
+                        cur_raw = raw_dfas[cur_sym]
+                        next_action = cur_raw[0][0][ilabel]
+                        if isinstance(next_action, int):
+                            if not cur_raw[next_action][2]:
+                                steps.append((compiled[cur_sym], next_action, cur_sym))
+                            break
+                        next_sym, cur_next_state = next_action
+                        if not cur_raw[cur_next_state][2]:
+                            steps.append((compiled[cur_sym], cur_next_state, cur_sym))
+                        cur_sym = next_sym
+                    if steps:
+                        prefix_entries: tuple[StackEntry, ...] = tuple(
+                            (st_dfa, st_state, st_type, None)
+                            for st_dfa, st_state, st_type in steps[:-1]
+                        )
+                        trans[ilabel] = (parent_next_state, prefix_entries, steps[-1])
+                    else:
+                        trans[ilabel] = (parent_next_state, (), None)
             c_states.append((trans, can_accept, accept_only))
 
     if len(_COMPILED_GRAMMARS) > 16:
@@ -74,27 +112,16 @@ def _compile_grammar(grammar: Grammar) -> dict[int, CompiledDFA]:
     return compiled
 
 
-def lam_sub(grammar: Grammar, node: RawNode) -> NL:
-    assert node[3] is not None
-    return Node(type=node[0], children=node[3])
-
-
-# A placeholder node, used when parser is backtracking.
-DUMMY_NODE = (-1, None, None, None)
-
-
-def stack_copy(
-    stack: list[tuple[CompiledDFA, int, RawNode]],
-) -> list[tuple[CompiledDFA, int, RawNode]]:
+def stack_copy(stack: list[StackEntry]) -> list[StackEntry]:
     """Nodeless stack copy."""
-    return [(dfa, label, DUMMY_NODE) for dfa, label, _ in stack]
+    return [(dfa, label, -1, None) for dfa, label, _, _ in stack]
 
 
 class Recorder:
     def __init__(self, parser: "Parser", ilabels: list[int], context: Context) -> None:
         self.parser = parser
         self._ilabels = ilabels
-        self.context = context  # not really matter
+        self.context = context
 
         self._dead_ilabels: set[int] = set()
         self._start_point = self.parser.stack
@@ -211,7 +238,7 @@ class Parser:
 
     """
 
-    def __init__(self, grammar: Grammar, convert: Convert | None = None) -> None:
+    def __init__(self, grammar: Grammar) -> None:
         """Constructor.
 
         The grammar argument is a grammar.Grammar instance; see the
@@ -219,20 +246,6 @@ class Parser:
 
         The parser is not ready yet for parsing; you must call the
         setup() method to get it started.
-
-        The optional convert argument is a function mapping concrete
-        syntax tree nodes to abstract syntax tree nodes.  If not
-        given, no conversion is done and the syntax tree produced is
-        the concrete syntax tree.  If given, it must be a function of
-        two arguments, the first being the grammar (a grammar.Grammar
-        instance), and the second being the concrete syntax tree node
-        to be converted.  The syntax tree is converted from the bottom
-        up.
-
-        **post-note: the convert argument is ignored since for Black's
-        usage, convert will always be blib2to3.pytree.convert. Allowing
-        this to be dynamic hurts mypyc's ability to use early binding.
-        These docs are left for historical and informational value.
 
         A concrete syntax tree node is a (type, value, context, nodes)
         tuple, where type is the node type (a token or symbol number),
@@ -247,8 +260,6 @@ class Parser:
         """
         self.grammar = grammar
         self._compiled_dfas = _compile_grammar(grammar)
-        # See note in docstring above. TL;DR this is ignored.
-        self.convert = convert or lam_sub
         self.is_backtracking = False
         self.last_token: int | None = None
 
@@ -267,12 +278,9 @@ class Parser:
         """
         if start is None:
             start = self.grammar.start
-        # Each stack entry is a tuple: (dfa, state, node).
-        # A node is a tuple: (type, value, context, children),
-        # where children is a list of nodes or None, and context may be None.
-        newnode: RawNode = (start, None, None, [])
-        stackentry = (self._compiled_dfas[start], 0, newnode)
-        self.stack: list[tuple[CompiledDFA, int, RawNode]] = [stackentry]
+        # Each stack entry is a tuple: (dfa, state, sym_type, children).
+        # children is None (0 children), an NL (1 child), or list[NL] (2+ children).
+        self.stack: list[StackEntry] = [(self._compiled_dfas[start], 0, start, None)]
         self.rootnode: NL | None = None
         self.used_names: set[str] = set()
         self.proxy = proxy
@@ -343,26 +351,33 @@ class Parser:
         stack = self.stack
         is_backtracking = self.is_backtracking
         while True:
-            dfa, state, node = stack[-1]
+            dfa, state, sym_type, children = stack[-1]
             transitions, can_accept, _ = dfa[state]
             action = transitions.get(ilabel)
             if action is None:
                 if can_accept:
                     # An accepting state, pop it and try something else
-                    if is_backtracking:
-                        stack.pop()
-                    else:
-                        pop_type, _, _, pop_children = stack.pop()[2]
-                        assert pop_children is not None
-                        popped: NL = (
-                            pop_children[0]
-                            if len(pop_children) == 1
-                            else Node(pop_type, pop_children)
-                        )
+                    stack.pop()
+                    if not is_backtracking:
+                        if isinstance(children, list):
+                            popped: NL = Node(sym_type, children)
+                        elif children is not None:
+                            popped = children
+                        else:
+                            popped = Node(sym_type, [])
                         if stack:
-                            parent_children = stack[-1][2][3]
-                            assert parent_children is not None
-                            parent_children.append(popped)
+                            p_dfa, p_state, p_type, p_children = stack[-1]
+                            if p_children is None:
+                                stack[-1] = (p_dfa, p_state, p_type, popped)
+                            elif isinstance(p_children, list):
+                                p_children.append(popped)
+                            else:
+                                stack[-1] = (
+                                    p_dfa,
+                                    p_state,
+                                    p_type,
+                                    [p_children, popped],
+                                )
                         else:
                             self.rootnode = popped
                     if not stack:
@@ -371,122 +386,84 @@ class Parser:
                 else:
                     # No success finding a transition
                     raise ParseError("bad input", type, value, context)
-            elif isinstance(action, int):
-                # Shift a token; we're done with it
-                if is_backtracking:
-                    stack[-1] = (dfa, action, DUMMY_NODE)
-                else:
-                    newnode = Leaf(type, value or "", context=context)
-                    children = node[3]
-                    assert children is not None
-                    children.append(newnode)
-                    stack[-1] = (dfa, action, node)
-                # Pop while we are in an accept-only state
-                state = action
-                while dfa[state][2]:
+            else:
+                if isinstance(action, int):
+                    # Shift a token directly into the current frame
+                    newstate = action
                     if is_backtracking:
-                        stack.pop()
+                        stack[-1] = (dfa, newstate, -1, None)
                     else:
-                        pop_type, _, _, pop_children = stack.pop()[2]
-                        assert pop_children is not None
-                        popped = (
-                            pop_children[0]
-                            if len(pop_children) == 1
-                            else Node(pop_type, pop_children)
-                        )
+                        newnode = Leaf(type, value or "", context=context)
+                        if children is None:
+                            stack[-1] = (dfa, newstate, sym_type, newnode)
+                        elif isinstance(children, list):
+                            children.append(newnode)
+                            stack[-1] = (dfa, newstate, sym_type, children)
+                        else:
+                            stack[-1] = (dfa, newstate, sym_type, [children, newnode])
+                else:
+                    # Execute a precompiled push chain and shift the token
+                    newstate, prefix_entries, last_step = action
+                    if last_step is not None:
+                        last_dfa, last_state, last_type = last_step
+                        if is_backtracking:
+                            stack[-1] = (dfa, newstate, -1, None)
+                            if prefix_entries:
+                                stack.extend(prefix_entries)
+                            stack.append((last_dfa, last_state, -1, None))
+                        else:
+                            stack[-1] = (dfa, newstate, sym_type, children)
+                            if prefix_entries:
+                                stack.extend(prefix_entries)
+                            stack.append((
+                                last_dfa,
+                                last_state,
+                                last_type,
+                                Leaf(type, value or "", context=context),
+                            ))
+                        self.last_token = type
+                        return False
+                    if is_backtracking:
+                        stack[-1] = (dfa, newstate, -1, None)
+                    else:
+                        newnode = Leaf(type, value or "", context=context)
+                        if children is None:
+                            stack[-1] = (dfa, newstate, sym_type, newnode)
+                        elif isinstance(children, list):
+                            children.append(newnode)
+                            stack[-1] = (dfa, newstate, sym_type, children)
+                        else:
+                            stack[-1] = (dfa, newstate, sym_type, [children, newnode])
+                # Pop while we are in an accept-only state
+                state = newstate
+                while dfa[state][2]:
+                    _, _, pop_type, pop_children = stack.pop()
+                    if not is_backtracking:
+                        if isinstance(pop_children, list):
+                            popped = Node(pop_type, pop_children)
+                        elif pop_children is not None:
+                            popped = pop_children
+                        else:
+                            popped = Node(pop_type, [])
                         if stack:
-                            parent_children = stack[-1][2][3]
-                            assert parent_children is not None
-                            parent_children.append(popped)
+                            p_dfa, p_state, p_type, p_children = stack[-1]
+                            if p_children is None:
+                                stack[-1] = (p_dfa, p_state, p_type, popped)
+                            elif isinstance(p_children, list):
+                                p_children.append(popped)
+                            else:
+                                stack[-1] = (
+                                    p_dfa,
+                                    p_state,
+                                    p_type,
+                                    [p_children, popped],
+                                )
                         else:
                             self.rootnode = popped
                     if not stack:
                         # Done parsing!
                         return True
-                    dfa, state, node = stack[-1]
+                    dfa, state, _, _ = stack[-1]
                 # Done with this token
                 self.last_token = type
                 return False
-            else:
-                # Push a nonterminal symbol
-                t, itsdfa, newstate = action
-                if is_backtracking:
-                    stack[-1] = (dfa, newstate, DUMMY_NODE)
-                    stack.append((itsdfa, 0, DUMMY_NODE))
-                else:
-                    stack[-1] = (dfa, newstate, node)
-                    stack.append((itsdfa, 0, (t, None, context, [])))
-
-    def classify(self, type: int, value: str, context: Context) -> list[int]:
-        """Turn a token into a label.  (Internal)
-
-        Depending on whether the value is a soft-keyword or not,
-        this function may return multiple labels to choose from."""
-        gr = self.grammar
-        if type == token.NAME:
-            # Keep a listing of all used names
-            self.used_names.add(value)
-            # Check for reserved words
-            kw = gr.keywords.get(value)
-            if kw is not None:
-                return [kw]
-            soft_kw = gr.soft_keywords.get(value)
-            if soft_kw is not None:
-                assert type in gr.tokens
-                # Current soft keywords (match, case, type) can only appear at the
-                # beginning of a statement. So as a shortcut, don't try to treat them
-                # like keywords in any other context.
-                # ('_' is also a soft keyword in the real grammar, but for our grammar
-                # it's just an expression, so we don't need to treat it specially.)
-                if self.last_token not in _SOFT_KEYWORD_PREV_TOKENS:
-                    return [gr.tokens[type]]
-                return [
-                    gr.tokens[type],
-                    soft_kw,
-                ]
-
-        ilabel = gr.tokens.get(type)
-        if ilabel is None:
-            raise ParseError("bad token", type, value, context)
-        return [ilabel]
-
-    def shift(self, type: int, value: str, newstate: int, context: Context) -> None:
-        """Shift a token.  (Internal)"""
-        if self.is_backtracking:
-            dfa, state, _ = self.stack[-1]
-            self.stack[-1] = (dfa, newstate, DUMMY_NODE)
-        else:
-            dfa, state, node = self.stack[-1]
-            rawnode: RawNode = (type, value, context, None)
-            newnode = convert(self.grammar, rawnode)
-            assert node[-1] is not None
-            node[-1].append(newnode)
-            self.stack[-1] = (dfa, newstate, node)
-
-    def push(
-        self, type: int, newdfa: CompiledDFA, newstate: int, context: Context
-    ) -> None:
-        """Push a nonterminal.  (Internal)"""
-        if self.is_backtracking:
-            dfa, state, _ = self.stack[-1]
-            self.stack[-1] = (dfa, newstate, DUMMY_NODE)
-            self.stack.append((newdfa, 0, DUMMY_NODE))
-        else:
-            dfa, state, node = self.stack[-1]
-            newnode: RawNode = (type, None, context, [])
-            self.stack[-1] = (dfa, newstate, node)
-            self.stack.append((newdfa, 0, newnode))
-
-    def pop(self) -> None:
-        """Pop a nonterminal.  (Internal)"""
-        if self.is_backtracking:
-            self.stack.pop()
-        else:
-            popnode = self.stack.pop()[2]
-            newnode = convert(self.grammar, popnode)
-            if self.stack:
-                dfa, state, node = self.stack[-1]
-                assert node[-1] is not None
-                node[-1].append(newnode)
-            else:
-                self.rootnode = newnode
