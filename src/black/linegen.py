@@ -5,7 +5,7 @@ Generating lines of code.
 import keyword
 import re
 import sys
-from collections.abc import Collection, Iterable, Iterator
+from collections.abc import Collection, Generator, Iterable, Iterator
 from dataclasses import replace
 from enum import Enum, auto
 from functools import partial, wraps
@@ -960,9 +960,20 @@ def transform_line(
 
     `line_str` is `line_to_string(line)` if the caller already computed it.
     """
+    yield from _drive_transform(
+        _transform_line_gen(line, mode, features, line_str=line_str)
+    )
+
+
+def _transform_line_gen(
+    line: Line,
+    mode: Mode,
+    features: Collection[Feature] = (),
+    *,
+    line_str: str = "",
+) -> Generator["_TransformRequest", list[Line], list[Line]]:
     if line.is_comment:
-        yield line
-        return
+        return [line]
 
     if (
         Preview.keep_long_single_imports in mode
@@ -972,8 +983,7 @@ def transform_line(
         and not line.contains_standalone_comments()
         and not any(leaf.type == token.COMMA for leaf in line.leaves)
     ):
-        yield line
-        return
+        return [line]
 
     if not line_str:
         line_str = line_to_string(line)
@@ -1053,21 +1063,20 @@ def transform_line(
         # mission and return the original line in the end, or attempt a different
         # split altogether.
         try:
-            result = run_transformer(line, transform, mode, features, line_str=line_str)
+            result = yield _RunTransformerRequest(
+                line, transform, mode, features, line_str
+            )
         except CannotTransform:
             continue
         else:
-            yield from result
-            break
+            return result
 
-    else:
-        # A leftover standalone comment would render inline and break the
-        # second pass with a parse error (#4296). Force a split so the
-        # output is at least valid Python.
-        if line.contains_standalone_comments():
-            yield from _force_standalone_comment_split(line)
-        else:
-            yield line
+    # A leftover standalone comment would render inline and break the
+    # second pass with a parse error (#4296). Force a split so the
+    # output is at least valid Python.
+    if line.contains_standalone_comments():
+        return list(_force_standalone_comment_split(line))
+    return [line]
 
 
 def _is_implicit_concatenation_value(line: Line) -> bool:
@@ -3467,6 +3476,95 @@ def _over_length_only_due_to_subscript_comment(line: Line, mode: Mode) -> bool:
     )
 
 
+class _TransformLineRequest:
+    __slots__ = ("line", "mode", "features", "line_str")
+
+    def __init__(
+        self, line: Line, mode: Mode, features: Collection[Feature], line_str: str
+    ) -> None:
+        self.line = line
+        self.mode = mode
+        self.features = features
+        self.line_str = line_str
+
+
+class _RunTransformerRequest:
+    __slots__ = ("line", "transform", "mode", "features", "line_str")
+
+    def __init__(
+        self,
+        line: Line,
+        transform: Transformer,
+        mode: Mode,
+        features: Collection[Feature],
+        line_str: str,
+    ) -> None:
+        self.line = line
+        self.transform = transform
+        self.mode = mode
+        self.features = features
+        self.line_str = line_str
+
+
+_TransformRequest = Union[_TransformLineRequest, _RunTransformerRequest]
+
+
+class _Thrown:
+    __slots__ = ("exception",)
+
+    def __init__(self, exception: CannotTransform) -> None:
+        self.exception = exception
+
+
+def _drive_transform(
+    root: Generator[_TransformRequest, list[Line], list[Line]],
+) -> list[Line]:
+    stack: list[Generator[_TransformRequest, list[Line], list[Line]]] = [root]
+    send_value: list[Line] | _Thrown | None = None
+    while stack:
+        gen = stack[-1]
+        try:
+            if isinstance(send_value, _Thrown):
+                item = gen.throw(send_value.exception)
+            elif send_value is None:
+                # Prime the generator without casting None to a list in mypyc.
+                item = next(gen)
+            else:
+                item = gen.send(send_value)
+        except StopIteration as stop:
+            stack.pop()
+            send_value = stop.value
+            continue
+        except CannotTransform as exc:
+            stack.pop()
+            if not stack:
+                raise
+            send_value = _Thrown(exc)
+            continue
+        if isinstance(item, _TransformLineRequest):
+            stack.append(
+                _transform_line_gen(
+                    item.line, item.mode, item.features, line_str=item.line_str
+                )
+            )
+        elif isinstance(item, _RunTransformerRequest):
+            stack.append(
+                _run_transformer_gen(
+                    item.line,
+                    item.transform,
+                    item.mode,
+                    item.features,
+                    line_str=item.line_str,
+                )
+            )
+        else:
+            raise AssertionError(f"Unexpected transform request: {item!r}")
+        send_value = None
+    if isinstance(send_value, list):
+        return send_value
+    raise AssertionError("Transform did not produce any lines")
+
+
 def run_transformer(
     line: Line,
     transform: Transformer,
@@ -3475,6 +3573,19 @@ def run_transformer(
     *,
     line_str: str = "",
 ) -> list[Line]:
+    return _drive_transform(
+        _run_transformer_gen(line, transform, mode, features, line_str=line_str)
+    )
+
+
+def _run_transformer_gen(
+    line: Line,
+    transform: Transformer,
+    mode: Mode,
+    features: Collection[Feature],
+    *,
+    line_str: str = "",
+) -> Generator[_TransformRequest, list[Line], list[Line]]:
     if not line_str:
         line_str = line_to_string(line)
     # A visible optional paren after the transform means the split already used
@@ -3491,14 +3602,10 @@ def run_transformer(
         if transformed_line_str == line_str:
             raise CannotTransform("Line transformer returned an unchanged result")
 
-        result.extend(
-            transform_line(
-                transformed_line,
-                mode=mode,
-                features=features,
-                line_str=transformed_line_str,
-            )
+        child_result = yield _TransformLineRequest(
+            transformed_line, mode, features, transformed_line_str
         )
+        result.extend(child_result)
 
     features_set = set(features)
     if (
@@ -3568,8 +3675,8 @@ def run_transformer(
     for part in retry_lines:
         append_leaves(line_copy, part, part.leaves)
     features_fop = features_set | {Feature.FORCE_OPTIONAL_PARENTHESES}
-    second_opinion = run_transformer(
-        line_copy, transform, mode, features_fop, line_str=line_str
+    second_opinion = yield _RunTransformerRequest(
+        line_copy, transform, mode, features_fop, line_str
     )
     if all(
         is_line_short_enough(ln, mode=mode)

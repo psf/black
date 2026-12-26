@@ -158,3 +158,10 @@ def test_patma_invalid() -> None:
             "ParseError: bad input"
         )
     )
+
+
+def test_deeply_nested_parentheses() -> None:
+    source = "(" * 800 + "1" + ")" * 800
+    formatted = black.format_str(source, mode=black.Mode())
+    assert formatted.startswith("(\n")
+    assert formatted.endswith("\n)\n")
