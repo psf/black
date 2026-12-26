@@ -86,6 +86,8 @@
 
 <!-- Changes to how Black can be configured -->
 
+- Honor a negation in a nested `.gitignore` that re-includes a path excluded by an
+  ancestor `.gitignore`, matching git's deepest-file-wins precedence (#5772)
 - Remove preview features from the `--enable-unstable-feature` help text and JSON
   schema, while still silently allowing them as no-ops on the CLI (#5818)
 - Add `--show-files` to print the files Black would format, after applying the inclusion
