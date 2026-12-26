@@ -242,9 +242,18 @@ async def schedule_formatting(
             for src in sorted(sources)
         }
         pending = set(tasks)
+        interrupted = False
+
+        def handle_signal() -> None:
+            nonlocal interrupted
+            interrupted = True
+            cancel(pending)
+
+        signal_handlers_installed = False
         try:
-            loop.add_signal_handler(signal.SIGINT, cancel, pending)
-            loop.add_signal_handler(signal.SIGTERM, cancel, pending)
+            loop.add_signal_handler(signal.SIGINT, handle_signal)
+            loop.add_signal_handler(signal.SIGTERM, handle_signal)
+            signal_handlers_installed = True
         except NotImplementedError:
             # There are no good alternatives for these on Windows.
             pass
@@ -282,10 +291,14 @@ async def schedule_formatting(
                 report.done(src, changed)
         if sources_to_cache and not no_cache and cache is not None:
             cache.write(sources_to_cache)
-        if cancelled:
-            await asyncio.gather(*cancelled, return_exceptions=True)
-            # Some files were never formatted, so don't report the run as a success.
+        if cancelled or interrupted:
+            if cancelled:
+                await asyncio.gather(*cancelled, return_exceptions=True)
+            # The run was interrupted, so don't report it as a success.
             raise KeyboardInterrupt
     finally:
+        if signal_handlers_installed:
+            loop.remove_signal_handler(signal.SIGINT)
+            loop.remove_signal_handler(signal.SIGTERM)
         if manager is not None:
             manager.shutdown()
