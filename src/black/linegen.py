@@ -487,6 +487,13 @@ class LineGenerator(Visitor[Line]):
                     if (
                         remove_generator_parens
                         and is_lpar_token(child.children[0])
+                        and child.children[1].type == syms.arglist
+                        and is_generator(child.children[1].children[0])
+                    ):
+                        _remove_comma_after_only_item(child, self.mode)
+                    if (
+                        remove_generator_parens
+                        and is_lpar_token(child.children[0])
                         and (
                             is_generator(child.children[1])
                             or _has_redundant_generator_parentheses(child.children[1])
@@ -761,6 +768,7 @@ class LineGenerator(Visitor[Line]):
                 first.type == token.LBRACE and last.type == token.RBRACE
             ):
                 # Lists or sets of one item
+                _remove_comma_after_only_item(node, self.mode)
                 maybe_make_parens_invisible_in_atom(
                     node.children[1],
                     parent=node,
@@ -2419,6 +2427,29 @@ def _comprehension_iterable_needs_parens(node: LN) -> bool:
         if _is_required_comprehension_iterable(node):
             return True
     return False
+
+
+def _remove_comma_after_only_item(brackets: LN, mode: Mode) -> None:
+    """Remove the trailing comma after the only item in `brackets`, if in parentheses.
+
+    Without magic trailing commas, the comma goes away in any case. While it is there,
+    the parentheses don't look redundant and stay for another pass.
+    """
+    _, items, closing_bracket = brackets.children
+    if mode.magic_trailing_comma or len(items.children) != 2:
+        return
+
+    item, comma = items.children
+    if (
+        comma.type == token.COMMA
+        and item.type == syms.atom
+        and is_lpar_token(item.children[0])
+        # The comma stays if a comment on its own line comes after it
+        and "#" not in comma.prefix
+        and "#" not in closing_bracket.prefix.partition("\n")[2]
+    ):
+        item.remove()
+        items.replace(item)
 
 
 def _has_redundant_generator_parentheses(node: LN) -> bool:
