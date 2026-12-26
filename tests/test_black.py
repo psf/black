@@ -3849,6 +3849,20 @@ class TestCaching:
             invokeBlack([str(src)])
             assert src.read_text(encoding="utf-8") == 'print("hello")\n'
 
+    @pytest.mark.parametrize("stub_is_link", [True, False])
+    def test_cache_symlink_with_different_suffix(self, stub_is_link: bool) -> None:
+        with cache_dir() as workspace:
+            stub = workspace / "module.pyi"
+            module = workspace / "module.py"
+            link, target = (stub, module) if stub_is_link else (module, stub)
+            target.write_text("class A: ...\nclass B: ...\n", encoding="utf-8")
+            symlink_or_skip(link, target)
+
+            # Only the stub can omit the blank lines between these classes.
+            invokeBlack(["--check", str(stub)])
+            assert not black.Cache.read(DEFAULT_MODE, workspace).is_changed(stub)
+            invokeBlack(["--check", str(module)], exit_code=1)
+
     def test_cache_single_file_already_cached(self) -> None:
         mode = DEFAULT_MODE
         with cache_dir() as workspace:
