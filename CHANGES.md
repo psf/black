@@ -188,6 +188,8 @@
   in parentheses, as written by Poetry, such as `black (>=26.1.0,<27.0.0)` (#5953)
 - Treat a major-only `version` input in the GitHub Action, such as `26`, as `~=26.0`
   instead of `==26`, matching `required-version` in `pyproject.toml` (#5959)
+- Vim plugin: use `g:black_target_version` when `:Black` is run without a
+  `target_version` argument (#5991)
 
 ### Documentation
 
