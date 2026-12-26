@@ -177,7 +177,16 @@ def format_one(src: str, args: argparse.Namespace, headers: dict[str, str]) -> R
             encoding = "utf-8"
         now = datetime.now(timezone.utc)
         # Label stdin the way black does.
-        a_name, b_name = ("STDIN", "STDOUT") if src == "-" else (src, src)
+        if src == "-":
+            a_name, b_name = "STDIN", "STDOUT"
+        elif (
+            encoding != sys.getfilesystemencoding()
+            and getattr(sys.stdout, "buffer", None) is not None
+        ):
+            # Like black, preserve the filename bytes in the diff headers.
+            a_name = b_name = os.fsencode(src).decode("ascii", errors="surrogateescape")
+        else:
+            a_name = b_name = src
         return Result(
             src,
             Changed.YES,
@@ -370,7 +379,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                 # Like black, write the diff in the source's encoding rather than
                 # stdout's, which can't represent every character on Windows.
                 # The diff already includes the source line endings.
-                stdout_buffer.write(result.diff.encode(result.encoding))
+                stdout_buffer.write(
+                    result.diff.encode(result.encoding, errors="surrogateescape")
+                )
         if not args.quiet and result.changed is Changed.YES and result.src != "-":
             verb = "would reformat" if args.check or args.diff else "reformatted"
             print(f"{verb} {result.src}", file=sys.stderr)

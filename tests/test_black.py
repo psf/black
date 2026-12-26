@@ -1885,6 +1885,22 @@ class BlackTestCase(BlackBaseTestCase):
                 # The file itself is left untouched.
                 self.assertEqual(test_file.read_bytes(), f"x = ( 1 ){nl}".encode())
 
+    def test_diff_uses_filesystem_encoding_for_filename(self) -> None:
+        with TemporaryDirectory() as workspace:
+            test_file = Path(workspace) / "π.py"
+            source = b"# coding: latin-1\nx='\xe9'\n"
+            test_file.write_bytes(source)
+            result = BlackRunner().invoke(
+                black.main, [str(test_file), "--diff", f"--config={EMPTY_CONFIG}"]
+            )
+            self.assertEqual(result.exit_code, 0)
+            for prefix in (b"--- ", b"+++ "):
+                self.assertIn(
+                    prefix + os.fsencode(test_file) + b"\t", result.stdout_bytes
+                )
+            self.assertIn(b'+x = "\xe9"\n', result.stdout_bytes)
+            self.assertEqual(test_file.read_bytes(), source)
+
     def test_diff_keeps_bom_in_first_line(self) -> None:
         # A BOM before the "---" header would make `patch` and `git apply` fail.
         source = b"\xef\xbb\xbfx=1\n"

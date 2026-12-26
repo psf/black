@@ -1182,9 +1182,17 @@ def format_file_in_place(
             f.write(dst_contents)
     elif write_back in (WriteBack.DIFF, WriteBack.COLOR_DIFF):
         now = datetime.now(timezone.utc)
-        src_name = f"{src}\t{then}"
-        dst_name = f"{src}\t{now}"
         bom, encoding = _separate_bom(encoding)
+        name = str(src)
+        if (
+            encoding != sys.getfilesystemencoding()
+            and getattr(sys.stdout, "buffer", None) is not None
+        ):
+            # Pass the filename bytes through the source codec unchanged so
+            # patch can find the file even if its name isn't in that encoding.
+            name = os.fsencode(src).decode("ascii", errors="surrogateescape")
+        src_name = f"{name}\t{then}"
+        dst_name = f"{name}\t{now}"
         if mode.is_ipynb:
             diff_contents = ipynb_diff(src_contents, dst_contents, src_name, dst_name)
         else:
@@ -1309,7 +1317,13 @@ def _write_to_stdout(
         stream.write(content)
         return
 
-    f = io.TextIOWrapper(buffer, encoding=encoding, newline=newline, write_through=True)
+    f = io.TextIOWrapper(
+        buffer,
+        encoding=encoding,
+        errors="surrogateescape",
+        newline=newline,
+        write_through=True,
+    )
     wrapped = wrap_stream_for_windows(f) if wrap_for_windows else f
     wrapped.write(content)
     f.detach()
