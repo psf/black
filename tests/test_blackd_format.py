@@ -391,6 +391,24 @@ def test_diff_uses_source_encoding_when_stdout_cannot_encode_it(
 
 
 @pytest.mark.blackd
+def test_diff_uses_filesystem_encoding_for_filename(
+    blackd_url: str, tmp_path: Path, capsysbinary: pytest.CaptureFixture[bytes]
+) -> None:
+    src = tmp_path / "π.py"
+    source = b"# coding: latin-1\nx='\xe9'\n"
+    src.write_bytes(source)
+
+    code = blackd_format.main([f"--url={blackd_url}", "--diff", str(src)])
+
+    assert code == 0
+    out = capsysbinary.readouterr().out
+    for prefix in (b"--- ", b"+++ "):
+        assert prefix + os.fsencode(src) + b"\t" in out
+    assert b'+x = "\xe9"\n' in out
+    assert src.read_bytes() == source
+
+
+@pytest.mark.blackd
 def test_diff_keeps_bom_in_first_line(
     blackd_url: str, tmp_path: Path, capsysbinary: pytest.CaptureFixture[bytes]
 ) -> None:
