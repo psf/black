@@ -21,11 +21,13 @@ from black.nodes import (
     MATH_OPERATORS,
     OPENING_BRACKETS,
     STANDALONE_COMMENT,
+    first_leaf_of,
     is_empty_lpar,
     is_empty_par,
     is_empty_rpar,
     is_part_of_annotation,
     parent_type,
+    preceding_leaf,
     replace_child,
     syms,
 )
@@ -845,10 +847,11 @@ class StringParenStripper(StringTransformer, CustomSplitMapMixin):
             # dictionary value), function name, or a closing bracket (which
             # could be a function returning a function or a list/dictionary
             # containing a function)...
-            if is_valid_index(idx - 2) and (
-                LL[idx - 2].type == token.COLON
-                or LL[idx - 2].type == token.NAME
-                or LL[idx - 2].type in CLOSING_BRACKETS
+            before_lpar = self._leaf_before(LL, idx - 1)
+            if before_lpar is not None and (
+                before_lpar.type == token.COLON
+                or before_lpar.type == token.NAME
+                or before_lpar.type in CLOSING_BRACKETS
             ):
                 continue
 
@@ -861,9 +864,7 @@ class StringParenStripper(StringTransformer, CustomSplitMapMixin):
             # if the leaves in the parsed string include a PERCENT, we need to
             # make sure the initial LPAR is NOT preceded by an operator with
             # higher or equal precedence to PERCENT
-            if is_valid_index(idx - 2):
-                # mypy can't quite follow unless we name this
-                before_lpar = LL[idx - 2]
+            if before_lpar is not None:
                 if token.PERCENT in {leaf.type for leaf in LL[idx - 1 : next_idx]} and (
                     (
                         before_lpar.type in {
@@ -896,7 +897,8 @@ class StringParenStripper(StringTransformer, CustomSplitMapMixin):
             ):
                 # That RPAR should NOT be followed by anything with higher
                 # precedence than PERCENT
-                if is_valid_index(next_idx + 1) and LL[next_idx + 1].type in {
+                after_rpar = self._leaf_after(LL, next_idx)
+                if after_rpar is not None and after_rpar.type in {
                     token.DOUBLESTAR,
                     token.LSQB,
                     token.LPAR,
@@ -942,6 +944,34 @@ class StringParenStripper(StringTransformer, CustomSplitMapMixin):
         if string_indices:
             return Ok(string_indices)
         return TErr("This line has no strings wrapped in parens.")
+
+    @staticmethod
+    def _leaf_before(LL: list[Leaf], idx: int) -> Leaf | None:
+        """Return the leaf before `LL[idx]`, looking past comments on their own line.
+
+        Such a comment can also split the line, which leaves `LL[idx]` at its start.
+        """
+        if idx > 0 and LL[idx - 1].type != STANDALONE_COMMENT:
+            return LL[idx - 1]
+        leaf = preceding_leaf(LL[idx])
+        if leaf is not None and (
+            leaf.type in OPENING_BRACKETS or leaf.type == token.COLON
+        ):
+            # A line can start after these without a comment too.
+            return None
+        return leaf
+
+    @staticmethod
+    def _leaf_after(LL: list[Leaf], idx: int) -> Leaf | None:
+        """Return the leaf after `LL[idx]`, looking past comments on their own line."""
+        if idx + 1 < len(LL) and LL[idx + 1].type != STANDALONE_COMMENT:
+            return LL[idx + 1]
+        node: LN | None = LL[idx]
+        while node is not None and node.next_sibling is None:
+            node = node.parent
+        if node is None or node.next_sibling is None:
+            return None
+        return first_leaf_of(node.next_sibling)
 
     def do_transform(
         self, line: Line, string_indices: list[int]
@@ -2616,10 +2646,18 @@ class StringParser:
             return True
 
         next_token = leaf.type
+        current_state = self._state
+
+        # A comment on its own line can come between a '.' or '%' and what MUST
+        # follow it.
+        if next_token == STANDALONE_COMMENT and current_state in {
+            self.DOT,
+            self.PERCENT,
+        }:
+            return True
+
         if next_token == token.LPAR:
             self._unmatched_lpars += 1
-
-        current_state = self._state
 
         # The LPAR parser state is a special case. We will return True until we
         # find the matching RPAR token.
