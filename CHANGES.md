@@ -91,8 +91,8 @@
   process such as the Vim plugin sees edits (#5935)
 - Skip invalid `.gitignore` files when formatting explicit files or standard input, or
   when using `--exclude` (#5963)
-- Fix `--skip-source-first-line` and blackd's `X-Skip-Source-First-Line` skipping
-  the entire input when lines end in a bare carriage return
+- Fix `--skip-source-first-line` and blackd's `X-Skip-Source-First-Line` skipping the
+  entire input when lines end in a bare carriage return
 
 ### Packaging
 
