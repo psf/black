@@ -81,6 +81,9 @@
   `simplify_power_operator_hugging` feature obsolete (#5945)
 - Don't explode a dictionary next to an operator, such as in `text % {...}`, if it
   already fits on one line (#5978)
+- Keep a trailing comment, such as `# pyright: ignore[...]`, on the same line as its
+  string in the unstable `string_processing` feature when only the comment makes the
+  line too long, instead of wrapping the string in parentheses (#5705)
 
 ### Configuration
 
