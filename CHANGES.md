@@ -82,7 +82,7 @@
 - Don't explode a dictionary next to an operator, such as in `text % {...}`, if it
   already fits on one line (#5978)
 - Fix crashes on a comment on its own line next to a string's parentheses or after the
-  `.` of its method call, when using the unstable `string_processing` feature (#0000)
+  `.` of its method call, when using the unstable `string_processing` feature (#5993)
 
 ### Configuration
 
