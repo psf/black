@@ -35,6 +35,8 @@
   such as `((first,` ... `*rest)) = a` (#5971)
 - Fix crash on an awaited expression with several redundant parentheses, such as
   `await (((a).b)())` (#5972)
+- Fix a crash when a Jupyter cell contains more than 16 four-character IPython magics
+  such as `%pwd` (#5992)
 
 ### Preview style
 
