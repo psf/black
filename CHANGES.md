@@ -81,6 +81,8 @@
   `simplify_power_operator_hugging` feature obsolete (#5945)
 - Don't explode a dictionary next to an operator, such as in `text % {...}`, if it
   already fits on one line (#5978)
+- Keep comments with their item when removing redundant parentheses in a subscript with
+  several items (#5980)
 
 ### Configuration
 
