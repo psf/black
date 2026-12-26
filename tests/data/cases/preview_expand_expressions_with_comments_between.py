@@ -353,7 +353,8 @@ x = (
 )
 
 x = (
-    foo.bar
+    foo
+    .bar
     # 23
     (1)
     .baz(2)

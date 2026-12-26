@@ -338,12 +338,20 @@ def foo():
 
 
 {
-    "content": base64.b64encode(
-        (Path(__file__).parent.parent / "patches" / "libavif.patch").read_bytes()
-    ).decode(),
-    "content": base64.b64encode(
-        (Path(__file__).parent.parent / "patches" / "libavif.patch").read_bytes()
-    ).decode(),
+    "content": (
+        base64
+        .b64encode(
+            (Path(__file__).parent.parent / "patches" / "libavif.patch").read_bytes()
+        )
+        .decode()
+    ),
+    "content": (
+        base64
+        .b64encode(
+            (Path(__file__).parent.parent / "patches" / "libavif.patch").read_bytes()
+        )
+        .decode()
+    ),
 }
 
 my_dict = {
@@ -361,7 +369,8 @@ my_dict = {
 }
 my_dict = {
     "a key in my dict": (
-        MyClass.some_attribute.first_call()
+        MyClass.some_attribute
+        .first_call()
         .second_call()
         .third_call(some_args="some value")
     )

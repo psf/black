@@ -465,8 +465,8 @@ class BlackDConfiguredCorsTestCase(AioHTTPTestCase):
             },
         )
         self.assertEqual(response.status, 200)
-        allow_headers = response.headers.get("Access-Control-Allow-Headers", "").split(
-            ", "
+        allow_headers = (
+            response.headers.get("Access-Control-Allow-Headers", "").split(", ")
         )
         self.assertIn(blackd.IGNORE_FMT_COMMENTS_HEADER, allow_headers)
 
