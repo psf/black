@@ -2912,6 +2912,12 @@ def unwrap_subscript_parens(
         inner = atom.children[1]
         first_paren = atom.children[0]
         last_paren = atom.children[-1]
+        if child.type == syms.subscriptlist and (
+            "#" in inner.prefix or "#" in last_paren.prefix
+        ):
+            # Without the invisible parentheses, these comments would end up next to
+            # another item, or between this one and its comma.
+            return
         atom.replace(inner)
         if first_paren.prefix.strip():
             first_inner = first_leaf_of(inner)
