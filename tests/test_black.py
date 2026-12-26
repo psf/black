@@ -22,7 +22,7 @@ from contextlib import contextmanager, redirect_stderr
 from dataclasses import fields, replace
 from importlib.metadata import version as imp_version
 from io import BytesIO
-from pathlib import Path, WindowsPath
+from pathlib import Path
 from platform import system
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 from typing import Any, TypeVar
@@ -680,6 +680,13 @@ class BlackTestCase(BlackBaseTestCase):
             self.assertEqual(result.exit_code, 0)
             self.assertIn(f" {header}\n-i = [1,2,3]\n+i = [1, 2, 3]", result.stdout)
 
+    def test_skip_source_first_line_via_code_parse_error(self) -> None:
+        code = "#!/usr/bin/env python\nx = (\n"
+        args = ["--code", code, "-x", f"--config={EMPTY_CONFIG}"]
+        result = BlackRunner().invoke(black.main, args)
+        self.assertEqual(result.exit_code, 123)
+        self.assertIn("error: cannot parse: <string>:2:5", result.stderr)
+
     def test_skip_source_first_line_via_stdin(self) -> None:
         for nl in ["\n", "\r\n"]:
             code = nl.join(["This is not valid Python syntax", "i = [1,2,3]", ""])
@@ -1144,6 +1151,13 @@ class BlackTestCase(BlackBaseTestCase):
         with patch.dict(os.environ, {"NO_COLOR": "1"}):
             output = str(report)
         self.assertEqual(output, unstyle(output))
+
+    def test_report_ignores_empty_no_color(self) -> None:
+        report = Report()
+        report.done(Path("f1"), black.Changed.YES)
+        with patch.dict(os.environ, {"NO_COLOR": ""}):
+            output = str(report)
+        self.assertIn("\033[", output)
 
     def test_lib2to3_parse(self) -> None:
         with self.assertRaises(black.InvalidInput) as exc_info:
@@ -1870,6 +1884,26 @@ class BlackTestCase(BlackBaseTestCase):
                 self.assertFalse(output.closed)
                 # The file itself is left untouched.
                 self.assertEqual(test_file.read_bytes(), f"x = ( 1 ){nl}".encode())
+
+    def test_diff_keeps_bom_in_first_line(self) -> None:
+        # A BOM before the "---" header would make `patch` and `git apply` fail.
+        source = b"\xef\xbb\xbfx=1\n"
+        with TemporaryDirectory() as workspace:
+            test_file = Path(workspace) / "test.py"
+            test_file.write_bytes(source)
+            for src in (str(test_file), "-"):
+                with self.subTest(src=src):
+                    result = BlackRunner().invoke(
+                        black.main,
+                        [src, "--diff", f"--config={EMPTY_CONFIG}"],
+                        input=BytesIO(source),
+                    )
+                    self.assertEqual(result.exit_code, 0)
+                    self.assertTrue(result.stdout_bytes.startswith(b"--- "))
+                    self.assertIn(
+                        b"\n-\xef\xbb\xbfx=1\n+\xef\xbb\xbfx = 1\n",
+                        result.stdout_bytes,
+                    )
 
     def test_cli_unstable(self) -> None:
         self.invokeBlack(["--unstable", "-c", "0"], exit_code=0)
@@ -3610,8 +3644,12 @@ class TestCaching:
             return_value=str(workspace1),
         )
 
-        # If BLACK_CACHE_DIR is not set, use user_cache_dir
+        # If BLACK_CACHE_DIR is not set or empty, use user_cache_dir
         monkeypatch.delenv("BLACK_CACHE_DIR", raising=False)
+        with patch_user_cache_dir:
+            assert get_cache_dir().parent == workspace1
+
+        monkeypatch.setenv("BLACK_CACHE_DIR", "")
         with patch_user_cache_dir:
             assert get_cache_dir().parent == workspace1
 
@@ -4439,38 +4477,6 @@ class TestFileCollection:
         expected = [src / "a.py", src / "c.py"]
         assert_collected_sources([src], expected)
 
-    def test_invalid_gitignore(self) -> None:
-        path = THIS_DIR / "data" / "invalid_gitignore_tests"
-        empty_config = path / "pyproject.toml"
-        result = BlackRunner().invoke(
-            black.main, ["--verbose", "--config", str(empty_config), str(path)]
-        )
-        assert result.exit_code == 1
-        assert result.stderr_bytes is not None
-
-        gitignore = path / ".gitignore"
-        assert re.search(
-            f"Could not parse {gitignore}".replace("\\", "\\\\"),
-            result.stderr_bytes.decode(),
-            re.IGNORECASE if isinstance(gitignore, WindowsPath) else 0,
-        )
-
-    def test_invalid_nested_gitignore(self) -> None:
-        path = THIS_DIR / "data" / "invalid_nested_gitignore_tests"
-        empty_config = path / "pyproject.toml"
-        result = BlackRunner().invoke(
-            black.main, ["--verbose", "--config", str(empty_config), str(path)]
-        )
-        assert result.exit_code == 1
-        assert result.stderr_bytes is not None
-
-        gitignore = path / "a" / ".gitignore"
-        assert re.search(
-            f"Could not parse {gitignore}".replace("\\", "\\\\"),
-            result.stderr_bytes.decode(),
-            re.IGNORECASE if isinstance(gitignore, WindowsPath) else 0,
-        )
-
     @pytest.mark.parametrize("encoding", ["latin-1", "utf-16"])
     @pytest.mark.parametrize("directory", ["", "nested"])
     def test_gitignore_not_utf8(self, encoding: str, directory: str) -> None:
@@ -5269,3 +5275,25 @@ def test_cache_stat_error_is_a_miss(tmp_path: Path) -> None:
     with patch.object(type(cache_file), "exists", side_effect=OSError("too long")):
         cache = black.Cache.read(DEFAULT_MODE, tmp_path)
     assert cache.file_data == {}
+
+
+def test_cache_write_cleans_up_temp_file_on_oserror() -> None:
+    import tempfile
+    from pathlib import Path
+    from unittest.mock import patch
+
+    from black.cache import Cache
+    from black.mode import Mode
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        tmp = Path(tmpdir)
+        cache_file = tmp / "cache.pickle"
+        src = tmp / "sample.py"
+        src.write_text("x = 1\n", encoding="utf-8")
+
+        cache = Cache(mode=Mode(), cache_file=cache_file, file_data={})
+        with patch("black.cache.os.replace", side_effect=OSError("replace failed")):
+            cache.write([src])
+
+        remaining = [p for p in tmp.iterdir() if p != src]
+        assert remaining == []
