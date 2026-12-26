@@ -351,8 +351,10 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
 def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
     headers = build_headers(args)
-    with ThreadPoolExecutor(max_workers=min(args.workers, len(args.src))) as pool:
-        results = list(pool.map(lambda src: format_one(src, args, headers), args.src))
+    # Overlapping globs can otherwise send two workers to write the same file.
+    sources = dict.fromkeys(args.src)
+    with ThreadPoolExecutor(max_workers=min(args.workers, len(sources))) as pool:
+        results = list(pool.map(lambda src: format_one(src, args, headers), sources))
 
     for result in results:
         if result.stdout and not (args.check or args.diff):
