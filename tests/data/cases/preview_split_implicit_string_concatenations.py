@@ -1,20 +1,18 @@
 # flags: --preview
 
-# splits: every literal ending in a newline gets its own line (#1540)
+# splits: after literals ending in a newline, before literals starting with one
 ValueError("Invalid input:\n" f" * x={x}\n" f" * y={y}\n" f" * z={z}")
-h(f"{x}\n" f"{y}")
-f("x\n" "y", "z")
-f("a\n" "b")  # comment
-i("""abc
-""" "tail")
+f("x" "\ny", "z")
+f("a\n" "\nb")  # comment
+f(lambda a, b: "x\n" "y")
 
-# mixed: breaks only after the literals that end in a newline
-g("intro:\n" f"{a}" f" mid\n" f"{b}")
+# mixed: breaks only at newline boundaries
+g("intro:\n" f"{a}" f" mid" f"\n{b}")
 
-# no split: no literal ends in a newline
+# no split: no newline at a boundary
 f("Data: " f"{foo: <4} | " f"{bar:8d} | " f"{qux: >16}")
-f(r"raw\n" "tail")
-f("path\\n" "tail")
+f(r"raw\n" r"\ntail")
+f("path\\n" "\\ntail")
 
 # no split: single string, no concatenation
 ValueError(f"Invalid input:\n * x={x}\n * y={y}\n * z={z}")
@@ -24,7 +22,7 @@ f(g("aabb"))
 
 # no split: concatenation treated as a single atom
 x = "a\n" "b"
-d = {"key": "x\n" "y"}
+d = {"key": "x" "\ny"}
 msg = (
     "Instructions:\n"
     " 1) ..."
@@ -53,47 +51,57 @@ f(
 )
 
 # nested brackets cascade
-outer(g("a\n" "b"), "c\n" "d")
+outer(g("a\n" "b"), "c" "\nd")
+
+# no split, triple-quoted strings are ignored
+f("""a\n""" """\nb""")
+f(r"""a\n""" r"""\nb""")
+f("""a
+""" """
+b""")
+f(r"""a
+""" R"""
+b""")
+f(f'''{a}\n''' r'''\nb''')
+f("""a\
+""" "b")
+i("""abc
+""" "tail")
 
 # output
 
-# splits: every literal ending in a newline gets its own line (#1540)
+# splits: after literals ending in a newline, before literals starting with one
 ValueError(
     "Invalid input:\n"
     f" * x={x}\n"
     f" * y={y}\n"
     f" * z={z}"
 )
-h(
-    f"{x}\n"
-    f"{y}"
-)
 f(
-    "x\n"
-    "y",
+    "x"
+    "\ny",
     "z"
 )
 f(
     "a\n"
-    "b"
+    "\nb"
 )  # comment
-i(
-    """abc
-"""
-    "tail"
+f(
+    lambda a, b: "x\n"
+    "y"
 )
 
-# mixed: breaks only after the literals that end in a newline
+# mixed: breaks only at newline boundaries
 g(
     "intro:\n"
-    f"{a}" f" mid\n"
-    f"{b}"
+    f"{a}" f" mid"
+    f"\n{b}"
 )
 
-# no split: no literal ends in a newline
+# no split: no newline at a boundary
 f("Data: " f"{foo: <4} | " f"{bar:8d} | " f"{qux: >16}")
-f(r"raw\n" "tail")
-f("path\\n" "tail")
+f(r"raw\n" r"\ntail")
+f("path\\n" "\\ntail")
 
 # no split: single string, no concatenation
 ValueError(f"Invalid input:\n * x={x}\n * y={y}\n * z={z}")
@@ -103,7 +111,7 @@ f(g("aabb"))
 
 # no split: concatenation treated as a single atom
 x = "a\n" "b"
-d = {"key": "x\n" "y"}
+d = {"key": "x" "\ny"}
 msg = "Instructions:\n" " 1) ..."
 
 # long concatenation without newlines: right-hand split, literals stay joined
@@ -142,6 +150,27 @@ outer(
         "a\n"
         "b"
     ),
-    "c\n"
-    "d"
+    "c"
+    "\nd"
 )
+
+# no split, triple-quoted strings are ignored
+f("""a\n""" """\nb""")
+f(r"""a\n""" r"""\nb""")
+f(
+    """a
+"""
+    """
+b"""
+)
+f(
+    r"""a
+"""
+    R"""
+b"""
+)
+f(f"""{a}\n""" r"""\nb""")
+f("""a\
+""" "b")
+i("""abc
+""" "tail")

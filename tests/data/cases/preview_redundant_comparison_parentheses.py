@@ -209,9 +209,8 @@ assert a == (
     b
 )
 result = (  # comment
-    xs >= (  # pylint: disable=x
-        threshold_value_name := some_function_with_a_long_name(argument_one)
-    )
+    xs  # pylint: disable=x
+    >= (threshold_value_name := some_function_with_a_long_name(argument_one))
 )
 
 # Multiline operands
