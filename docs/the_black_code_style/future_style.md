@@ -22,10 +22,6 @@ Currently, the following features are included in the preview style:
 - `wrap_comprehension_in`: Wrap the `in` clause of list and dictionary comprehensions
   across lines if it would otherwise exceed the maximum line length.
   ([see below](labels/wrap-comprehension-in))
-- `simplify_power_operator_hugging`: Use a simpler implementation of the power operator
-  "hugging" logic (removing whitespace around `**` in simple expressions), which applies
-  also in the rare case the exponentiation is split into separate lines.
-  ([see below](labels/simplify-power-operator))
 - `split_implicit_string_concatenations_at_newlines`: Put each string literal of an
   implicit string concatenation on its own line inside the surrounding brackets when the
   literal ends with a newline, instead of joining them onto a single line. Note that the
@@ -56,7 +52,8 @@ Currently, the following features are included in the preview style:
   statements, and remove redundant parentheses around such `yield` expressions.
   ([see below](labels/parenthesize-tuple-in-yield))
 - `fmt_off_class_blank_lines`: Preserve two blank lines before a top-level class whose
-  definition starts inside a `# fmt: off` block after an import.
+  definition starts inside a `# fmt: off` block after an import, also when comments come
+  right before the block.
 - `remove_redundant_generator_parentheses`: Remove redundant parentheses around
   generator expressions. ([see below](labels/remove-redundant-generator-parentheses))
 - `symmetric_collection_operations`: Keep optional parentheses around long binary
@@ -293,7 +290,7 @@ tests = {
 
 This also affects operations involving dictionaries (such as string formatting with
 `%`), keeping the operator and dictionary together on the line when the dictionary
-contents can be wrapped onto new lines:
+contents have to be wrapped onto new lines anyway:
 
 ```python
 # Before
@@ -465,37 +462,6 @@ mapping = {
     )
 }
 ```
-
-(labels/simplify-power-operator)=
-
-### Simplified power operator whitespace handling
-
-Black's power operator "hugging" logic removes whitespace around `**` in simple
-expressions (e.g., `x**2` instead of `x ** 2`). This feature uses a simpler, more
-consistent implementation that also applies when exponentiation is split across lines.
-
-For example:
-
-```python
-# Simple expressions - whitespace is removed
-result = x**2 + y**3
-value = base**exponent
-```
-
-When the exponentiation is split across lines (rare), the simplified logic ensures
-consistent formatting:
-
-```python
-# Complex expression split across lines
-result = (
-    some_very_long_base_expression
-    **some_very_long_exponent_expression
-    **some_very_long_third_expression
-)
-```
-
-This feature primarily improves the internal consistency of Black's formatting logic
-rather than making dramatic visual changes to most code.
 
 (labels/wrap-long-dict-values)=
 
@@ -867,6 +833,10 @@ foo(
     ],
 )
 ```
+
+Parentheses around an implicitly concatenated string that is the only element of a
+collection are kept. Without them, the strings would look like separate elements with a
+missing comma.
 
 ## Unstable style
 
