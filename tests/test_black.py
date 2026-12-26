@@ -1885,6 +1885,26 @@ class BlackTestCase(BlackBaseTestCase):
                 # The file itself is left untouched.
                 self.assertEqual(test_file.read_bytes(), f"x = ( 1 ){nl}".encode())
 
+    def test_diff_keeps_bom_in_first_line(self) -> None:
+        # A BOM before the "---" header would make `patch` and `git apply` fail.
+        source = b"\xef\xbb\xbfx=1\n"
+        with TemporaryDirectory() as workspace:
+            test_file = Path(workspace) / "test.py"
+            test_file.write_bytes(source)
+            for src in (str(test_file), "-"):
+                with self.subTest(src=src):
+                    result = BlackRunner().invoke(
+                        black.main,
+                        [src, "--diff", f"--config={EMPTY_CONFIG}"],
+                        input=BytesIO(source),
+                    )
+                    self.assertEqual(result.exit_code, 0)
+                    self.assertTrue(result.stdout_bytes.startswith(b"--- "))
+                    self.assertIn(
+                        b"\n-\xef\xbb\xbfx=1\n+\xef\xbb\xbfx = 1\n",
+                        result.stdout_bytes,
+                    )
+
     def test_cli_unstable(self) -> None:
         self.invokeBlack(["--unstable", "-c", "0"], exit_code=0)
         self.invokeBlack(["--preview", "-c", "0"], exit_code=0)

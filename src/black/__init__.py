@@ -1184,10 +1184,13 @@ def format_file_in_place(
         now = datetime.now(timezone.utc)
         src_name = f"{src}\t{then}"
         dst_name = f"{src}\t{now}"
+        bom, encoding = _separate_bom(encoding)
         if mode.is_ipynb:
             diff_contents = ipynb_diff(src_contents, dst_contents, src_name, dst_name)
         else:
-            diff_contents = diff(src_contents, dst_contents, src_name, dst_name)
+            diff_contents = diff(
+                bom + src_contents, bom + dst_contents, src_name, dst_name
+            )
 
         if write_back == WriteBack.COLOR_DIFF:
             diff_contents = color_diff(diff_contents)
@@ -1261,6 +1264,8 @@ def format_stdin_to_stdout(
             now = datetime.now(timezone.utc)
             src_name = f"STDIN\t{then}"
             dst_name = f"STDOUT\t{now}"
+            bom, encoding = _separate_bom(encoding)
+            header_str = bom + header_str
             if mode.is_ipynb:
                 d = ipynb_diff(src, dst, src_name, dst_name)
             else:
@@ -1273,6 +1278,17 @@ def format_stdin_to_stdout(
                 newline=newline,
                 wrap_for_windows=write_back == WriteBack.COLOR_DIFF,
             )
+
+
+def _separate_bom(encoding: str) -> tuple[str, str]:
+    """Return the byte order mark that `encoding` adds and the encoding without it.
+
+    In a diff, the mark belongs to the first line of the source. Encoding the diff as
+    "utf-8-sig" would put it before the "---" header, which `git apply` rejects.
+    """
+    if encoding == "utf-8-sig":
+        return "\ufeff", "utf-8"
+    return "", encoding
 
 
 def _write_to_stdout(
