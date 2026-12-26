@@ -86,6 +86,10 @@
 
 <!-- Changes to how Black can be configured -->
 
+- Fall back to the user-level configuration when the project's `pyproject.toml` has no
+  `[tool.black]` section, while still inferring the target version from the project's
+  `requires-python` metadata (#5827)
+
 - Remove preview features from the `--enable-unstable-feature` help text and JSON
   schema, while still silently allowing them as no-ops on the CLI (#5818)
 - Add `--show-files` to print the files Black would format, after applying the inclusion
