@@ -171,6 +171,10 @@ def format_one(src: str, args: argparse.Namespace, headers: dict[str, str]) -> R
         return Result(src, Changed.NO, stdout=data if src == "-" else b"")
 
     if args.diff:
+        if encoding == "utf-8-sig":
+            # Like black, keep the byte order mark in the source's first line instead
+            # of writing it before the diff's header.
+            encoding = "utf-8"
         now = datetime.now(timezone.utc)
         # Label stdin the way black does.
         a_name, b_name = ("STDIN", "STDOUT") if src == "-" else (src, src)

@@ -391,6 +391,21 @@ def test_diff_uses_source_encoding_when_stdout_cannot_encode_it(
 
 
 @pytest.mark.blackd
+def test_diff_keeps_bom_in_first_line(
+    blackd_url: str, tmp_path: Path, capsysbinary: pytest.CaptureFixture[bytes]
+) -> None:
+    src = tmp_path / "a.py"
+    src.write_bytes(b"\xef\xbb\xbfx=1\n")
+
+    code = blackd_format.main([f"--url={blackd_url}", "--diff", str(src)])
+
+    assert code == 0
+    out = capsysbinary.readouterr().out
+    assert out.startswith(b"--- ")
+    assert b"\n-\xef\xbb\xbfx=1\n+\xef\xbb\xbfx = 1\n" in out
+
+
+@pytest.mark.blackd
 def test_stdin(
     blackd_url: str,
     monkeypatch: pytest.MonkeyPatch,

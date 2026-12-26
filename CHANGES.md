@@ -54,16 +54,33 @@
   ends with `# fmt: skip` (#5907)
 - Fix crash on a comparison operand whose opening parenthesis is followed by a comment
   (#5910)
+- Recognize strings starting with `\n` in
+  `split_implicit_string_concatenations_at_newlines` and ignore triple-quoted strings
+  (#5950)
 - Fix crash and extra parentheses on a comparison operand with a comment on its own line
   before the closing parenthesis (#5916)
 - Fix crash on a chained assignment whose value is a list in redundant parentheses
   followed by a trailer, when a comment makes the first line too long (#5939)
+- Keep trailers on the closing line of brackets with a magic trailing comma when the
+  line ends with a comment, such as `)[0]  # comment` (#5976)
+- Keep parentheses around tuples as-written (#5946, #5980)
 - Fix an unstable formatting error when splitting a raw string argument in a long call
   when using the unstable `string_processing` feature (#5922)
+- Don't unwrap names that could trigger automagics or autocalls in Jupyter notebooks
+  (#5961)
+- Don't hug comparators if they already fit on one line (#5839)
 - Fix crash and extra spaces inside f-strings in a `case` guard, such as
   `case x if f"{x + 1}" in y:` (#5956)
+- Keep commented expressions expanded if the comment is between operands, and move
+  trailing operators to after the comment (#5962)
 - Fix crash when splitting a long raw string that contains `\N`, such as
   `r"C:\New folder"`, when using the unstable `string_processing` feature (#5959)
+- Keep parentheses around an implicitly concatenated string that is the only element of
+  a collection when hugging brackets (#5926)
+- Retain spaces within split power operator chains, making the need for the
+  `simplify_power_operator_hugging` feature obsolete (#5945)
+- Don't explode a dictionary next to an operator, such as in `text % {...}`, if it
+  already fits on one line (#5978)
 - Preserve call parentheses around a single string argument when the callee is a literal
   or ellipsis, such as `f"{a}"("b")`, `t"{a=}"("y")`, `1j("a")`, or `...("a")`, under
   `string_processing` (#5973)
@@ -78,14 +95,17 @@
   and exclusion rules, without formatting them (#5714)
 - Fix `--force-exclude` not excluding a directory passed explicitly on the command line
   when the pattern matches only the directory, like `^/generated/$` (#5833)
-- Add `--ignore-fmt-comments` option (#5822)
+- Add `--ignore-fmt-comments` option (#5822, #5938)
 - Fix a `PermissionError` crash when formatting files on Windows network drives where
   path resolution is denied (#5886)
 - Skip subdirectories that cannot be read during file discovery instead of crashing with
   a `PermissionError` (#5897)
+- Ignore an empty `NO_COLOR` environment variable (#5974)
 - Fall back to `~/.config/black` when `XDG_CONFIG_HOME` is set to an empty string
   (#5903)
-- Honor `--skip-source-first-line` when formatting a string with `--code` (#5914)
+- Fall back to the default cache directory when `BLACK_CACHE_DIR` is set to an empty
+  string (#5936)
+- Honor `--skip-source-first-line` when formatting a string with `--code` (#5914, #5937)
 - Fix `--skip-source-first-line` making Jupyter notebooks fail to parse, by ignoring the
   option for notebooks (#5954)
 - Show an error that names the file instead of crashing when a `.gitignore` is not UTF-8
@@ -136,6 +156,8 @@
 - Report a configuration error if `project.requires-python` is not a string (#5820)
 - Don't print `SyntaxWarning`s, such as for invalid escape sequences, when formatting
   Jupyter notebooks (#5915)
+- Fix `--diff` output that `patch` and `git apply` reject for files that start with a
+  UTF-8 byte order mark, also in `blackd-format` (#5981)
 
 ### _Blackd_
 
