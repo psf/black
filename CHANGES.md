@@ -63,7 +63,7 @@
   followed by a trailer, when a comment makes the first line too long (#5939)
 - Keep trailers on the closing line of brackets with a magic trailing comma when the
   line ends with a comment, such as `)[0]  # comment` (#5976)
-- Keep parentheses around tuples as-written (#5946)
+- Keep parentheses around tuples as-written (#5946, #5980)
 - Fix an unstable formatting error when splitting a raw string argument in a long call
   when using the unstable `string_processing` feature (#5922)
 - Don't unwrap names that could trigger automagics or autocalls in Jupyter notebooks
@@ -81,8 +81,6 @@
   `simplify_power_operator_hugging` feature obsolete (#5945)
 - Don't explode a dictionary next to an operator, such as in `text % {...}`, if it
   already fits on one line (#5978)
-- Keep comments with their item when removing redundant parentheses in a subscript with
-  several items (#5980)
 
 ### Configuration
 
