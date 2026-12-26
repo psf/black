@@ -59,6 +59,8 @@
   (#5950)
 - Fix crash and extra parentheses on a comparison operand with a comment on its own line
   before the closing parenthesis (#5916)
+- Fix crash on comparisons with redundant parentheses split over lines around more than
+  one operand (#5989)
 - Fix crash on a chained assignment whose value is a list in redundant parentheses
   followed by a trailer, when a comment makes the first line too long (#5939)
 - Keep trailers on the closing line of brackets with a magic trailing comma when the

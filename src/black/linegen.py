@@ -228,7 +228,12 @@ class LineGenerator(Visitor[Line]):
         yield from self.visit_default(node)
 
     def visit_comparison(self, node: Node) -> Iterator[Line]:
-        if Preview.remove_redundant_comparison_parentheses in self.mode:
+        if (
+            Preview.remove_redundant_comparison_parentheses in self.mode
+            # The operands of nested comparisons are handled together.
+            and node.parent is not None
+            and node.parent.type not in _BOOLEAN_OP_TYPES
+        ):
             _normalize_comparison_operands(node, mode=self.mode, features=self.features)
         yield from self.visit_default(node)
 
@@ -938,6 +943,9 @@ class LineGenerator(Visitor[Line]):
         self.visit_del_stmt = partial(v, keywords=Ø, parens={"del"})
         self.visit_async_funcdef = self.visit_async_stmt
         self.visit_decorated = self.visit_decorators
+        self.visit_or_test = self.visit_comparison
+        self.visit_and_test = self.visit_comparison
+        self.visit_not_test = self.visit_comparison
 
         # PEP 634
         self.visit_match_stmt = self.visit_match_case
@@ -2512,6 +2520,8 @@ _DISALLOWED_COMPARISON_INNER_TYPES: Final = {
     syms.old_test,
 }
 
+_BOOLEAN_OP_TYPES: Final = {syms.not_test, syms.and_test, syms.or_test}
+
 _BINARY_OP_TYPES: Final = {
     syms.arith_expr,
     syms.term,
@@ -2556,17 +2566,43 @@ def _is_disallowed_comparison_operand(node: LN) -> bool:
     )
 
 
+def _comparison_operands(node: LN) -> Iterator[LN]:
+    """Yield the operands of the comparisons joined by boolean operators in `node`."""
+    if node.type == syms.comparison:
+        yield from node.children[::2]
+    elif node.type in _BOOLEAN_OP_TYPES:
+        for child in node.children:
+            yield from _comparison_operands(child)
+
+
 def _normalize_comparison_operands(
     node: Node, mode: Mode, features: Collection[Feature]
 ) -> None:
-    """Remove redundant parentheses around operands in a comparison expression."""
-    for i in range(0, len(node.children), 2):
-        operand = node.children[i]
-        if operand.type == syms.atom and not _is_atom_multiline(
-            operand, ignore_trailing_comments=True
+    """Remove redundant parentheses around operands in comparison expressions."""
+    operands = [
+        operand for operand in _comparison_operands(node) if operand.type == syms.atom
+    ]
+    has_comments = any(_atom_has_inner_comments(operand) for operand in operands)
+    last_multiline = next(
+        (
+            operand
+            for operand in reversed(operands)
+            if _is_parenthesized_atom(operand)
+            and not _is_disallowed_comparison_operand(operand)
+            and _is_atom_multiline(operand, ignore_trailing_comments=True)
+        ),
+        None,
+    )
+    for operand in operands:
+        # Keep at most one pair of multiline parentheses. If Black joins several of
+        # them onto one line, they would be removed one pass at a time.
+        if not (
+            (has_comments or operand is last_multiline)
+            and _is_atom_multiline(operand, ignore_trailing_comments=True)
         ):
+            assert operand.parent is not None
             maybe_make_parens_invisible_in_atom(
-                operand, parent=node, mode=mode, features=features
+                operand, parent=operand.parent, mode=mode, features=features
             )
             if is_atom_with_invisible_parens(operand) and not any(
                 "#" in leaf.prefix for leaf in operand.leaves()
