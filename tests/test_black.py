@@ -1939,6 +1939,25 @@ class BlackTestCase(BlackBaseTestCase):
             ignore_config=True,
         )
 
+    def test_required_version_matches_specifiers(self) -> None:
+        major = Version(black.__version__).major
+        for specifier in (f"=={black.__version__}", f">={major}.dev0,<{major + 1}"):
+            with self.subTest(specifier=specifier):
+                self.invokeBlack(
+                    ["--required-version", specifier, "-c", "0"],
+                    exit_code=0,
+                    ignore_config=True,
+                )
+
+    def test_required_version_rejects_unmatched_or_invalid_specifiers(self) -> None:
+        for specifier in (f"!={black.__version__}", ">="):
+            with self.subTest(specifier=specifier):
+                result = BlackRunner().invoke(
+                    black.main, ["--required-version", specifier, "-c", "0"]
+                )
+                self.assertEqual(result.exit_code, 1)
+                self.assertIn("required version", result.stderr)
+
     def test_required_version_does_not_match_on_minor_version(self) -> None:
         self.invokeBlack(
             ["--required-version", black.__version__.split(".")[0] + ".999", "-c", "0"],

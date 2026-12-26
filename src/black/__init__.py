@@ -24,6 +24,7 @@ from typing import Any, Final
 import click
 from click.core import ParameterSource
 from mypy_extensions import mypyc_attr
+from packaging.specifiers import InvalidSpecifier, SpecifierSet
 from pathspec import GitIgnoreSpec
 from pathspec.patterns.gitignore import GitIgnorePatternError
 
@@ -226,6 +227,17 @@ def target_version_option_callback(
     when it was a lambda, causing mypyc trouble.
     """
     return [TargetVersion[val.upper()] for val in v]
+
+
+def _matches_required_version(required_version: str) -> bool:
+    required_version = required_version.strip()
+    if required_version in (__version__, __version__.split(".")[0]):
+        return True
+    try:
+        specifiers = SpecifierSet(required_version)
+    except InvalidSpecifier:
+        return False
+    return bool(specifiers) and specifiers.contains(__version__, prereleases=True)
 
 
 def _target_versions_exceed_runtime(
@@ -722,11 +734,7 @@ def main(
                     out(f"{param}: {value}")
 
     error_msg = "Oh no! 💥 💔 💥"
-    if (
-        required_version
-        and required_version != __version__
-        and required_version != __version__.split(".")[0]
-    ):
+    if required_version and not _matches_required_version(required_version):
         err(
             f"{error_msg} The required version `{required_version}` does not match"
             f" the running version `{__version__}`!"
