@@ -2429,7 +2429,7 @@ def _comprehension_iterable_needs_parens(node: LN) -> bool:
     return False
 
 
-def _remove_comma_after_only_item(brackets: Node, mode: Mode) -> None:
+def _remove_comma_after_only_item(brackets: LN, mode: Mode) -> None:
     """Remove the trailing comma after the only item in `brackets`, if in parentheses.
 
     Without magic trailing commas, the comma goes away in any case. While it is there,
