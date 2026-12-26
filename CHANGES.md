@@ -79,6 +79,8 @@
   a collection when hugging brackets (#5926)
 - Retain spaces within split power operator chains, making the need for the
   `simplify_power_operator_hugging` feature obsolete (#5945)
+- Don't explode a dictionary next to an operator, such as in `text % {...}`, if it already
+  fits on one line (#5978)
 
 ### Configuration
 
