@@ -153,6 +153,8 @@
 - Report a configuration error if `project.requires-python` is not a string (#5820)
 - Don't print `SyntaxWarning`s, such as for invalid escape sequences, when formatting
   Jupyter notebooks (#5915)
+- Explain why a JSON file that isn't a version 4 Jupyter notebook, such as a version 3
+  notebook, can't be formatted, instead of only reporting `'cells'` (#5982)
 - Fix `--diff` output that `patch` and `git apply` reject for files that start with a
   UTF-8 byte order mark, also in `blackd-format` (#5981)
 

@@ -1467,17 +1467,24 @@ def format_ipynb_string(src_contents: str, *, fast: bool, mode: Mode) -> FileCon
     trailing_newline = src_contents[-1] == "\n"
     modified = False
     nb = json.loads(src_contents)
-    validate_metadata(nb)
-    for cell in nb["cells"]:
-        if cell.get("cell_type", None) == "code":
-            try:
-                src = "".join(cell["source"])
-                dst = format_cell(src, fast=fast, mode=mode)
-            except NothingChanged:
-                pass
-            else:
-                cell["source"] = dst.splitlines(keepends=True)
-                modified = True
+    try:
+        validate_metadata(nb)
+        code_cells = [
+            (cell, "".join(cell["source"]))
+            for cell in nb["cells"]
+            if cell.get("cell_type", None) == "code"
+        ]
+    except (AttributeError, KeyError, TypeError):
+        # For example, version 3 notebooks keep their cells in "worksheets".
+        raise ValueError("Not a valid version 4 Jupyter notebook.") from None
+    for cell, src in code_cells:
+        try:
+            dst = format_cell(src, fast=fast, mode=mode)
+        except NothingChanged:
+            pass
+        else:
+            cell["source"] = dst.splitlines(keepends=True)
+            modified = True
     if modified:
         dst_contents = json.dumps(nb, indent=1, ensure_ascii=False)
         # A lone surrogate has no UTF-8 encoding, so it must stay escaped.
