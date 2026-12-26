@@ -2439,6 +2439,7 @@ class StringParenWrapper(BaseStringSplitter, CustomSplitMapMixin):
             inside_brackets=True,
             should_split_rhs=line.should_split_rhs,
             magic_trailing_comma=line.magic_trailing_comma,
+            removed_trailing_commas=line.removed_trailing_commas,
         )
         string_leaf = Leaf(token.STRING, string_value)
         insert_str_child(string_leaf)

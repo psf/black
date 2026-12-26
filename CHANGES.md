@@ -35,6 +35,8 @@
   such as `((first,` ... `*rest)) = a` (#5971)
 - Fix crash on an awaited expression with several redundant parentheses, such as
   `await (((a).b)())` (#5972)
+- Fix crash on a comprehension with comments inside a bracketed loop target, caused by
+  adding a trailing comma in the middle of the target (#5977)
 
 ### Preview style
 
