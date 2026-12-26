@@ -339,9 +339,8 @@ very_very_very_long_variable = very_very_very_long_module.VeryVeryVeryVeryLongCl
 for foo in ["a", "b"]:
     output.extend([
         individual
-        for
         # Foobar
-        container in xs_by_y[foo]
+        for container in xs_by_y[foo]
         # Foobar
         for individual in container["nested"]
     ])

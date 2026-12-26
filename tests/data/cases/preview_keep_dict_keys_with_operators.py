@@ -51,6 +51,16 @@ self.message_user(
     },
 )
 
+# If the operation fits once it's split at the operator, the dict stays on one line:
+raise ValidationError(
+    _("Enter a valid value for %(name)s and %(other)s") % {"name": name, "other": other}, code="invalid"
+)
+configure(default_settings_for_all_the_things | other_settings | {"name": name, "debug": debug})
+check(default_settings_for_all_the_things == {"name": name, "debug": debug, "timeout": 100})
+
+# A dict that's too long for one line is still kept next to the operator:
+configure(default_settings | {"name": name, "debug": debug, "timeout": timeout_in_seconds, "max_retries": max_retries})
+
 # output
 
 # Regression test for https://github.com/psf/black/issues/3442
@@ -108,3 +118,28 @@ self.message_user(
     },
 )
 
+# If the operation fits once it's split at the operator, the dict stays on one line:
+raise ValidationError(
+    _("Enter a valid value for %(name)s and %(other)s")
+    % {"name": name, "other": other},
+    code="invalid",
+)
+configure(
+    default_settings_for_all_the_things
+    | other_settings
+    | {"name": name, "debug": debug}
+)
+check(
+    default_settings_for_all_the_things
+    == {"name": name, "debug": debug, "timeout": 100}
+)
+
+# A dict that's too long for one line is still kept next to the operator:
+configure(
+    default_settings | {
+        "name": name,
+        "debug": debug,
+        "timeout": timeout_in_seconds,
+        "max_retries": max_retries,
+    }
+)

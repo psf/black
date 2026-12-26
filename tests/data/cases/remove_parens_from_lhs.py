@@ -51,6 +51,14 @@ def restore_region_with_blank_lines(surface, region, sly, slx, sh, sw):
     (np.frombuffer(surface.get_data(), np.uint32)
      .reshape((sh, sw))[sly, slx]) = region._data
 
+# Nested redundant parentheses around a starred tuple all go in one pass, also when
+# they are split over lines.
+(
+    (first, *rest)
+) = a()
+((first,
+  *rest)) = a()
+
 # output
 
 # Remove unnecessary parentheses from LHS of assignments
@@ -111,3 +119,9 @@ def restore_region_with_blank_lines(surface, region, sly, slx, sh, sw):
     np.frombuffer(surface.get_data(), np.uint32).reshape((sh, sw))[
         sly, slx
     ] = region._data
+
+
+# Nested redundant parentheses around a starred tuple all go in one pass, also when
+# they are split over lines.
+first, *rest = a()
+first, *rest = a()
