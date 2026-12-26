@@ -92,7 +92,7 @@
 - Skip invalid `.gitignore` files when formatting explicit files or standard input, or
   when using `--exclude` (#5963)
 - Fix `--skip-source-first-line` and blackd's `X-Skip-Source-First-Line` skipping the
-  entire input when lines end in a bare carriage return
+  entire input when lines end in a bare carriage return (#5983)
 
 ### Packaging
 
