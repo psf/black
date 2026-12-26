@@ -72,7 +72,7 @@
 - Fix crash and extra spaces inside f-strings in a `case` guard, such as
   `case x if f"{x + 1}" in y:` (#5956)
 - Keep commented expressions expanded if the comment is between operands, and move
-  trailing operators to after the comment (#5962)
+  trailing operators to after the comment (#5962, #5986)
 - Fix crash when splitting a long raw string that contains `\N`, such as
   `r"C:\New folder"`, when using the unstable `string_processing` feature (#5959)
 - Keep parentheses around an implicitly concatenated string that is the only element of
