@@ -86,6 +86,8 @@
 
 <!-- Changes to how Black can be configured -->
 
+- Accept PEP 440 version specifiers such as `>=26,<27` in `--required-version` and
+  `tool.black.required-version` (#5984)
 - Remove preview features from the `--enable-unstable-feature` help text and JSON
   schema, while still silently allowing them as no-ops on the CLI (#5818)
 - Add `--show-files` to print the files Black would format, after applying the inclusion
