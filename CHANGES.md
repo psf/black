@@ -155,6 +155,8 @@
   Jupyter notebooks (#5915)
 - Fix `--diff` output that `patch` and `git apply` reject for files that start with a
   UTF-8 byte order mark, also in `blackd-format` (#5981)
+- Point the caret in parse errors at the unexpected token instead of one character
+  before it (#XXXX)
 
 ### _Blackd_
 

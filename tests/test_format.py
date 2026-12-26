@@ -154,7 +154,7 @@ def test_patma_invalid() -> None:
         re.escape(
             "cannot parse for target version Python 3.10: 10:11\n"
             "        case a := b:\n"
-            "              ^\n"
+            "               ^\n"
             "ParseError: bad input"
         )
     )
