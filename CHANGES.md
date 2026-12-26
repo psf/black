@@ -111,6 +111,8 @@
   process such as the Vim plugin sees edits (#5935)
 - Skip invalid `.gitignore` files when formatting explicit files or standard input, or
   when using `--exclude` (#5963)
+- Respect `.gitignore` files in the directories between the project root and a directory
+  passed on the command line, as when Black is run on the whole project (#5850)
 
 ### Packaging
 
