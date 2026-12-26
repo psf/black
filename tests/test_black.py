@@ -3849,6 +3849,62 @@ class TestCaching:
             invokeBlack([str(src)])
             assert src.read_text(encoding="utf-8") == 'print("hello")\n'
 
+    @pytest.mark.parametrize(
+        "payload",
+        [
+            ["not", "a", "dict"],
+            None,
+            123,
+            {"a.py": (1.0, 2)},
+            {"a.py": (1.0, 2, "abc", "extra")},
+            {"a.py": 123},
+            {123: (1.0, 2, "abc")},
+            {"a.py": ("bad", 2, "abc")},
+            {"a.py": (1.0, "bad", "abc")},
+            {"a.py": (1.0, 2, 123)},
+            {"a.py": (True, 2, "abc")},
+            {"a.py": (1.0, False, "abc")},
+        ],
+    )
+    def test_cache_malformed_payload_is_a_miss(self, payload: object) -> None:
+        mode = DEFAULT_MODE
+        with cache_dir() as workspace:
+            cache_file = get_cache_file(mode, workspace)
+            cache_file.write_bytes(pickle.dumps(payload))
+            assert black.Cache.read(mode, workspace).file_data == {}
+
+    def test_cache_malformed_payload_recovers_single_file(self) -> None:
+        mode = DEFAULT_MODE
+        with cache_dir() as workspace:
+            cache_file = get_cache_file(mode, workspace)
+            cache_file.write_bytes(pickle.dumps(["not", "a", "dict"]))
+            src = (workspace / "test.py").resolve()
+            src.write_text("print('hello')", encoding="utf-8")
+            invokeBlack([str(src)])
+            assert src.read_text(encoding="utf-8") == 'print("hello")\n'
+            cache = black.Cache.read(mode, workspace)
+            assert not cache.is_changed(src)
+
+    @event_loop()
+    def test_cache_malformed_payload_recovers_multiple_files(self) -> None:
+        mode = DEFAULT_MODE
+        with (
+            cache_dir() as workspace,
+            patch("concurrent.futures.ProcessPoolExecutor", new=ThreadPoolExecutor),
+        ):
+            cache_file = get_cache_file(mode, workspace)
+            cache_file.write_bytes(pickle.dumps(["not", "a", "dict"]))
+            one = (workspace / "one.py").resolve()
+            one.write_text("print('hello')", encoding="utf-8")
+            two = (workspace / "two.py").resolve()
+            two.write_text("print('hello')", encoding="utf-8")
+            invokeBlack([str(workspace)])
+            assert one.read_text(encoding="utf-8") == 'print("hello")\n'
+            assert two.read_text(encoding="utf-8") == 'print("hello")\n'
+            cache = black.Cache.read(mode, workspace)
+            assert not cache.is_changed(one)
+            assert not cache.is_changed(two)
+
     def test_cache_single_file_already_cached(self) -> None:
         mode = DEFAULT_MODE
         with cache_dir() as workspace:

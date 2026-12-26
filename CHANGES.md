@@ -111,6 +111,8 @@
   process such as the Vim plugin sees edits (#5935)
 - Skip invalid `.gitignore` files when formatting explicit files or standard input, or
   when using `--exclude` (#5963)
+- Treat a cache file containing a valid pickle with an unexpected structure as a cache
+  miss instead of failing or crashing (#5898)
 
 ### Packaging
 
