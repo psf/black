@@ -35,6 +35,8 @@
   such as `((first,` ... `*rest)) = a` (#5971)
 - Fix crash on an awaited expression with several redundant parentheses, such as
   `await (((a).b)())` (#5972)
+- Fix crash producing invalid code when `# fmt: skip` is placed on a semicolon-separated
+  statement line that contains a backslash line continuation (#5966)
 
 ### Preview style
 
