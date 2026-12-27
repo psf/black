@@ -119,7 +119,8 @@ def style_output(message: str, **styles: Any) -> str:
 
 
 def _color_enabled() -> bool:
-    return "NO_COLOR" not in os.environ
+    # Per https://no-color.org/, only a non-empty NO_COLOR disables ANSI colors.
+    return not os.environ.get("NO_COLOR")
 
 
 @mypyc_attr(patchable=True)
