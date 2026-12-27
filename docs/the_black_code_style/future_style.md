@@ -109,6 +109,8 @@ Currently, the following features are included in the preview style:
   expressions across multiple lines.
 - `wrap_long_string_return_type`: Wrap long string return types in parentheses. Restores
   behavior that was regressed in 26.10.0.
+- `hug_star_in_for_targets`: Remove the space after the unpacking `*` in `for` loop and
+  comprehension targets, such as `for x, *(y, z) in rows:`.
 
 (labels/remove-redundant-top-level-parentheses)=
 
