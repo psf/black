@@ -636,6 +636,27 @@ def assert_on_error_message():
     )
 
 
+# Regression test for https://github.com/psf/black/issues/3663.
+# Keep the parens around a long implicit concatenation used as a comparison
+# operand without a trailer so it stays splittable, and strip them when it fits.
+assert result == (
+    "Lorem ipsum dolor sit amet,\n"
+    "consectetur adipiscing elit,\n"
+    "sed doeiusmod tempor incididunt\n"
+)
+assert result == (
+    "short "
+    "string"
+)
+assert result == (
+    "first long part of a chained comparison "
+    "that definitely exceeds the configured line length"
+) == (
+    "second long part of a chained comparison "
+    "that definitely exceeds the configured line length"
+)
+
+
 # output
 
 
@@ -1159,39 +1180,33 @@ temp_msg = (
     f"<<{author.display_name}>>\n"
 )
 
-assert (
-    str(suffix_arr)
-    == "['$', 'angaroo$', 'angrykangaroo$', 'aroo$', 'garoo$', "
+assert str(suffix_arr) == (
+    "['$', 'angaroo$', 'angrykangaroo$', 'aroo$', 'garoo$', "
     "'grykangaroo$', 'kangaroo$', 'ngaroo$', 'ngrykangaroo$', "
     "'o$', 'oo$', 'roo$', 'rykangaroo$', 'ykangaroo$']"
 )
-assert (
-    str(suffix_arr)
-    != "['$', 'angaroo$', 'angrykangaroo$', 'aroo$', 'garoo$', "
+assert str(suffix_arr) != (
+    "['$', 'angaroo$', 'angrykangaroo$', 'aroo$', 'garoo$', "
     "'grykangaroo$', 'kangaroo$', 'ngaroo$', 'ngrykangaroo$', "
     "'o$', 'oo$', 'roo$', 'rykangaroo$', 'ykangaroo$']"
 )
-assert (
-    str(suffix_arr)
-    <= "['$', 'angaroo$', 'angrykangaroo$', 'aroo$', 'garoo$', "
+assert str(suffix_arr) <= (
+    "['$', 'angaroo$', 'angrykangaroo$', 'aroo$', 'garoo$', "
     "'grykangaroo$', 'kangaroo$', 'ngaroo$', 'ngrykangaroo$', "
     "'o$', 'oo$', 'roo$', 'rykangaroo$', 'ykangaroo$']"
 )
-assert (
-    str(suffix_arr)
-    >= "['$', 'angaroo$', 'angrykangaroo$', 'aroo$', 'garoo$', "
+assert str(suffix_arr) >= (
+    "['$', 'angaroo$', 'angrykangaroo$', 'aroo$', 'garoo$', "
     "'grykangaroo$', 'kangaroo$', 'ngaroo$', 'ngrykangaroo$', "
     "'o$', 'oo$', 'roo$', 'rykangaroo$', 'ykangaroo$']"
 )
-assert (
-    str(suffix_arr)
-    < "['$', 'angaroo$', 'angrykangaroo$', 'aroo$', 'garoo$', "
+assert str(suffix_arr) < (
+    "['$', 'angaroo$', 'angrykangaroo$', 'aroo$', 'garoo$', "
     "'grykangaroo$', 'kangaroo$', 'ngaroo$', 'ngrykangaroo$', "
     "'o$', 'oo$', 'roo$', 'rykangaroo$', 'ykangaroo$']"
 )
-assert (
-    str(suffix_arr)
-    > "['$', 'angaroo$', 'angrykangaroo$', 'aroo$', 'garoo$', "
+assert str(suffix_arr) > (
+    "['$', 'angaroo$', 'angrykangaroo$', 'aroo$', 'garoo$', "
     "'grykangaroo$', 'kangaroo$', 'ngaroo$', 'ngrykangaroo$', "
     "'o$', 'oo$', 'roo$', 'rykangaroo$', 'ykangaroo$']"
 )
@@ -1419,3 +1434,25 @@ def assert_on_error_message():
     assert get_the_current_value() == "hello world {}".format(
         compute_text(first_argument, second_argument)
     )
+
+
+# Regression test for https://github.com/psf/black/issues/3663.
+# Keep the parens around a long implicit concatenation used as a comparison
+# operand without a trailer so it stays splittable, and strip them when it fits.
+assert result == (
+    "Lorem ipsum dolor sit amet,\n"
+    "consectetur adipiscing elit,\n"
+    "sed doeiusmod tempor incididunt\n"
+)
+assert result == "short string"
+assert (
+    result
+    == (
+        "first long part of a chained comparison "
+        "that definitely exceeds the configured line length"
+    )
+    == (
+        "second long part of a chained comparison "
+        "that definitely exceeds the configured line length"
+    )
+)
