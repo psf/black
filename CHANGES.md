@@ -140,8 +140,8 @@
 
 <!-- Changes to Black's terminal output and error messages -->
 
-- Show how to install `black[jupyter]` when `--ipynb` needs a missing dependency
-  while formatting a code cell (#6006)
+- Show how to install `black[jupyter]` when `--ipynb` needs a missing dependency while
+  formatting a code cell (#6006)
 - Report the original line number in parse errors with `--skip-source-first-line`
   (#5895)
 - Show only changed code cells in `--diff` when reading a Jupyter notebook from standard
