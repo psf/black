@@ -155,6 +155,8 @@
   Jupyter notebooks (#5915)
 - Fix `--diff` output that `patch` and `git apply` reject for files that start with a
   UTF-8 byte order mark, also in `blackd-format` (#5981)
+- Allow `--diff --workers 1` to format multiple files when `TMPDIR` is too long for a
+  Unix domain socket (#6010)
 
 ### _Blackd_
 
