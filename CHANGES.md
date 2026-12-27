@@ -35,6 +35,9 @@
   such as `((first,` ... `*rest)) = a` (#5971)
 - Fix crash on an awaited expression with several redundant parentheses, such as
   `await (((a).b)())` (#5972)
+- Fix crash with `--skip-magic-trailing-comma` on long assignments such as
+  `a, b = await (c)`, and don't explode the target if splitting after `await` is enough
+  (#6009)
 
 ### Preview style
 

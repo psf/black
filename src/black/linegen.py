@@ -1519,6 +1519,28 @@ def _maybe_split_omitting_optional_parens(
             yield result
 
 
+def _is_awaited_value_of_tuple_target(rhs: RHSResult) -> bool:
+    """
+    Returns whether the split is at the invisible parens in `a, b = await (c)`.
+
+    Targets with brackets of their own don't count: splitting those can leave no magic
+    trailing comma, so code that is already formatted would change.
+    """
+    head = rhs.head.leaves
+    if rhs.opening_bracket.value or len(head) < 2 or head[-2].type != token.AWAIT:
+        return False
+    equals = [index for index, leaf in enumerate(head) if leaf.type == token.EQUAL]
+    if len(equals) != 1:
+        return False
+    target, value = head[: equals[0]], head[equals[0] + 1 :]
+    return (
+        target[0].type == token.LPAR
+        and not any(leaf.type in BRACKETS and leaf.value for leaf in target)
+        # only the parens around the whole value come before `await`
+        and all(leaf.type in {token.LPAR, token.AWAIT} for leaf in value)
+    )
+
+
 def _prefer_split_rhs_oop_over_rhs(
     rhs_oop: RHSResult, rhs: RHSResult, mode: Mode
 ) -> bool:
@@ -1554,6 +1576,12 @@ def _prefer_split_rhs_oop_over_rhs(
 
     # the split is right after `=`
     before_opening_bracket = rhs.head.leaves[:-1]
+    if _is_awaited_value_of_tuple_target(rhs):
+        # Treat the invisible parens left from `a, b = await (c)` like the ones around
+        # the whole right-hand side, so that the invisible parens around the target
+        # aren't used for the split instead.
+        while before_opening_bracket[-1].type != token.EQUAL:
+            before_opening_bracket = before_opening_bracket[:-1]
     if (
         Preview.remove_redundant_list_parentheses in mode
         and rhs.opening_bracket.parent is not None
