@@ -36,12 +36,12 @@
 
 <!-- Changes that affect Black's preview style -->
 
-- Replace repeated parentheses around an expression, such as `not ((a or b))`, with a
-  single pair (#5965)
 - Fix comments being removed from a dict value in redundant parentheses when the key
   contains an operator, such as `a + b:  # comment` followed by `(c),` (#5870)
 - Keep hugging parentheses around a collection argument consistently when the collection
   contains a magic trailing comma (#5837)
+- Replace repeated parentheses around an expression, such as `not ((a or b))`, with a
+  single pair (#5965)
 - Don't wrap long dictionary values in parentheses if it introduces another level of
   splitting (#5817)
 - Fix comments being removed from a `case` guard when the next line in the same brackets
