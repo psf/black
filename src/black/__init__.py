@@ -1414,6 +1414,13 @@ def format_cell(src: str, *, fast: bool, mode: Mode) -> str:
             remove_trailing_semicolon(src)
         )
         masked_src, replacements = mask_cell(src_without_trailing_semicolon)
+    except ModuleNotFoundError as exc:
+        if exc.name not in {"tokenize_rt", "IPython"}:
+            raise
+        raise ModuleNotFoundError(
+            'Missing Jupyter dependencies. Run `pip install "black[jupyter]"`.',
+            name=exc.name,
+        ) from None
     except (SyntaxError, tokenize.TokenError):
         raise NothingChanged from None
     # Format the cell like a file, which ends with a newline. Otherwise the first
