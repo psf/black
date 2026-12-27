@@ -157,6 +157,8 @@
   entire input when lines end in a bare carriage return (#5983)
 - Reject non-string values for `include`, `exclude`, `extend-exclude`, and
   `force-exclude` in `pyproject.toml` before converting them to strings (#6029)
+- Warn when a `pyproject.toml` value has the wrong type, such as `line-length = "100"`
+  instead of `line-length = 100` (#XXXX)
 
 ### Packaging
 

@@ -2379,6 +2379,31 @@ class BlackTestCase(BlackBaseTestCase):
             rf" {test_toml_file})" in result.stderr
         )
 
+    def test_pyproject_toml_value_type_warnings(self) -> None:
+        for setting, warning in [
+            ('line-length = "100"', "line-length should be an integer, got '100'"),
+            ('line_length = "100"', "line-length should be an integer, got '100'"),
+            ('preview = "true"', "preview should be a boolean, got 'true'"),
+            ("preview = 1", "preview should be a boolean, got 1"),
+            ("required-version = 0", "required-version should be a string, got 0"),
+            ("line-length = 100", None),
+            ("preview = true", None),
+            ('extend-exclude = "foo"', None),
+            ('target-version = ["py310"]', None),
+        ]:
+            with self.subTest(setting=setting), TemporaryDirectory() as workspace:
+                config = Path(workspace) / "pyproject.toml"
+                config.write_text(f"[tool.black]\n{setting}\n", encoding="utf-8")
+
+                result = BlackRunner().invoke(
+                    black.main, ["--config", str(config), "--code", "print(1)"]
+                )
+
+                if warning is None:
+                    assert "Config key" not in result.stderr
+                else:
+                    assert f"Config key {warning} (in {config})" in result.stderr
+
     def test_parse_pyproject_toml_project_metadata(self) -> None:
         for test_toml, expected in [
             ("only_black_pyproject.toml", ["py310"]),

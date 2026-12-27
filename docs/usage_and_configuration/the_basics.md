@@ -585,7 +585,8 @@ reference above. Prefer the hyphenated names shown in the option reference, even
 _Black_ also accepts underscores in their place (for example, `line_length`). Use the
 appropriate TOML type for each value: for example, `line-length = 88` is an integer,
 `preview = true` is a boolean, and `target-version = ["py311"]` is an array of strings.
-Avoid quoting numbers or booleans, even if _Black_ currently accepts some quoted values.
+Avoid quoting numbers or booleans: _Black_ currently accepts some quoted values, but
+prints a warning.
 
 Note that you have to use single-quoted strings in TOML for regular expressions. It's
 the equivalent of r-strings in Python. Multiline strings are treated as verbose regular

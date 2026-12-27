@@ -189,6 +189,8 @@ def read_pyproject_toml(
     if config.get("src") is not None:
         raise click.BadOptionUsage("src", "Cannot use src in the pyproject.toml file.")
 
+    check_pyproject_toml_value_types(ctx, config, value)
+
     # Sanitize the values to be Click friendly. For more information please see:
     # https://github.com/psf/black/issues/1458
     # https://github.com/pallets/click/issues/1567
@@ -217,6 +219,33 @@ def spellcheck_pyproject_toml_keys(
             f"Invalid config keys detected: {keys_str} (in {config_file_path})",
             fg="red",
         )
+
+
+def check_pyproject_toml_value_types(
+    ctx: click.Context, config: dict[str, Any], config_file_path: str
+) -> None:
+    """Warn about values that rely on Click to convert them to the right type."""
+    params = {param.name: param for param in ctx.command.params}
+    for key, value in config.items():
+        param = params.get(key)
+        if param is None or param.multiple or isinstance(value, (list, dict)):
+            continue
+
+        expected_type: type
+        if isinstance(param.type, click.types.IntParamType):
+            expected_type, description = int, "an integer"
+        elif isinstance(param.type, click.types.BoolParamType):
+            expected_type, description = bool, "a boolean"
+        else:
+            expected_type, description = str, "a string"
+
+        # `isinstance` would accept booleans as integers.
+        if type(value) is not expected_type:
+            out(
+                f"Config key {key.replace('_', '-')} should be {description}, got"
+                f" {value!r} (in {config_file_path})",
+                fg="red",
+            )
 
 
 def target_version_option_callback(
