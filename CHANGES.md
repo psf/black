@@ -81,6 +81,8 @@
   `simplify_power_operator_hugging` feature obsolete (#5945)
 - Don't explode a dictionary next to an operator, such as in `text % {...}`, if it
   already fits on one line (#5978)
+- Keep trailing comments on their own lines in an attribute chain instead of joining the
+  chain and merging the comments (#5862)
 
 ### Configuration
 
