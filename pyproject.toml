@@ -56,7 +56,7 @@ dependencies = [
     "click>=8.0.0",
     "mypy-extensions>=0.4.3",
     "packaging>=22.0",
-    "pathspec>=1.0.0",
+    "pathspec>=1.0.0,<2",
     "platformdirs>=2",
     "pytokens~=0.4.0",
 ]
@@ -145,7 +145,7 @@ macos-max-compat = true
 
 [tool.hatch.build.targets.wheel.hooks.mypyc]
 enable-by-default = false
-dependencies = ["hatch-mypyc>=0.16.0", "mypy==2.4.1"]
+dependencies = ["hatch-mypyc>=0.16.0", "mypy==2.5.0"]
 require-runtime-dependencies = true
 exclude = [
     # There's no good reason for blackd to be compiled.

@@ -141,6 +141,20 @@ def test_unreachable_server(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
     assert src.read_bytes().decode() == UNFORMATTED
 
 
+@pytest.mark.parametrize("url", ["", "http://[::1", "://x"])
+def test_invalid_url_is_an_error_not_a_traceback(
+    url: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    src = tmp_path / "a.py"
+    src.write_bytes(UNFORMATTED.encode())
+
+    code = blackd_format.main([f"--url={url}", str(src)])
+
+    assert code == 123
+    assert "invalid blackd URL" in capsys.readouterr().err
+    assert src.read_bytes().decode() == UNFORMATTED
+
+
 @pytest.mark.parametrize("status", [201, 202, 206])
 def test_unexpected_success_status_preserves_file(
     status: int, tmp_path: Path, capsys: pytest.CaptureFixture[str]
@@ -374,6 +388,21 @@ def test_diff_uses_source_encoding_when_stdout_cannot_encode_it(
     assert "-print('你好')\n".encode() in result.stdout
     assert '+print("你好")\n'.encode() in result.stdout
     assert src.read_bytes() == original
+
+
+@pytest.mark.blackd
+def test_diff_keeps_bom_in_first_line(
+    blackd_url: str, tmp_path: Path, capsysbinary: pytest.CaptureFixture[bytes]
+) -> None:
+    src = tmp_path / "a.py"
+    src.write_bytes(b"\xef\xbb\xbfx=1\n")
+
+    code = blackd_format.main([f"--url={blackd_url}", "--diff", str(src)])
+
+    assert code == 0
+    out = capsysbinary.readouterr().out
+    assert out.startswith(b"--- ")
+    assert b"\n-\xef\xbb\xbfx=1\n+\xef\xbb\xbfx = 1\n" in out
 
 
 @pytest.mark.blackd
