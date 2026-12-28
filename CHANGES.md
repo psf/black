@@ -75,6 +75,9 @@
   trailing operators to after the comment (#5962)
 - Fix crash when splitting a long raw string that contains `\N`, such as
   `r"C:\New folder"`, when using the unstable `string_processing` feature (#5959)
+- Fix crash when splitting or merging f-strings and t-strings that contain an escaped
+  quote in a replacement field, such as `f"{'it\'s'}"`, when using the unstable
+  `string_processing` feature (#XXXX)
 - Keep parentheses around an implicitly concatenated string that is the only element of
   a collection when hugging brackets (#5926)
 - Retain spaces within split power operator chains, making the need for the

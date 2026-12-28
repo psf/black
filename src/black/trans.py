@@ -1407,7 +1407,6 @@ def iter_fexpr_spans(s: str) -> Iterator[tuple[int, int]]:
             continue
 
         # if we're in an expression part of the f-string, fast-forward through strings
-        # note that backslashes are not legal in the expression portion of f-strings
         if stack:
             delim = None
             if s[i : i + 3] in ("'''", '"""'):
@@ -1417,7 +1416,8 @@ def iter_fexpr_spans(s: str) -> Iterator[tuple[int, int]]:
             if delim:
                 i += len(delim)
                 while i < len(s) and s[i : i + len(delim)] != delim:
-                    i += 1
+                    # since Python 3.12, these strings can contain escaped quotes
+                    i += 2 if s[i] == "\\" else 1
                 i += len(delim)
                 continue
         i += 1
