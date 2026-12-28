@@ -260,6 +260,11 @@ class Line:
         construct is collapsed, a comment written on an earlier item therefore
         moves away from that item, and merges with a comment that trails the
         last item. Such lines must stay exploded.
+
+        The item holding the comment may be nested, for example the last
+        argument of an inner call. If a bracketed construct around it has a
+        later comma-separated item, collapsing moves the comment past that
+        item too, so the enclosing constructs are checked as well.
         """
         if not self.comments:
             return False
@@ -285,30 +290,62 @@ class Line:
                 # always moved it to the end of the collapsed line.
                 continue
 
-            # Find the end of the bracketed group that directly contains `leaf`.
+            # A comment right after the comma that ends an item is followed by
+            # the next item, if there is one.
+            after_comma = leaf.type == token.COMMA
+            in_attribute = False
             depth = 0
-            end = len(leaves)
+            # False while still inside the bracketed construct that directly
+            # holds the comment; True once that construct has been closed.
+            left_own_construct = leaf.type in CLOSING_BRACKETS and bool(leaf.value)
             for j in range(i + 1, len(leaves)):
                 later = leaves[j]
-                if is_opening_bracket(later):
-                    depth += 1
-                elif is_closing_bracket(later):
-                    if depth == 0:
-                        end = j
-                        break
-                    depth -= 1
-
-            # Trailers that may follow the last item of the group: the colon
-            # that ends a `def`, `class`, `if`, ... header.
-            last = end - 1
-            while last > i and is_closing_bracket(leaves[last]):
-                last -= 1
-            header_colon = last if last > i and leaves[last].type == token.COLON else -1
-
-            for j in range(i + 1, end):
-                later = leaves[j]
-                if is_closing_bracket(later) or j == header_colon:
+                if depth > 0:
+                    if is_opening_bracket(later):
+                        depth += 1
+                    elif is_closing_bracket(later):
+                        depth -= 1
                     continue
+                if is_closing_bracket(later):
+                    # The construct holding the item ends here; keep looking in
+                    # the construct around it, where that construct is one item.
+                    left_own_construct = True
+                    after_comma = False
+                    in_attribute = False
+                    continue
+                if later.type == token.COMMA:
+                    after_comma = True
+                    in_attribute = False
+                    continue
+                if after_comma:
+                    # The first token of a later item.
+                    return True
+                if is_opening_bracket(later):
+                    # A call, subscript, or similar trailer of the same item.
+                    depth += 1
+                    in_attribute = False
+                    continue
+                if left_own_construct:
+                    # Outside its own construct, the commented item is followed
+                    # by a later item only after a comma. Other tokens, such as
+                    # the `==` in `assert (value) == other`, don't make it a
+                    # non-final item.
+                    continue
+                if later.type == token.DOT:
+                    in_attribute = True
+                    continue
+                if in_attribute:
+                    # An attribute name, still part of the same item.
+                    in_attribute = False
+                    continue
+                if later.type == token.COLON and not any(
+                    is_closing_bracket(rest) for rest in leaves[j + 1 :]
+                ):
+                    # The colon that ends a `def`, `class`, `if`, ... header.
+                    break
+                # Anything else (a later operand, a dict value, a slice part,
+                # a concatenated string, a `for` clause, a colon inside
+                # brackets) follows the comment within the same construct.
                 return True
         return False
 
