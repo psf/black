@@ -77,7 +77,7 @@
   `r"C:\New folder"`, when using the unstable `string_processing` feature (#5959)
 - Fix crash when splitting or merging f-strings and t-strings that contain an escaped
   quote in a replacement field, such as `f"{'it\'s'}"`, when using the unstable
-  `string_processing` feature (#XXXX)
+  `string_processing` feature (#6017)
 - Keep parentheses around an implicitly concatenated string that is the only element of
   a collection when hugging brackets (#5926)
 - Retain spaces within split power operator chains, making the need for the
