@@ -189,7 +189,7 @@
 - Treat a major-only `version` input in the GitHub Action, such as `26`, as `~=26.0`
   instead of `==26`, matching `required-version` in `pyproject.toml` (#5959)
 - Create the Vim plugin virtualenv from the original base interpreter when the
-  discovered Python is a shell wrapper, as on NixOS
+  discovered Python is a shell wrapper, as on NixOS (#6014)
 
 ### Documentation
 
