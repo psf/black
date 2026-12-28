@@ -112,7 +112,7 @@
 - Skip invalid `.gitignore` files when formatting explicit files or standard input, or
   when using `--exclude` (#5963)
 - Infer only the matching minor Python version from compatible-release `requires-python`
-  clauses that include a patch component, such as `~=3.11.0`
+  clauses that include a patch component, such as `~=3.11.0` (#6013)
 
 ### Packaging
 

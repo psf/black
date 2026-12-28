@@ -238,6 +238,9 @@ def parse_req_python_specifier(requires_python: str) -> list[TargetVersion] | No
 def strip_specifier_set(specifier_set: SpecifierSet) -> SpecifierSet:
     """Strip minor versions for some specifiers in the specifier set.
 
+    Compatible-release specifiers with a patch component are rewritten to a
+    prefix match instead.
+
     For background on version specifiers, see PEP 440:
     https://peps.python.org/pep-0440/#version-specifiers
     """
