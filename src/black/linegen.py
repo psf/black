@@ -17,6 +17,7 @@ from black.brackets import (
     DOT_PRIORITY,
     LOGIC_PRIORITY,
     STRING_PRIORITY,
+    BracketTracker,
     get_leaves_inside_matching_brackets,
     max_delimiter_priority,
     max_delimiter_priority_in_atom,
@@ -37,6 +38,7 @@ from black.lines import (
     is_line_short_enough,
     is_symmetric_collection_binop,
     line_to_string,
+    whitespace,
 )
 from black.mode import Feature, Mode, Preview
 from black.nodes import (
@@ -283,10 +285,19 @@ class LineGenerator(Visitor[Line]):
             and isinstance(node.children[0], Leaf)
         ):
             child = node.children[2]
+            if not is_walrus_assignment(child):
+                maybe_make_parens_invisible_in_atom(
+                    child,
+                    parent=node,
+                    mode=self.mode,
+                    features=self.features,
+                    remove_brackets_around_comma=False,
+                )
             arg_depth = (
                 self.current_line.depth + self.current_line.bracket_tracker.depth
             )
-            head_length = 4 * arg_depth + len(node.children[0].value) + 2
+            name_len = len(node.children[0].value)
+            head_length = 4 * arg_depth + name_len + 2
             if (
                 head_length <= self.mode.line_length
                 and not (
@@ -297,7 +308,12 @@ class LineGenerator(Visitor[Line]):
                 )
                 and not is_multiline_string(child)
                 and child.type != STANDALONE_COMMENT
-                and max_delimiter_priority([child]) == 0
+                and _should_wrap_kwarg_value_in_parens(
+                    child,
+                    arg_depth=arg_depth,
+                    name_len=name_len,
+                    mode=self.mode,
+                )
             ):
                 wrap_in_parentheses(node, child, visible=False, index=2)
         yield from self.visit_default(node)
@@ -926,9 +942,7 @@ class LineGenerator(Visitor[Line]):
         self.visit_yield_expr = partial(
             v,
             keywords=Ø,
-            parens=(
-                {"yield"} if Preview.parenthesize_tuple_in_yield in self.mode else Ø
-            ),
+            parens={"yield"} if Preview.parenthesize_tuple_in_yield in self.mode else Ø,
         )
         self.visit_import_from = partial(v, keywords=Ø, parens={"import"})
         self.visit_del_stmt = partial(v, keywords=Ø, parens={"del"})
@@ -2966,6 +2980,31 @@ def _is_parenthesized_annotation_target(node: Node, child: Node) -> bool:
     return isinstance(target, Leaf) and target.type == token.NAME
 
 
+def _should_wrap_kwarg_value_in_parens(
+    child: LN, *, arg_depth: int, name_len: int, mode: Mode
+) -> bool:
+    max_priority = max_delimiter_priority(child.children)
+    if max_priority <= DOT_PRIORITY:
+        return True
+    if name_len <= 3:
+        return False
+    bt = BracketTracker()
+    chunk_len = 0
+    prev_leaf: Leaf | None = None
+    max_wrapped_len = mode.line_length - 4 * (arg_depth + 1)
+    for leaf in child.leaves():
+        bt.mark(leaf)
+        if prev_leaf is not None and bt.delimiters.get(id(prev_leaf)) == max_priority:
+            break
+        if prev_leaf is not None:
+            chunk_len += len(whitespace(leaf, complex_subscript=False, mode=mode))
+        chunk_len += len(leaf.value)
+        if chunk_len > max_wrapped_len:
+            return False
+        prev_leaf = leaf
+    return 4 * arg_depth + name_len + 1 + chunk_len > mode.line_length
+
+
 def _atom_has_inner_comments(node: LN) -> bool:
     """Check if there are comments inside an atom's brackets."""
     if not isinstance(node, Node) or len(node.children) < 3:
@@ -3306,7 +3345,7 @@ def run_transformer(
     if (
         Feature.FORCE_OPTIONAL_PARENTHESES in features_set
         or transform is not right_hand_split_with_omits
-        or not line.bracket_tracker.invisible
+        or not optional_parens
         or any(bracket.value for bracket in optional_parens)
         or line.contains_multiline_strings()
         or result[0].contains_uncollapsable_type_comments()

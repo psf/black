@@ -63,6 +63,38 @@ class MyClass(
 # Short keyword arguments remain untouched.
 func(arg=obj.attr, other=123)
 
+# Long binary expression that fits when wrapped in parentheses.
+foo(
+    this_is_a_very_looooooooooooooong_parameter_name=some_very_loooooooooooooooooong_variable_name
+    + another_very_loooooooooooooooooong_variable_name
+)
+
+# Short keyword name with binary expression keeps delimiter splitting.
+foo(
+    short_arg=some_variable_one
+    + some_variable_two
+    + some_variable_three
+    + some_variable_four
+)
+
+# Method chain (DOT_PRIORITY) wraps instead of splitting dots.
+foo(
+    this_is_a_very_looooooooooooooong_parameter_name=a.b().c().d().e().f().g().h().i().j().k().l()
+)
+
+# Redundant parentheses around keyword argument values are removed.
+foo(this_is_a_very_looooooooooooooong_parameter_name=(some_very_loooooooooooooooooong))
+
+
+# Nested keyword argument invisible parens do not break outer second_opinion splits.
+def test_assert_regression():
+    assert (
+        simple_poetry.file.path.parent.resolve().as_posix()
+        == tmp_venv.site_packages.find(pth_file)[0]
+        .read_text(encoding="utf-8")
+        .strip(os.linesep)
+    )
+
 # output
 
 # Issue #2893: wrap long keyword argument values in parentheses.
@@ -146,3 +178,39 @@ class MyClass(
 
 # Short keyword arguments remain untouched.
 func(arg=obj.attr, other=123)
+
+# Long binary expression that fits when wrapped in parentheses.
+foo(
+    this_is_a_very_looooooooooooooong_parameter_name=(
+        some_very_loooooooooooooooooong_variable_name
+        + another_very_loooooooooooooooooong_variable_name
+    )
+)
+
+# Short keyword name with binary expression keeps delimiter splitting.
+foo(
+    short_arg=some_variable_one
+    + some_variable_two
+    + some_variable_three
+    + some_variable_four
+)
+
+# Method chain (DOT_PRIORITY) wraps instead of splitting dots.
+foo(
+    this_is_a_very_looooooooooooooong_parameter_name=(
+        a.b().c().d().e().f().g().h().i().j().k().l()
+    )
+)
+
+# Redundant parentheses around keyword argument values are removed.
+foo(this_is_a_very_looooooooooooooong_parameter_name=some_very_loooooooooooooooooong)
+
+
+# Nested keyword argument invisible parens do not break outer second_opinion splits.
+def test_assert_regression():
+    assert (
+        simple_poetry.file.path.parent.resolve().as_posix()
+        == tmp_venv.site_packages.find(pth_file)[0]
+        .read_text(encoding="utf-8")
+        .strip(os.linesep)
+    )

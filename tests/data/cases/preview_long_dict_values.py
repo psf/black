@@ -340,14 +340,12 @@ my_dict = {
     "xxxxxx": xxxxxxxxxxxxxxxxxxx.xxxxxxxxxxxxxx(
         xxxxxxxxxxxxxx={
             "x": xxxxxxxxxxxxxxxxxxxxxxxxxx.xxxxxxxxxxxxxxxxxxxxxxxxxxxxx(
-                xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx=(
-                    xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx(
-                        xxxxxxxxxxxxx=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx(
-                            xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx={
-                                "x": x.xx,
-                                "x": x.x,
-                            }
-                        )
+                xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx(
+                    xxxxxxxxxxxxx=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx(
+                        xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx={
+                            "x": x.xx,
+                            "x": x.x,
+                        }
                     )
                 )
             )
