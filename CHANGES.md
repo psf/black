@@ -40,6 +40,9 @@
 
 <!-- Changes that affect Black's preview style -->
 
+- Keep bracketed constructs exploded when an item other than the last one has a
+  comment, so the comment is not moved to the end of the collapsed line and merged
+  with a trailing comment (PR number TBD)
 - Keep parentheses around single-operator expressions in comprehension `in` clauses
   under `wrap_comprehension_in` instead of exploding an operand (#5856)
 - Fix comments being removed from a dict value in redundant parentheses when the key

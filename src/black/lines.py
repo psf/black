@@ -253,6 +253,65 @@ class Line:
             leaf.fmt_pass_converted_first_leaf
         )
 
+    def contains_comments_on_non_final_items(self) -> bool:
+        """Return True if a comment belongs to an item other than the last one.
+
+        Rendering a line puts every inline comment at its end. When a bracketed
+        construct is collapsed, a comment written on an earlier item therefore
+        moves away from that item, and merges with a comment that trails the
+        last item. Such lines must stay exploded.
+        """
+        if not self.comments:
+            return False
+
+        leaves = self.leaves
+
+        def is_opening_bracket(leaf: Leaf) -> bool:
+            return leaf.type in OPENING_BRACKETS or (
+                leaf.type == token.LPAR and not leaf.value
+            )
+
+        def is_closing_bracket(leaf: Leaf) -> bool:
+            return leaf.type in CLOSING_BRACKETS or (
+                leaf.type == token.RPAR and not leaf.value
+            )
+
+        for i, leaf in enumerate(leaves):
+            if not self.comments.get(id(leaf)):
+                continue
+            if leaf.type in OPENING_BRACKETS or leaf.type == token.COLON:
+                # A comment after an opening bracket or between a dict key (or
+                # slice start) and its value has no item of its own; Black has
+                # always moved it to the end of the collapsed line.
+                continue
+
+            # Find the end of the bracketed group that directly contains `leaf`.
+            depth = 0
+            end = len(leaves)
+            for j in range(i + 1, len(leaves)):
+                later = leaves[j]
+                if is_opening_bracket(later):
+                    depth += 1
+                elif is_closing_bracket(later):
+                    if depth == 0:
+                        end = j
+                        break
+                    depth -= 1
+
+            # Trailers that may follow the last item of the group: the colon
+            # that ends a `def`, `class`, `if`, ... header.
+            last = end - 1
+            while last > i and is_closing_bracket(leaves[last]):
+                last -= 1
+            header_colon = last if last > i and leaves[last].type == token.COLON else -1
+
+            for j in range(i + 1, end):
+                later = leaves[j]
+                if is_closing_bracket(later) or j == header_colon:
+                    continue
+                return True
+        return False
+
     def contains_standalone_comments(self) -> bool:
         """If so, needs to be split before emitting."""
         for leaf in self.leaves:
