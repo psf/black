@@ -4768,6 +4768,28 @@ class TestFileCollection:
                     expected=["../other/ok.py"],
                 )
 
+    def test_force_exclude_with_nested_pyproject(self, tmp_path: Path) -> None:
+        # A package's pyproject.toml without [tool.black] must not change the
+        # root used for anchored exclusions when formatting just that package.
+        (tmp_path / "pyproject.toml").write_text(
+            '[tool.black]\nforce-exclude = "^/pkg/generated/"\n', encoding="utf-8"
+        )
+        package = tmp_path / "pkg"
+        generated = package / "generated" / "code.py"
+        generated.parent.mkdir(parents=True)
+        (package / "pyproject.toml").write_text(
+            '[project]\nname = "pkg"\n', encoding="utf-8"
+        )
+        source = package / "source.py"
+        source.write_text("x=1\n", encoding="utf-8")
+        generated.write_text("x=1\n", encoding="utf-8")
+
+        with change_directory(tmp_path):
+            invokeBlack(["--config", "pyproject.toml", "pkg"], ignore_config=False)
+
+        assert source.read_text(encoding="utf-8") == "x = 1\n"
+        assert generated.read_text(encoding="utf-8") == "x=1\n"
+
     def test_get_sources_force_exclude_explicit_directory(self) -> None:
         # A directory passed explicitly is excluded when the pattern matches the
         # directory itself, not only the files in it.
