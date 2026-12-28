@@ -245,7 +245,15 @@ def strip_specifier_set(specifier_set: SpecifierSet) -> SpecifierSet:
     for s in specifier_set:
         if "*" in str(s):
             specifiers.append(s)
-        elif s.operator in ["~=", "==", ">=", "==="]:
+        elif s.operator == "~=":
+            version = Version(s.version)
+            if len(version.release) > 2:
+                # PEP 440: ~=X.Y.Z means >=X.Y.Z,==X.Y.*, so dropping the patch
+                # widens the clause to later minor versions. Pin to major.minor.
+                specifiers.append(Specifier(f"=={version.major}.{version.minor}.*"))
+            else:
+                specifiers.append(Specifier(f"~={version.major}.{version.minor}"))
+        elif s.operator in ["==", ">=", "==="]:
             version = Version(s.version)
             stripped = Specifier(f"{s.operator}{version.major}.{version.minor}")
             specifiers.append(stripped)

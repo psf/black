@@ -2327,6 +2327,24 @@ class BlackTestCase(BlackBaseTestCase):
                 ],
             ),
             ("==3.8.*", [TargetVersion.PY38]),
+            # Compatible-release clauses with a patch component keep the minor
+            # prefix: ~=3.11.0 means >=3.11.0,==3.11.* (#5468).
+            ("~=3.11.0", [TargetVersion.PY311]),
+            ("~=3.11.7", [TargetVersion.PY311]),
+            ("~=3.11.0rc1", [TargetVersion.PY311]),
+            ("~=3.11.1.2", [TargetVersion.PY311]),
+            ("~=3.11.0,!=3.11.5", [TargetVersion.PY311]),
+            ("~=3.12.1", [TargetVersion.PY312]),
+            (
+                "~=3.11",
+                [
+                    TargetVersion.PY311,
+                    TargetVersion.PY312,
+                    TargetVersion.PY313,
+                    TargetVersion.PY314,
+                    TargetVersion.PY315,
+                ],
+            ),
             (None, None),
             ("", None),
             ("invalid", None),
