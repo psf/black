@@ -4839,6 +4839,14 @@ class TestFileCollection:
                 stdin_filename=stdin_filename,
             )
 
+    def test_get_sources_overlapping_file_and_directory(self, tmp_path: Path) -> None:
+        root = tmp_path.resolve()
+        (root / "overlap.py").touch()
+        (root / "b.py").touch()
+        with change_directory(root):
+            for src in (["overlap.py", "."], [".", "overlap.py"]):
+                assert_collected_sources(src, ["overlap.py", root / "b.py"], root=root)
+
     def test_get_sources_with_stdin(self) -> None:
         src = ["-"]
         expected = ["-"]

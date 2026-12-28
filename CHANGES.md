@@ -111,6 +111,8 @@
   process such as the Vim plugin sees edits (#5935)
 - Skip invalid `.gitignore` files when formatting explicit files or standard input, or
   when using `--exclude` (#5963)
+- Format a file only once when it is passed by relative path as well as through a
+  directory, as in `black . example.py` (#6016)
 
 ### Packaging
 

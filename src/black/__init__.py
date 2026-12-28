@@ -922,6 +922,7 @@ def get_sources(
 ) -> set[Path]:
     """Compute the set of files to be formatted."""
     sources: set[Path] = set()
+    relative_files: set[Path] = set()
 
     assert (
         root is None or root.is_absolute()
@@ -980,7 +981,10 @@ def get_sources(
 
             if verbose:
                 out(f'Found input source: "{path}"', fg="blue")
-            sources.add(path)
+            if not is_stdin and not path.is_absolute():
+                relative_files.add(path)
+            else:
+                sources.add(path)
         elif path.is_dir():
             path = src_root / best_effort_relative_path(path, src_root)
             if path != src_root:
@@ -1022,6 +1026,14 @@ def get_sources(
         else:
             err(f"invalid path: {s}")
 
+    if not sources:
+        return relative_files
+
+    # Directory walks yield absolute paths. Prefer the spelling passed on the
+    # command line if a file was also given explicitly, e.g. `black . a.py`.
+    for path in relative_files:
+        sources.discard(path.absolute())
+        sources.add(path)
     return sources
 
 
