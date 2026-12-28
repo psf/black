@@ -13,6 +13,8 @@
 (ls -l)
 (((ls -l)))
 (((ls)))
+(ls-l)
+(((ls-l)))
 
 # If %autocall is on and any of these are callable, removing the parens would call them
 # Therefore, any and all names/dotted names are ignored in notebooks
@@ -29,6 +31,7 @@
 (a @ g)
 (((a if x else g)))
 (((a @ g)))
+(a@g)
 
 # Not autocallable, removing parens is safe
 (a[0])
@@ -37,6 +40,11 @@
 (a.b[0])
 (((a[0])))
 ((([].clear)))
+(a[0]-b)
+
+# The parens of a tuple are never removed, so there's nothing to add back
+(a + b, c)
+(a+b, c)
 
 # output
 # If the parens are removed, `exit` or `quit` exits the kernel
@@ -53,6 +61,8 @@
 (ls - l)
 (ls - l)
 (ls)
+(ls - l)
+(ls - l)
 
 # If %autocall is on and any of these are callable, removing the parens would call them
 # Therefore, any and all names/dotted names are ignored in notebooks
@@ -69,6 +79,7 @@
 (a @ g)
 (a if x else g)
 (a @ g)
+(a @ g)
 
 # Not autocallable, removing parens is safe
 a[0]
@@ -77,3 +88,8 @@ a.b()
 a.b[0]
 a[0]
 [].clear
+a[0] - b
+
+# The parens of a tuple are never removed, so there's nothing to add back
+(a + b, c)
+(a + b, c)
