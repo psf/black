@@ -1530,6 +1530,20 @@ class BlackTestCase(BlackBaseTestCase):
             assert "Traceback" not in result.stderr
 
     @event_loop()
+    def test_empty_black_num_workers_uses_default(self) -> None:
+        with (
+            cache_dir() as workspace,
+            patch.dict(os.environ, {"BLACK_NUM_WORKERS": ""}),
+        ):
+            for f in [
+                (workspace / "one.py").resolve(),
+                (workspace / "two.py").resolve(),
+            ]:
+                f.write_text('print("hello")\n', encoding="utf-8")
+
+            self.invokeBlack([str(workspace)])
+
+    @event_loop()
     def test_check_diff_use_together(self) -> None:
         with cache_dir():
             # Files which will be reformatted.

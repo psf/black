@@ -102,6 +102,8 @@
   (#5903)
 - Fall back to the default cache directory when `BLACK_CACHE_DIR` is set to an empty
   string (#5936)
+- Ignore an empty `BLACK_NUM_WORKERS` environment variable and fall back to the default
+  worker count (#6011)
 - Honor `--skip-source-first-line` when formatting a string with `--code` (#5914, #5937)
 - Fix `--skip-source-first-line` making Jupyter notebooks fail to parse, by ignoring the
   option for notebooks (#5954)
