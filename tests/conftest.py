@@ -1,3 +1,5 @@
+import argparse
+
 import pytest
 
 pytest_plugins = ["tests.optional"]
@@ -15,7 +17,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     )
     parser.addoption(
         "--print-tree-diff",
-        action="store_true",
+        action=argparse.BooleanOptionalAction,
         default=True,
         help="print diff of syntax trees on failed tests",
     )

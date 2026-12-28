@@ -261,7 +261,6 @@ class Preview(Enum):
     string_processing = auto()
     hug_parens_with_braces_and_square_brackets = auto()
     wrap_comprehension_in = auto()
-    simplify_power_operator_hugging = auto()
     wrap_long_dict_values_in_parens = auto()
     fix_if_guard_explosion_in_case_statement = auto()
     pyi_overload_group_blank_lines = auto()
@@ -293,6 +292,7 @@ class Preview(Enum):
     parenthesize_one_item_sequence_patterns = auto()
     split_standalone_boolean_expressions = auto()
     split_async_function_arguments_before_type_parameters = auto()
+    wrap_long_string_return_type = auto()
     wrap_long_keyword_arguments_in_parens = auto()
 
 
@@ -318,6 +318,7 @@ class Mode:
     preview: bool = False
     unstable: bool = False
     enabled_features: set[Preview] = field(default_factory=set)
+    ignore_fmt_comments: bool = False
 
     def __contains__(self, feature: Preview) -> bool:
         """
@@ -363,6 +364,7 @@ class Mode:
             str(int(self.magic_trailing_comma)),
             str(int(self.preview)),
             str(int(self.unstable)),
+            str(int(self.ignore_fmt_comments)),
             features_and_magics,
         ]
         return ".".join(parts)
@@ -379,5 +381,6 @@ class Mode:
             frozenset(self.python_cell_magics),
             self.preview,
             self.unstable,
+            self.ignore_fmt_comments,
             frozenset(self.enabled_features),
         ))

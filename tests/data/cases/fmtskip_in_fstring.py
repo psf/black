@@ -142,3 +142,9 @@ def foo():
     return f"{
         a+b  # fmt: skip
     }"
+
+
+x = f"{(
+    a+b  # fmt: skip
+    # fmt: skip
+)}"

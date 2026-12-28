@@ -1,4 +1,4 @@
-# flags: --preview --line-length=88
+# flags: --preview
 
 # Regression test for https://github.com/psf/black/issues/4026
 # and https://github.com/psf/black/issues/3713
@@ -201,9 +201,9 @@ if (
     pass
 
 comment_between_operands = (
-    1 ==
+    1
     # comment
-    2
+    == 2
 )
 
 long_trailing_comment = (

@@ -23,6 +23,8 @@ permissions:
 
 env:
   PIP_UPLOADED_PRIOR_TO: P2D
+  # The same cutoff for uv, which the min-deps job uses through tox.
+  UV_EXCLUDE_NEWER: P2D
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
@@ -120,3 +122,24 @@ jobs:
 
       - name: Format ourselves
         run: python -m black --check .
+
+  min-deps:
+    # Checks that the minimum versions in pyproject.toml still work.
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+          pip-version: "26.1"
+
+      - name: Install dependencies
+        run: python -m pip install --group tox
+
+      - name: Unit tests with the lowest supported dependencies
+        run: tox -e min-deps -- -v --color=yes
