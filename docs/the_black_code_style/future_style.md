@@ -109,6 +109,8 @@ Currently, the following features are included in the preview style:
   expressions across multiple lines.
 - `wrap_long_string_return_type`: Wrap long string return types in parentheses. Restores
   behavior that was regressed in 26.10.0.
+- `wrap_long_keyword_arguments_in_parens`: Wrap long keyword argument values in
+  parentheses when they would otherwise exceed the line length.
 
 (labels/remove-redundant-top-level-parentheses)=
 
