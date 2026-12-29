@@ -35,6 +35,8 @@
   such as `((first,` ... `*rest)) = a` (#5971)
 - Fix crash on an awaited expression with several redundant parentheses, such as
   `await (((a).b)())` (#5972)
+- Fix crash on `await (1).real`, where removing the parentheses produced invalid code
+  (#5849)
 
 ### Preview style
 
@@ -111,6 +113,8 @@
   process such as the Vim plugin sees edits (#5935)
 - Skip invalid `.gitignore` files when formatting explicit files or standard input, or
   when using `--exclude` (#5963)
+- Fix `--skip-source-first-line` and blackd's `X-Skip-Source-First-Line` skipping the
+  entire input when lines end in a bare carriage return (#5983)
 
 ### Packaging
 
@@ -153,15 +157,17 @@
 - Report a configuration error if `project.requires-python` is not a string (#5820)
 - Don't print `SyntaxWarning`s, such as for invalid escape sequences, when formatting
   Jupyter notebooks (#5915)
+- Explain why a JSON file that isn't a version 4 Jupyter notebook, such as a version 3
+  notebook, can't be formatted, instead of only reporting `'cells'` (#5982)
 - Fix `--diff` output that `patch` and `git apply` reject for files that start with a
   UTF-8 byte order mark, also in `blackd-format` (#5981)
+- Preserve non-ASCII file names in `--diff` headers for files with a different encoding,
+  also in `blackd-format` (#5995)
 
 ### _Blackd_
 
 <!-- Changes to Blackd -->
-
-- Process repeated file paths only once in `blackd-format`, avoiding duplicate diffs and
-  concurrent writes to the same file (#5990)
+- Fix `blackd` returning HTTP 400 for valid UTF-8 source with a byte order mark (#5999)
 - Reject non-positive `blackd-format --line-length` values before sending requests
   (#5900)
 - Reject invalid `X-Fast-Or-Safe` header values with HTTP 400 instead of silently
@@ -181,6 +187,8 @@
   invalid JSON (#5934)
 - Report an invalid `blackd-format --url` value, such as a malformed IPv6 literal, as an
   error instead of crashing with a traceback (#5949)
+- Process repeated file paths only once in `blackd-format`, avoiding duplicate diffs and
+  concurrent writes to the same file (#5990)
 
 ### Integrations
 
