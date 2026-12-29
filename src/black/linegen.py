@@ -1918,6 +1918,31 @@ def _can_defer_dict_key_delimiter_to_rhs(
     return is_line_short_enough(rhs.head, mode=mode)
 
 
+def _split_before_lambda_default(line: Line, mode: Mode) -> RHSResult | None:
+    """Prefer splitting a parameter annotation if its lambda default fits."""
+    leaves = line.leaves
+    for i, leaf in enumerate(leaves):
+        if (
+            leaf.type == token.EQUAL
+            and leaf.parent is not None
+            and leaf.parent.type == syms.typedargslist
+            and 0 < i < len(leaves) - 1
+            and leaves[i - 1].type == token.RSQB
+            and leaves[i + 1].value == "lambda"
+        ):
+            # Skip any brackets in the lambda body, e.g. lambda x: f(x) - x.
+            omit = {
+                id(node) for node in leaves[i + 1 :] if node.type in CLOSING_BRACKETS
+            }
+            try:
+                rhs = _first_right_hand_split(line, omit=omit)
+            except CannotSplit:
+                return None
+            if is_line_short_enough(rhs.tail, mode=mode):
+                return rhs
+    return None
+
+
 @dont_increase_indentation
 def delimiter_split(
     line: Line, features: Collection[Feature], mode: Mode
@@ -1935,6 +1960,11 @@ def delimiter_split(
         delimiter_priority = bt.max_delimiter_priority(exclude={id(line.leaves[-1])})
     except ValueError:
         raise CannotSplit("No delimiters found") from None
+
+    if Preview.keep_lambda_defaults in mode and delimiter_priority != COMMA_PRIORITY:
+        annotation = _split_before_lambda_default(line, mode)
+        if annotation is not None:
+            return [annotation.head, annotation.body, annotation.tail]
 
     comment_before_trailer = _has_comment_between_trailers(line)
     if (

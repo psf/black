@@ -67,6 +67,8 @@ Currently, the following features are included in the preview style:
 - `fix_magic_trailing_comma_trailer_split`: When a magic trailing comma forces a line to
   split, split only at the brackets holding that comma. Trailers after them, such as
   `[1,][2](3)`, stay on the closing line.
+- `keep_lambda_defaults`: When a parameter annotation wraps, keep a lambda default
+  together if it fits on the line with the closing bracket.
 - `keep_dict_keys_with_operators`: Keep dictionary keys containing operators together on
   one line when the value can be wrapped onto a new line.
   ([see below](labels/keep-dict-keys-with-operators))

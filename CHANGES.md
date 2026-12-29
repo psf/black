@@ -40,6 +40,9 @@
 
 <!-- Changes that affect Black's preview style -->
 
+- Keep a short lambda default together when splitting a parameter's type annotation
+  (#6025)
+
 - Keep parentheses around single-operator expressions in comprehension `in` clauses
   under `wrap_comprehension_in` instead of exploding an operand (#5856)
 - Fix comments being removed from a dict value in redundant parentheses when the key
