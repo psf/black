@@ -1177,13 +1177,9 @@ def format_file_in_place(
         raise ValueError(
             f"File '{src}' cannot be parsed as valid Jupyter notebook."
         ) from None
-    header_str = header.decode(encoding)
-    if newline != "\n" and header_str.endswith(newline):
-        # The contents are written with `newline` translation, which would turn the
-        # header's original line ending into e.g. "\r\r\n".
-        header_str = header_str[: -len(newline)] + "\n"
-    src_contents = header_str + src_contents
-    dst_contents = header_str + dst_contents
+    src_contents, dst_contents, newline = _prepend_header(
+        header.decode(encoding), src_contents, dst_contents, newline
+    )
 
     if write_back == WriteBack.YES:
         with open(src, "w", encoding=encoding, newline=newline) as f:
@@ -1243,10 +1239,6 @@ def format_stdin_to_stdout(
     if content is None:
         header, src, encoding, newline = _decode_source(sys.stdin.buffer.read(), mode)
         header_str = header.decode(encoding)
-        if newline != "\n" and header_str.endswith(newline):
-            # The output is written with `newline` translation, which would turn
-            # the header's original line ending into e.g. "\r\r\n".
-            header_str = header_str[: -len(newline)] + "\n"
     else:
         src, encoding, newline = content, "utf-8", "\n"
         if mode.skip_source_first_line and not mode.is_ipynb:
@@ -1263,8 +1255,8 @@ def format_stdin_to_stdout(
         return False
 
     finally:
+        src, dst, newline = _prepend_header(header_str, src, dst, newline)
         if write_back == WriteBack.YES:
-            dst = header_str + dst
             # Make sure there's a newline after the content. `_write_to_stdout()`
             # translates "\n" into `newline` itself, so append a bare "\n" here;
             # appending `newline` would write e.g. "\r\r\n" for CRLF input.
@@ -1276,11 +1268,10 @@ def format_stdin_to_stdout(
             src_name = f"STDIN\t{then}"
             dst_name = f"STDOUT\t{now}"
             bom, encoding = _separate_bom(encoding)
-            header_str = bom + header_str
             if mode.is_ipynb:
                 d = ipynb_diff(src, dst, src_name, dst_name)
             else:
-                d = diff(header_str + src, header_str + dst, src_name, dst_name)
+                d = diff(bom + src, bom + dst, src_name, dst_name)
             if write_back == WriteBack.COLOR_DIFF:
                 d = color_diff(d)
             _write_to_stdout(
@@ -1289,6 +1280,23 @@ def format_stdin_to_stdout(
                 newline=newline,
                 wrap_for_windows=write_back == WriteBack.COLOR_DIFF,
             )
+
+
+def _prepend_header(
+    header: str, src: str, dst: str, newline: str
+) -> tuple[str, str, str]:
+    """Keep the skipped line's own terminator when writing the formatted body."""
+    if not header:
+        return src, dst, newline
+    if newline != "\n" and header.endswith(newline):
+        # The writer will restore the original line ending.
+        header = header[: -len(newline)] + "\n"
+    elif newline == "\r\n":
+        # Translate only the body so an LF shebang stays executable on Unix.
+        src = src.replace("\n", newline)
+        dst = dst.replace("\n", newline)
+        newline = "\n"
+    return header + src, header + dst, newline
 
 
 def _separate_bom(encoding: str) -> tuple[str, str]:

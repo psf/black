@@ -647,6 +647,33 @@ class BlackTestCase(BlackBaseTestCase):
             ff(test_file, mode=mode, write_back=black.WriteBack.YES)
             self.assertEqual(test_file.read_bytes(), expected)
 
+    def test_skip_lf_header_with_crlf_body(self) -> None:
+        code = b"#!/usr/bin/env python3\nx=1\r\n"
+        expected = b"#!/usr/bin/env python3\nx = 1\r\n"
+        with TemporaryDirectory() as workspace:
+            test_file = Path(workspace) / "script.py"
+            test_file.write_bytes(code)
+            mode = replace(DEFAULT_MODE, skip_source_first_line=True)
+            ff(test_file, mode=mode, write_back=black.WriteBack.YES)
+            self.assertEqual(test_file.read_bytes(), expected)
+
+    def test_skip_lf_header_with_crlf_body_via_stdin(self) -> None:
+        args = ["-", "-x", f"--config={EMPTY_CONFIG}"]
+        code = b"#!/usr/bin/env python3\nx=1\r\n"
+        expected = b"#!/usr/bin/env python3\nx = 1\r\n"
+        for src in (code, expected):
+            result = BlackRunner().invoke(black.main, args, input=BytesIO(src))
+            self.assertEqual(result.exit_code, 0)
+            self.assertEqual(result.stdout_bytes, expected)
+
+        result = BlackRunner().invoke(
+            black.main, [*args, "--diff"], input=BytesIO(code)
+        )
+        self.assertEqual(result.exit_code, 0)
+        self.assertIn(
+            b" #!/usr/bin/env python3\n-x=1\r\n+x = 1\r\n", result.stdout_bytes
+        )
+
     def test_skip_source_first_line_with_cr_newlines(self) -> None:
         with TemporaryDirectory() as workspace:
             test_file = Path(workspace) / "skip_header.py"
