@@ -37,6 +37,8 @@
   `await (((a).b)())` (#5972)
 - Fix a crash when a Jupyter cell contains more than 16 four-character IPython magics
   such as `%pwd` (#5992)
+- Fix crash on `await (1).real`, where removing the parentheses produced invalid code
+  (#5849)
 
 ### Preview style
 
@@ -113,6 +115,8 @@
   process such as the Vim plugin sees edits (#5935)
 - Skip invalid `.gitignore` files when formatting explicit files or standard input, or
   when using `--exclude` (#5963)
+- Fix `--skip-source-first-line` and blackd's `X-Skip-Source-First-Line` skipping the
+  entire input when lines end in a bare carriage return (#5983)
 
 ### Packaging
 
@@ -155,6 +159,8 @@
 - Report a configuration error if `project.requires-python` is not a string (#5820)
 - Don't print `SyntaxWarning`s, such as for invalid escape sequences, when formatting
   Jupyter notebooks (#5915)
+- Explain why a JSON file that isn't a version 4 Jupyter notebook, such as a version 3
+  notebook, can't be formatted, instead of only reporting `'cells'` (#5982)
 - Fix `--diff` output that `patch` and `git apply` reject for files that start with a
   UTF-8 byte order mark, also in `blackd-format` (#5981)
 

@@ -1132,6 +1132,19 @@ def reformat_one(
         report.failed(src, exc, line_offset=int(mode.skip_source_first_line))
 
 
+def _decode_source(
+    src: bytes, mode: Mode
+) -> tuple[bytes, FileContent, Encoding, NewLine]:
+    header = b""
+    # The first line of a notebook is JSON, not source code.
+    if mode.skip_source_first_line and not mode.is_ipynb:
+        # Split before detecting the source encoding. Binary readline() misses bare CR.
+        match = re.search(rb"\r\n|[\r\n]", src)
+        end = match.end() if match else len(src)
+        header, src = src[:end], src[end:]
+    return header, *decode_bytes(src, mode)
+
+
 def format_file_in_place(
     src: Path,
     fast: bool,
@@ -1153,12 +1166,7 @@ def format_file_in_place(
         mode = replace(mode, is_ipynb=True)
 
     then = datetime.fromtimestamp(src.stat().st_mtime, timezone.utc)
-    header = b""
-    with open(src, "rb") as buf:
-        # The first line of a notebook is JSON, not source code.
-        if mode.skip_source_first_line and not mode.is_ipynb:
-            header = buf.readline()
-        src_contents, encoding, newline = decode_bytes(buf.read(), mode)
+    header, src_contents, encoding, newline = _decode_source(src.read_bytes(), mode)
     try:
         dst_contents = format_file_contents(
             src_contents, fast=fast, mode=mode, lines=lines
@@ -1223,14 +1231,9 @@ def format_stdin_to_stdout(
     :func:`format_file_contents`.
     """
     then = datetime.now(timezone.utc)
-    # The first line of a notebook is JSON, not source code.
-    skip_first_line = mode.skip_source_first_line and not mode.is_ipynb
-
     header_str = ""
     if content is None:
-        buf = io.BytesIO(sys.stdin.buffer.read())
-        header = buf.readline() if skip_first_line else b""
-        src, encoding, newline = decode_bytes(buf.read(), mode)
+        header, src, encoding, newline = _decode_source(sys.stdin.buffer.read(), mode)
         header_str = header.decode(encoding)
         if newline != "\n" and header_str.endswith(newline):
             # The output is written with `newline` translation, which would turn
@@ -1238,7 +1241,7 @@ def format_stdin_to_stdout(
             header_str = header_str[: -len(newline)] + "\n"
     else:
         src, encoding, newline = content, "utf-8", "\n"
-        if skip_first_line:
+        if mode.skip_source_first_line and not mode.is_ipynb:
             stream = io.StringIO(content, newline="")
             header_str = stream.readline()
             src = stream.read()
@@ -1467,17 +1470,24 @@ def format_ipynb_string(src_contents: str, *, fast: bool, mode: Mode) -> FileCon
     trailing_newline = src_contents[-1] == "\n"
     modified = False
     nb = json.loads(src_contents)
-    validate_metadata(nb)
-    for cell in nb["cells"]:
-        if cell.get("cell_type", None) == "code":
-            try:
-                src = "".join(cell["source"])
-                dst = format_cell(src, fast=fast, mode=mode)
-            except NothingChanged:
-                pass
-            else:
-                cell["source"] = dst.splitlines(keepends=True)
-                modified = True
+    try:
+        validate_metadata(nb)
+        code_cells = [
+            (cell, "".join(cell["source"]))
+            for cell in nb["cells"]
+            if cell.get("cell_type", None) == "code"
+        ]
+    except (AttributeError, KeyError, TypeError):
+        # For example, version 3 notebooks keep their cells in "worksheets".
+        raise ValueError("Not a valid version 4 Jupyter notebook.") from None
+    for cell, src in code_cells:
+        try:
+            dst = format_cell(src, fast=fast, mode=mode)
+        except NothingChanged:
+            pass
+        else:
+            cell["source"] = dst.splitlines(keepends=True)
+            modified = True
     if modified:
         dst_contents = json.dumps(nb, indent=1, ensure_ascii=False)
         # A lone surrogate has no UTF-8 encoding, so it must stay escaped.
