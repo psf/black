@@ -224,7 +224,7 @@
 
 - Report security vulnerabilities privately through
   [GitHub Security Advisories](https://github.com/psf/black/security/advisories/new)
-  instead of Tidelift.
+  instead of Tidelift. (#6032)
 
 ## Version 26.12.0
 
