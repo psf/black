@@ -155,6 +155,8 @@
   Jupyter notebooks (#5915)
 - Fix `--diff` output that `patch` and `git apply` reject for files that start with a
   UTF-8 byte order mark, also in `blackd-format` (#5981)
+- Fix `--diff --color` showing changed lines starting with `--` or `++` in bold as file
+  headers instead of coloring them as deletions or additions (#6028)
 
 ### _Blackd_
 

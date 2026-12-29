@@ -99,8 +99,18 @@ def color_diff(contents: str) -> str:
     if not _color_enabled():
         return contents
     lines = contents.split("\n")
+    header_end = 0
     for i, line in enumerate(lines):
-        if line.startswith("+++") or line.startswith("---"):
+        # Each file or notebook cell starts with two headers and a hunk marker.
+        # Changed source lines can also start with "---" or "+++".
+        if (
+            line.startswith("--- ")
+            and i + 2 < len(lines)
+            and lines[i + 1].startswith("+++ ")
+            and lines[i + 2].startswith("@@ ")
+        ):
+            header_end = i + 2
+        if i < header_end:
             line = "\033[1m" + line + "\033[0m"  # bold, reset
         elif line.startswith("@@"):
             line = "\033[36m" + line + "\033[0m"  # cyan, reset
