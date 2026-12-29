@@ -1479,7 +1479,7 @@ def format_ipynb_string(src_contents: str, *, fast: bool, mode: Mode) -> FileCon
                 cell["source"] = dst.splitlines(keepends=True)
                 modified = True
     if modified:
-indent_match = re.search(r"\n([ \t]+)\"", src_contents)
+        indent_match = re.search(r"\n([ \t]+)\"", src_contents)
         indent = indent_match.group(1) if indent_match else 1
         dst_contents = json.dumps(nb, indent=indent, ensure_ascii=False)
         # A lone surrogate has no UTF-8 encoding, so it must stay escaped.
