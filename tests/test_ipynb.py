@@ -783,6 +783,23 @@ def test_unparseable_notebook() -> None:
         format_file_in_place(path, fast=True, mode=JUPYTER_MODE)
 
 
+@pytest.mark.parametrize(
+    "content",
+    [
+        pytest.param(
+            '{"metadata": {}, "nbformat": 3, "nbformat_minor": 0, "worksheets": []}',
+            id="version_3",
+        ),
+        pytest.param('{"metadata": {}, "cells": [{"cell_type": "code"}]}', id="source"),
+        pytest.param('{"metadata": null, "cells": []}', id="metadata"),
+        pytest.param("[]", id="list"),
+    ],
+)
+def test_json_which_is_not_a_version_4_notebook(content: str) -> None:
+    with pytest.raises(ValueError, match="Not a valid version 4 Jupyter notebook"):
+        format_file_contents(content, fast=True, mode=JUPYTER_MODE)
+
+
 def test_ipynb_diff_with_change() -> None:
     result = runner.invoke(
         main,

@@ -23,6 +23,7 @@ import click
 import black
 from _black_version import version as __version__
 from black.concurrency import cap_process_pool_workers, maybe_use_uvloop
+from black.strings import LINE_BREAK_RE
 
 # This is used internally by tests to shut down the server prematurely
 _stop_signal = asyncio.Event()
@@ -186,8 +187,9 @@ async def handle(
 
         header = ""
         if mode.skip_source_first_line:
-            first_line, newline, req_str = req_str.partition("\n")
-            header = first_line + newline
+            match = LINE_BREAK_RE.search(req_str)
+            end = match.end() if match else len(req_str)
+            header, req_str = req_str[:end], req_str[end:]
 
         only_diff = bool(request.headers.get(DIFF_HEADER, False))
         formatted_str = await format_code(
