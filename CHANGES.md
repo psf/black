@@ -222,6 +222,10 @@
 <!-- Major changes to documentation and policies.
      Small docs changes don't need a changelog entry. -->
 
+- Report security vulnerabilities privately through
+  [GitHub Security Advisories](https://github.com/psf/black/security/advisories/new)
+  instead of Tidelift.
+
 ## Version 26.12.0
 
 ### Highlights
