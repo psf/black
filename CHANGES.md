@@ -35,6 +35,8 @@
   such as `((first,` ... `*rest)) = a` (#5971)
 - Fix crash on an awaited expression with several redundant parentheses, such as
   `await (((a).b)())` (#5972)
+- Fix crash on `# fmt: skip` on the opening bracket of an `elif`, `except` or `case`
+  header when a line in an earlier clause also ends with `# fmt: skip` (#5855)
 
 ### Preview style
 
