@@ -455,6 +455,21 @@ class BlackDConfiguredCorsTestCase(AioHTTPTestCase):
         self.assertIsNotNone(response.headers.get("Access-Control-Allow-Headers"))
         self.assertIsNotNone(response.headers.get("Access-Control-Allow-Methods"))
 
+    async def test_cors_preflight_allows_ignore_fmt_comments_header(self) -> None:
+        response = await self.client.options(
+            "/",
+            headers={
+                "Access-Control-Request-Method": "POST",
+                "Origin": "https://example.com",
+                "Access-Control-Request-Headers": blackd.IGNORE_FMT_COMMENTS_HEADER,
+            },
+        )
+        self.assertEqual(response.status, 200)
+        allow_headers = response.headers.get("Access-Control-Allow-Headers", "").split(
+            ", "
+        )
+        self.assertIn(blackd.IGNORE_FMT_COMMENTS_HEADER, allow_headers)
+
     async def test_cors_headers_present(self) -> None:
         response = await self.client.post(
             "/", headers={"Origin": "https://example.com"}

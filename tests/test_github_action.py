@@ -69,6 +69,17 @@ def action_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> MagicMock:
             ">=26",
             id="extras-and-marker",
         ),
+        pytest.param(
+            '[project]\ndependencies = ["black (>=26.5.1,<27.0.0)"]\n',
+            ">=26.5.1,<27.0.0",
+            id="parenthesized-specifier",
+        ),
+        pytest.param(
+            '[dependency-groups]\nlint = ["black[jupyter] (>=26.5.1,<27.0.0) ; '
+            "python_version >= '3.11'\"]\n",
+            ">=26.5.1,<27.0.0",
+            id="parenthesized-specifier-extras-and-marker",
+        ),
     ],
 )
 def test_action_use_pyproject(
@@ -99,6 +110,11 @@ def test_action_use_pyproject(
             'base = ["pytest"]\n',
             "'black' dependency missing from pyproject.toml",
             id="include-without-black",
+        ),
+        pytest.param(
+            '[project]\ndependencies = ["black (@ https://example.com/black.zip)"]\n',
+            "'black' dependency missing from pyproject.toml",
+            id="parenthesized-direct-reference",
         ),
     ],
 )
