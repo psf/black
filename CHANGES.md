@@ -129,6 +129,7 @@
 
 <!-- Changes that improve Black's performance. -->
 
+- Speed up `BracketTracker.mark` and delimiter classification (#6004)
 - Clean up temporary cache file when `Cache.write` fails with `OSError` (#5970)
 - Speed up splitting long lines, especially deeply nested collections such as large
   dictionary literals (#5859)
