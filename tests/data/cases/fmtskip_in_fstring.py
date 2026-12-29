@@ -148,3 +148,8 @@ x = f"{(
     a+b  # fmt: skip
     # fmt: skip
 )}"
+
+x = f"{[
+    a+b,  # fmt: skip
+    f'{c}',
+]}"
