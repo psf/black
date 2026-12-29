@@ -109,6 +109,8 @@
   (#5903)
 - Fall back to the default cache directory when `BLACK_CACHE_DIR` is set to an empty
   string (#5936)
+- Ignore an empty `BLACK_NUM_WORKERS` environment variable and fall back to the default
+  worker count (#6011)
 - Preserve an LF first line with `--skip-source-first-line` when the rest of the file
   uses CRLF (#6002)
 - Honor `--skip-source-first-line` when formatting a string with `--code` (#5914, #5937)
