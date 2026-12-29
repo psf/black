@@ -35,6 +35,8 @@
   such as `((first,` ... `*rest)) = a` (#5971)
 - Fix crash on an awaited expression with several redundant parentheses, such as
   `await (((a).b)())` (#5972)
+- Fix crash on `await (1).real`, where removing the parentheses produced invalid code
+  (#5849)
 
 ### Preview style
 
