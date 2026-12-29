@@ -171,6 +171,8 @@
   before it (#5988)
 - Preserve non-ASCII file names in `--diff` headers for files with a different encoding,
   also in `blackd-format` (#5995)
+- Fix `--diff` patches for CRLF files without a final newline and files with mixed LF
+  and CRLF line endings (#6027)
 
 ### _Blackd_
 
