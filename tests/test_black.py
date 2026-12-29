@@ -4302,7 +4302,12 @@ class TestCaching:
                     {TargetVersion.PY313},
                 ]
             elif field.name == "python_cell_magics":
-                values = [{"magic1"}, {"magic2"}]
+                values = [
+                    {"magic1"},
+                    {"magic2"},
+                    {"magic1,magic2"},
+                    {"magic1", "magic2"},
+                ]
             elif field.name == "enabled_features":
                 # If you are looking to remove one of these features, just
                 # replace it with any other feature.
