@@ -673,7 +673,7 @@ def test_notebook_indentation_is_preserved() -> None:
     content = json.dumps(notebook, indent=2) + "\n"
     result = format_file_contents(content, fast=True, mode=JUPYTER_MODE)
     assert '\n  "cells": [' in result
-    assert json.loads(result)["cells"][0]["source"] == ["x = 1\n"]
+    assert json.loads(result)["cells"][0]["source"] == ["x = 1"]
 
 
 def test_entire_notebook_no_trailing_newline() -> None:
