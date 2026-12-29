@@ -266,7 +266,7 @@ def test_invalid_input_error_includes_path_location(tmp_path: Path) -> None:
     assert (
         f"error: cannot parse: {source}:1:7\n"
         "    return if you can\n"
-        "          ^\n"
+        "           ^\n"
         "ParseError: bad input\n"
         in result.stderr
     )
@@ -302,7 +302,7 @@ def test_invalid_input_error_line_number_with_leading_blank_lines(
     assert (
         f"error: cannot parse: {source}:4:6\n"
         "    def f(:\n"
-        "         ^\n"
+        "          ^\n"
         "ParseError: bad input\n"
         in result.stderr
     )
@@ -1444,7 +1444,7 @@ class BlackTestCase(BlackBaseTestCase):
             str(e.exception),
             "cannot parse: 1:7\n"
             "    return if you can\n"
-            "          ^\n"
+            "           ^\n"
             "ParseError: bad input",
         )
         just_crlf = "\r\n"
@@ -3012,7 +3012,7 @@ class BlackTestCase(BlackBaseTestCase):
             re.escape(
                 "cannot parse: 1:6\n"
                 "    print(\n"
-                "         ^\n"
+                "          ^\n"
                 "TokenError: Unexpected EOF in multi-line statement"
             )
         )

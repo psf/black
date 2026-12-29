@@ -163,6 +163,8 @@
   notebook, can't be formatted, instead of only reporting `'cells'` (#5982)
 - Fix `--diff` output that `patch` and `git apply` reject for files that start with a
   UTF-8 byte order mark, also in `blackd-format` (#5981)
+- Point the caret in parse errors at the unexpected token instead of one character
+  before it (#5988)
 - Preserve non-ASCII file names in `--diff` headers for files with a different encoding,
   also in `blackd-format` (#5995)
 
