@@ -337,6 +337,33 @@ def test_diff(
 
 
 @pytest.mark.blackd
+def test_diff_repeated_path(
+    blackd_url: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    first, second = tmp_path / "b.py", tmp_path / "a.py"
+    for src in (first, second):
+        src.write_bytes(UNFORMATTED.encode())
+
+    code = blackd_format.main([
+        f"--url={blackd_url}",
+        "--diff",
+        str(first),
+        str(second),
+        str(first),
+    ])
+
+    assert code == 0
+    captured = capsys.readouterr()
+    headers = [
+        line.split("\t")[0]
+        for line in captured.out.splitlines()
+        if line.startswith("--- ")
+    ]
+    assert headers == [f"--- {first}", f"--- {second}"]
+    assert "2 files would be reformatted." in captured.err
+
+
+@pytest.mark.blackd
 def test_diff_preserves_crlf_when_stdout_is_redirected(
     blackd_url: str, tmp_path: Path
 ) -> None:
