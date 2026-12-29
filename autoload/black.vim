@@ -62,6 +62,32 @@ def _get_pip(venv_path):
     return venv_path / "bin" / "pip"
 
 
+def _is_python_wrapper(path):
+    try:
+        with open(path, "rb") as f:
+            return f.read(2) == b"#!"
+    except OSError:
+        return False
+
+
+def _select_venv_base_executable(discovered, original_base):
+    """Return the interpreter ``venv`` should copy into the plugin environment.
+
+    ``venv.create()`` uses ``sys._base_executable``. Neovim on NixOS exposes a
+    shell wrapper as the discovered interpreter; pointing the base executable at
+    that wrapper makes ensurepip write into the read-only store (#1767). Keep
+    the original base interpreter in that case. A real discovered binary is
+    still preferred, which preserves the virtualenv fix from #1379.
+    """
+    if (
+        original_base
+        and _is_python_wrapper(discovered)
+        and os.path.exists(original_base)
+    ):
+        return original_base
+    return discovered
+
+
 def _get_virtualenv_site_packages(venv_path, pyver):
     if sys.platform[:3] == "win":
         return venv_path / "Lib" / "site-packages"
@@ -125,7 +151,9 @@ def _initialize_black_env(upgrade=False):
         try:
             executable = str(_get_python_binary(Path(sys.exec_prefix), pyver))
             sys.executable = executable
-            sys._base_executable = executable
+            sys._base_executable = _select_venv_base_executable(
+                executable, _base_executable
+            )
             print(f"Creating a virtualenv in {virtualenv_path}...")
             print(
                 "(this path can be customized in .vimrc by setting g:black_virtualenv)"
