@@ -1952,6 +1952,44 @@ class BlackTestCase(BlackBaseTestCase):
             self.assertIn(b'+x = "\xe9"\n', result.stdout_bytes)
             self.assertEqual(test_file.read_bytes(), source)
 
+    def test_diff_preserves_line_endings_without_final_newline(self) -> None:
+        source = b"x = 1\r\ny = 2\nz = 3"
+        with TemporaryDirectory() as workspace:
+            test_file = Path(workspace) / "test.py"
+            test_file.write_bytes(source)
+            for src in (str(test_file), "-"):
+                with self.subTest(src=src):
+                    result = BlackRunner().invoke(
+                        black.main,
+                        [src, "--diff", f"--config={EMPTY_CONFIG}"],
+                        input=BytesIO(source),
+                    )
+                    self.assertEqual(result.exit_code, 0)
+                    self.assertIn(
+                        b"@@ -1,3 +1,3 @@\n x = 1\r\n-y = 2\n-z = 3\n"
+                        b"\\ No newline at end of file\n+y = 2\r\n+z = 3\r\n",
+                        result.stdout_bytes,
+                    )
+
+    def test_diff_with_bare_cr_after_crlf(self) -> None:
+        result = BlackRunner().invoke(
+            black.main,
+            ["-", "--diff", f"--config={EMPTY_CONFIG}"],
+            input=BytesIO(b"x=1\r\ny = 2\rz = 3\r\n"),
+        )
+        self.assertEqual(result.exit_code, 0)
+        self.assertNotIn(b"No newline at end of file", result.stdout_bytes)
+
+    def test_color_diff_keeps_crlf_together(self) -> None:
+        result = BlackRunner().invoke(
+            black.main,
+            ["-", "--diff", "--color", f"--config={EMPTY_CONFIG}"],
+            input=BytesIO(b"x = 1\r\ny = 2"),
+        )
+        self.assertEqual(result.exit_code, 0)
+        self.assertIn(b"-y = 2\033[0m\n", result.stdout_bytes)
+        self.assertIn(b"+y = 2\033[0m\r\n", result.stdout_bytes)
+
     def test_diff_keeps_bom_in_first_line(self) -> None:
         # A BOM before the "---" header would make `patch` and `git apply` fail.
         source = b"\xef\xbb\xbfx=1\n"

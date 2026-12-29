@@ -1166,7 +1166,8 @@ def format_file_in_place(
         mode = replace(mode, is_ipynb=True)
 
     then = datetime.fromtimestamp(src.stat().st_mtime, timezone.utc)
-    header, src_contents, encoding, newline = _decode_source(src.read_bytes(), mode)
+    src_bytes = src.read_bytes()
+    header, src_contents, encoding, newline = _decode_source(src_bytes, mode)
     try:
         dst_contents = format_file_contents(
             src_contents, fast=fast, mode=mode, lines=lines
@@ -1200,9 +1201,14 @@ def format_file_in_place(
         if mode.is_ipynb:
             diff_contents = ipynb_diff(src_contents, dst_contents, src_name, dst_name)
         else:
-            diff_contents = diff(
-                bom + src_contents, bom + dst_contents, src_name, dst_name
+            src_contents, dst_contents, newline = _diff_line_endings(
+                bom + src_contents,
+                bom + dst_contents,
+                src_bytes,
+                encoding,
+                newline,
             )
+            diff_contents = diff(src_contents, dst_contents, src_name, dst_name)
 
         if write_back == WriteBack.COLOR_DIFF:
             diff_contents = color_diff(diff_contents)
@@ -1236,8 +1242,10 @@ def format_stdin_to_stdout(
     """
     then = datetime.now(timezone.utc)
     header_str = ""
+    src_bytes = None
     if content is None:
-        header, src, encoding, newline = _decode_source(sys.stdin.buffer.read(), mode)
+        src_bytes = sys.stdin.buffer.read()
+        header, src, encoding, newline = _decode_source(src_bytes, mode)
         header_str = header.decode(encoding)
     else:
         src, encoding, newline = content, "utf-8", "\n"
@@ -1271,7 +1279,14 @@ def format_stdin_to_stdout(
             if mode.is_ipynb:
                 d = ipynb_diff(src, dst, src_name, dst_name)
             else:
-                d = diff(bom + src, bom + dst, src_name, dst_name)
+                src, dst, newline = _diff_line_endings(
+                    bom + src,
+                    bom + dst,
+                    src_bytes,
+                    encoding,
+                    newline,
+                )
+                d = diff(src, dst, src_name, dst_name)
             if write_back == WriteBack.COLOR_DIFF:
                 d = color_diff(d)
             _write_to_stdout(
@@ -1297,6 +1312,18 @@ def _prepend_header(
         dst = dst.replace("\n", newline)
         newline = "\n"
     return header + src, header + dst, newline
+
+
+def _diff_line_endings(
+    src: str, dst: str, original: bytes | None, encoding: str, newline: str
+) -> tuple[str, str, str]:
+    """Restore CRLF in the source lines, leaving the patch itself LF-terminated."""
+    # diff() treats a bare CR as a line break but needs LF to mark a complete
+    # line. Keep the existing universal-newline handling for such files.
+    if original is None or b"\r\n" not in original or re.search(rb"\r(?!\n)", original):
+        return src, dst, newline
+    # Translating the whole patch adds a CR to an unterminated final line.
+    return original.decode(encoding), dst.replace("\n", newline), "\n"
 
 
 def _separate_bom(encoding: str) -> tuple[str, str]:
