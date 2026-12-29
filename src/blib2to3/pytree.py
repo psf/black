@@ -144,28 +144,24 @@ class Base:
             node = node.children[0]
         return node.lineno
 
-    def remove(self, search_start: int = 0) -> int | None:
+    def remove(self, search_start: int | None = None) -> int | None:
         """
         Remove the node from the tree. Returns the position of the node in its
         parent's children before it was removed.
 
         ``search_start`` hints where to begin looking in the parent's children.
-        A caller that removes many siblings of the same parent in left-to-right
-        order can pass the last returned position to avoid rescanning the whole
-        list from index 0 every time, which is quadratic over the parent. The
-        entire list is still searched (starting at the hint and wrapping around),
-        so an inaccurate hint only costs a little extra scanning.
+        By default the search begins where the parent last found a child, see
+        ``Node.index_of_child``.
         """
         if self.parent:
-            children = self.parent.children
-            count = len(children)
-            for offset in range(count):
-                i = (search_start + offset) % count
-                if children[i] is self:
-                    del children[i]
-                    self.parent._remove_from_sibling_maps(self)
-                    self.parent = None
-                    return i
+            if search_start is not None:
+                self.parent.child_index_hint = search_start
+            i = self.parent.index_of_child(self)
+            if i is not None:
+                removed = self.parent.children.pop(i)
+                self.parent._remove_from_sibling_maps(removed)
+                self.parent = None
+                return i
         return None
 
     @property
@@ -217,10 +213,11 @@ class Base:
 class Node(Base):
     """Concrete implementation for interior nodes."""
 
-    __slots__ = ("next_sibling_map", "prev_sibling_map")
+    __slots__ = ("child_index_hint", "next_sibling_map", "prev_sibling_map")
 
     prev_sibling_map: dict[int, NL | None] | None
     next_sibling_map: dict[int, NL | None] | None
+    child_index_hint: int  # Where index_of_child() last found a child
 
     def __init__(
         self,
@@ -240,6 +237,7 @@ class Node(Base):
         self.type = type
         self.parent = None
         self.children = list(children)
+        self.child_index_hint = 0
         for ch in self.children:
             assert ch.parent is None, repr(ch)
             ch.parent = self
@@ -297,6 +295,32 @@ class Node(Base):
     def prefix(self, prefix: str) -> None:
         if self.children:
             self.children[0].prefix = prefix
+
+    def index_of_child(self, child: Base) -> int | None:
+        """
+        Return the position of `child` in `self.children`, or None if it isn't there.
+
+        The search begins where the last child was found and moves outwards in both
+        directions. Editing the children one after another is then linear overall,
+        where searching from index 0 every time would be quadratic. The whole list is
+        searched, so an outdated hint only costs extra scanning.
+        """
+        children = self.children
+        count = len(children)
+        after = max(0, min(self.child_index_hint, count))
+        before = after - 1
+        while before >= 0 or after < count:
+            if after < count:
+                if children[after] is child:
+                    self.child_index_hint = after
+                    return after
+                after += 1
+            if before >= 0:
+                if children[before] is child:
+                    self.child_index_hint = before
+                    return before
+                before -= 1
+        return None
 
     def set_child(self, i: int, child: NL) -> None:
         """
