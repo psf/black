@@ -86,6 +86,8 @@
 
 <!-- Changes to how Black can be configured -->
 
+- Reject non-string values for `include`, `exclude`, `extend-exclude`, and
+  `force-exclude` in `pyproject.toml` before converting them to strings (#6029)
 - Remove preview features from the `--enable-unstable-feature` help text and JSON
   schema, while still silently allowing them as no-ops on the CLI (#5818)
 - Add `--show-files` to print the files Black would format, after applying the inclusion
