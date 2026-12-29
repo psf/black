@@ -1226,6 +1226,9 @@ def format_stdin_to_stdout(
     # The first line of a notebook is JSON, not source code.
     skip_first_line = mode.skip_source_first_line and not mode.is_ipynb
 
+    if content is None and getattr(sys.stdin, "buffer", None) is None:
+        content = sys.stdin.read()
+
     header_str = ""
     if content is None:
         buf = io.BytesIO(sys.stdin.buffer.read())

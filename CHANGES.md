@@ -155,6 +155,7 @@
   Jupyter notebooks (#5915)
 - Fix `--diff` output that `patch` and `git apply` reject for files that start with a
   UTF-8 byte order mark, also in `blackd-format` (#5981)
+- Fix a crash when `black -` reads from a text-only stream such as `io.StringIO` (#6030)
 
 ### _Blackd_
 

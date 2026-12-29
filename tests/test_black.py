@@ -1818,6 +1818,17 @@ class BlackTestCase(BlackBaseTestCase):
                     output.getvalue() == expected
                 ), f"incorrect formatting of {repr(content)}"
 
+    def test_format_text_only_stdin(self) -> None:
+        source = io.StringIO("message='café'\n")
+        output = io.StringIO()
+        with patch("sys.stdin", source), patch("sys.stdout", output):
+            changed = black.format_stdin_to_stdout(
+                fast=False, write_back=black.WriteBack.YES, mode=DEFAULT_MODE
+            )
+        self.assertTrue(changed)
+        self.assertEqual(output.getvalue(), 'message = "café"\n')
+        self.assertFalse(source.closed)
+
     def test_format_stdin_to_stdout_without_buffer(self) -> None:
         # Text streams aren't required to expose `.buffer` (e.g. ipykernel's
         # OutStream in Jupyter), see #2516.
