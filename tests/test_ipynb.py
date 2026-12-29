@@ -222,6 +222,11 @@ def test_cell_magic_noop() -> None:
         ),
         pytest.param("env =  %env", "env = %env", id="Assignment to magic"),
         pytest.param(
+            "%pwd\n" * 17 + "x=1",
+            "%pwd\n" * 17 + "x = 1",
+            id="More than 16 four-character magics",
+        ),
+        pytest.param(
             "files: list[str] =!ls",
             "files: list[str] = !ls",
             id="Annotated system assignment",
@@ -783,6 +788,23 @@ def test_unparseable_notebook() -> None:
         format_file_in_place(path, fast=True, mode=JUPYTER_MODE)
 
 
+@pytest.mark.parametrize(
+    "content",
+    [
+        pytest.param(
+            '{"metadata": {}, "nbformat": 3, "nbformat_minor": 0, "worksheets": []}',
+            id="version_3",
+        ),
+        pytest.param('{"metadata": {}, "cells": [{"cell_type": "code"}]}', id="source"),
+        pytest.param('{"metadata": null, "cells": []}', id="metadata"),
+        pytest.param("[]", id="list"),
+    ],
+)
+def test_json_which_is_not_a_version_4_notebook(content: str) -> None:
+    with pytest.raises(ValueError, match="Not a valid version 4 Jupyter notebook"):
+        format_file_contents(content, fast=True, mode=JUPYTER_MODE)
+
+
 def test_ipynb_diff_with_change() -> None:
     result = runner.invoke(
         main,
@@ -894,6 +916,43 @@ def test_ipynb_flag(tmp_path: pathlib.Path) -> None:
     )
     expected = "@@ -1,3 +1,3 @@\n %%time\n \n-print('foo')\n+print(\"foo\")\n"
     assert expected in result.output
+
+
+def test_skip_source_first_line_ignored_for_ipynb_file(tmp_path: pathlib.Path) -> None:
+    nb = get_case_path("jupyter", "notebook_trailing_newline.ipynb")
+    expected = format_file_contents(
+        nb.read_text(encoding="utf-8"), fast=False, mode=JUPYTER_MODE
+    )
+    tmp_nb = tmp_path / "notebook.ipynb"
+    tmp_nb.write_bytes(nb.read_bytes())
+    result = runner.invoke(
+        main, [str(tmp_nb), "--skip-source-first-line", f"--config={EMPTY_CONFIG}"]
+    )
+    assert result.exit_code == 0, result.output
+    assert tmp_nb.read_text(encoding="utf-8") == expected
+
+
+@pytest.mark.parametrize("indent", [None, 1])
+@pytest.mark.parametrize(
+    "args", [["-", "--ipynb"], ["-", "--stdin-filename=nb.ipynb"], ["--ipynb"]]
+)
+def test_skip_source_first_line_ignored_for_ipynb_string(
+    args: list[str], indent: int | None
+) -> None:
+    notebook = {
+        "cells": [{"cell_type": "code", "source": ["x=1"], "outputs": []}],
+        "metadata": {},
+    }
+    src = json.dumps(notebook, indent=indent)
+    if "-" not in args:
+        args = [*args, "--code", src]
+    result = runner.invoke(
+        main,
+        [*args, "-q", "--skip-source-first-line", f"--config={EMPTY_CONFIG}"],
+        input=src,
+    )
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout)["cells"][0]["source"] == ["x = 1"]
 
 
 def test_line_ranges_with_ipynb_file(tmp_path: pathlib.Path) -> None:
