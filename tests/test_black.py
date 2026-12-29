@@ -674,6 +674,16 @@ class BlackTestCase(BlackBaseTestCase):
             b" #!/usr/bin/env python3\n-x=1\r\n+x = 1\r\n", result.stdout_bytes
         )
 
+    def test_skip_source_first_line_with_cr_newlines(self) -> None:
+        with TemporaryDirectory() as workspace:
+            test_file = Path(workspace) / "skip_header.py"
+            test_file.write_bytes(b"Header will be skipped\rx=1\ry=2\r")
+            mode = replace(DEFAULT_MODE, skip_source_first_line=True)
+            ff(test_file, mode=mode, write_back=black.WriteBack.YES)
+            self.assertEqual(
+                test_file.read_bytes(), b"Header will be skipped\rx = 1\ry = 2\r"
+            )
+
     def test_skip_source_first_line_with_crlf_newlines(self) -> None:
         code = b"Header will be skipped\r\ni = [1,2,3]\r\nj = [1,2,3]\r\n"
         expected = b"Header will be skipped\r\ni = [1, 2, 3]\r\nj = [1, 2, 3]\r\n"
@@ -715,7 +725,7 @@ class BlackTestCase(BlackBaseTestCase):
         self.assertIn("error: cannot parse: <string>:2:5", result.stderr)
 
     def test_skip_source_first_line_via_stdin(self) -> None:
-        for nl in ["\n", "\r\n"]:
+        for nl in ["\n", "\r\n", "\r"]:
             code = nl.join(["This is not valid Python syntax", "i = [1,2,3]", ""])
             expected = nl.join(["This is not valid Python syntax", "i = [1, 2, 3]", ""])
             result = BlackRunner().invoke(
@@ -1911,6 +1921,22 @@ class BlackTestCase(BlackBaseTestCase):
                 self.assertFalse(output.closed)
                 # The file itself is left untouched.
                 self.assertEqual(test_file.read_bytes(), f"x = ( 1 ){nl}".encode())
+
+    def test_diff_uses_filesystem_encoding_for_filename(self) -> None:
+        with TemporaryDirectory() as workspace:
+            test_file = Path(workspace) / "π.py"
+            source = b"# coding: latin-1\nx='\xe9'\n"
+            test_file.write_bytes(source)
+            result = BlackRunner().invoke(
+                black.main, [str(test_file), "--diff", f"--config={EMPTY_CONFIG}"]
+            )
+            self.assertEqual(result.exit_code, 0)
+            for prefix in (b"--- ", b"+++ "):
+                self.assertIn(
+                    prefix + os.fsencode(test_file) + b"\t", result.stdout_bytes
+                )
+            self.assertIn(b'+x = "\xe9"\n', result.stdout_bytes)
+            self.assertEqual(test_file.read_bytes(), source)
 
     def test_diff_keeps_bom_in_first_line(self) -> None:
         # A BOM before the "---" header would make `patch` and `git apply` fail.
