@@ -266,7 +266,7 @@ def test_invalid_input_error_includes_path_location(tmp_path: Path) -> None:
     assert (
         f"error: cannot parse: {source}:1:7\n"
         "    return if you can\n"
-        "          ^\n"
+        "           ^\n"
         "ParseError: bad input\n"
         in result.stderr
     )
@@ -302,7 +302,7 @@ def test_invalid_input_error_line_number_with_leading_blank_lines(
     assert (
         f"error: cannot parse: {source}:4:6\n"
         "    def f(:\n"
-        "         ^\n"
+        "          ^\n"
         "ParseError: bad input\n"
         in result.stderr
     )
@@ -647,6 +647,43 @@ class BlackTestCase(BlackBaseTestCase):
             ff(test_file, mode=mode, write_back=black.WriteBack.YES)
             self.assertEqual(test_file.read_bytes(), expected)
 
+    def test_skip_lf_header_with_crlf_body(self) -> None:
+        code = b"#!/usr/bin/env python3\nx=1\r\n"
+        expected = b"#!/usr/bin/env python3\nx = 1\r\n"
+        with TemporaryDirectory() as workspace:
+            test_file = Path(workspace) / "script.py"
+            test_file.write_bytes(code)
+            mode = replace(DEFAULT_MODE, skip_source_first_line=True)
+            ff(test_file, mode=mode, write_back=black.WriteBack.YES)
+            self.assertEqual(test_file.read_bytes(), expected)
+
+    def test_skip_lf_header_with_crlf_body_via_stdin(self) -> None:
+        args = ["-", "-x", f"--config={EMPTY_CONFIG}"]
+        code = b"#!/usr/bin/env python3\nx=1\r\n"
+        expected = b"#!/usr/bin/env python3\nx = 1\r\n"
+        for src in (code, expected):
+            result = BlackRunner().invoke(black.main, args, input=BytesIO(src))
+            self.assertEqual(result.exit_code, 0)
+            self.assertEqual(result.stdout_bytes, expected)
+
+        result = BlackRunner().invoke(
+            black.main, [*args, "--diff"], input=BytesIO(code)
+        )
+        self.assertEqual(result.exit_code, 0)
+        self.assertIn(
+            b" #!/usr/bin/env python3\n-x=1\r\n+x = 1\r\n", result.stdout_bytes
+        )
+
+    def test_skip_source_first_line_with_cr_newlines(self) -> None:
+        with TemporaryDirectory() as workspace:
+            test_file = Path(workspace) / "skip_header.py"
+            test_file.write_bytes(b"Header will be skipped\rx=1\ry=2\r")
+            mode = replace(DEFAULT_MODE, skip_source_first_line=True)
+            ff(test_file, mode=mode, write_back=black.WriteBack.YES)
+            self.assertEqual(
+                test_file.read_bytes(), b"Header will be skipped\rx = 1\ry = 2\r"
+            )
+
     def test_skip_source_first_line_with_crlf_newlines(self) -> None:
         code = b"Header will be skipped\r\ni = [1,2,3]\r\nj = [1,2,3]\r\n"
         expected = b"Header will be skipped\r\ni = [1, 2, 3]\r\nj = [1, 2, 3]\r\n"
@@ -688,7 +725,7 @@ class BlackTestCase(BlackBaseTestCase):
         self.assertIn("error: cannot parse: <string>:2:5", result.stderr)
 
     def test_skip_source_first_line_via_stdin(self) -> None:
-        for nl in ["\n", "\r\n"]:
+        for nl in ["\n", "\r\n", "\r"]:
             code = nl.join(["This is not valid Python syntax", "i = [1,2,3]", ""])
             expected = nl.join(["This is not valid Python syntax", "i = [1, 2, 3]", ""])
             result = BlackRunner().invoke(
@@ -1434,7 +1471,7 @@ class BlackTestCase(BlackBaseTestCase):
             str(e.exception),
             "cannot parse: 1:7\n"
             "    return if you can\n"
-            "          ^\n"
+            "           ^\n"
             "ParseError: bad input",
         )
         just_crlf = "\r\n"
@@ -1528,6 +1565,20 @@ class BlackTestCase(BlackBaseTestCase):
             assert result.exception is not None
             assert "BLACK_NUM_WORKERS" in result.stderr
             assert "Traceback" not in result.stderr
+
+    @event_loop()
+    def test_empty_black_num_workers_uses_default(self) -> None:
+        with (
+            cache_dir() as workspace,
+            patch.dict(os.environ, {"BLACK_NUM_WORKERS": ""}),
+        ):
+            for f in [
+                (workspace / "one.py").resolve(),
+                (workspace / "two.py").resolve(),
+            ]:
+                f.write_text('print("hello")\n', encoding="utf-8")
+
+            self.invokeBlack([str(workspace)])
 
     @event_loop()
     def test_check_diff_use_together(self) -> None:
@@ -1884,6 +1935,80 @@ class BlackTestCase(BlackBaseTestCase):
                 self.assertFalse(output.closed)
                 # The file itself is left untouched.
                 self.assertEqual(test_file.read_bytes(), f"x = ( 1 ){nl}".encode())
+
+    def test_diff_uses_filesystem_encoding_for_filename(self) -> None:
+        with TemporaryDirectory() as workspace:
+            test_file = Path(workspace) / "π.py"
+            source = b"# coding: latin-1\nx='\xe9'\n"
+            test_file.write_bytes(source)
+            result = BlackRunner().invoke(
+                black.main, [str(test_file), "--diff", f"--config={EMPTY_CONFIG}"]
+            )
+            self.assertEqual(result.exit_code, 0)
+            for prefix in (b"--- ", b"+++ "):
+                self.assertIn(
+                    prefix + os.fsencode(test_file) + b"\t", result.stdout_bytes
+                )
+            self.assertIn(b'+x = "\xe9"\n', result.stdout_bytes)
+            self.assertEqual(test_file.read_bytes(), source)
+
+    def test_diff_preserves_line_endings_without_final_newline(self) -> None:
+        source = b"x = 1\r\ny = 2\nz = 3"
+        with TemporaryDirectory() as workspace:
+            test_file = Path(workspace) / "test.py"
+            test_file.write_bytes(source)
+            for src in (str(test_file), "-"):
+                with self.subTest(src=src):
+                    result = BlackRunner().invoke(
+                        black.main,
+                        [src, "--diff", f"--config={EMPTY_CONFIG}"],
+                        input=BytesIO(source),
+                    )
+                    self.assertEqual(result.exit_code, 0)
+                    self.assertIn(
+                        b"@@ -1,3 +1,3 @@\n x = 1\r\n-y = 2\n-z = 3\n"
+                        b"\\ No newline at end of file\n+y = 2\r\n+z = 3\r\n",
+                        result.stdout_bytes,
+                    )
+
+    def test_diff_with_bare_cr_after_crlf(self) -> None:
+        result = BlackRunner().invoke(
+            black.main,
+            ["-", "--diff", f"--config={EMPTY_CONFIG}"],
+            input=BytesIO(b"x=1\r\ny = 2\rz = 3\r\n"),
+        )
+        self.assertEqual(result.exit_code, 0)
+        self.assertNotIn(b"No newline at end of file", result.stdout_bytes)
+
+    def test_color_diff_keeps_crlf_together(self) -> None:
+        result = BlackRunner().invoke(
+            black.main,
+            ["-", "--diff", "--color", f"--config={EMPTY_CONFIG}"],
+            input=BytesIO(b"x = 1\r\ny = 2"),
+        )
+        self.assertEqual(result.exit_code, 0)
+        self.assertIn(b"-y = 2\033[0m\n", result.stdout_bytes)
+        self.assertIn(b"+y = 2\033[0m\r\n", result.stdout_bytes)
+
+    def test_diff_keeps_bom_in_first_line(self) -> None:
+        # A BOM before the "---" header would make `patch` and `git apply` fail.
+        source = b"\xef\xbb\xbfx=1\n"
+        with TemporaryDirectory() as workspace:
+            test_file = Path(workspace) / "test.py"
+            test_file.write_bytes(source)
+            for src in (str(test_file), "-"):
+                with self.subTest(src=src):
+                    result = BlackRunner().invoke(
+                        black.main,
+                        [src, "--diff", f"--config={EMPTY_CONFIG}"],
+                        input=BytesIO(source),
+                    )
+                    self.assertEqual(result.exit_code, 0)
+                    self.assertTrue(result.stdout_bytes.startswith(b"--- "))
+                    self.assertIn(
+                        b"\n-\xef\xbb\xbfx=1\n+\xef\xbb\xbfx = 1\n",
+                        result.stdout_bytes,
+                    )
 
     def test_cli_unstable(self) -> None:
         self.invokeBlack(["--unstable", "-c", "0"], exit_code=0)
@@ -2985,7 +3110,7 @@ class BlackTestCase(BlackBaseTestCase):
             re.escape(
                 "cannot parse: 1:6\n"
                 "    print(\n"
-                "         ^\n"
+                "          ^\n"
                 "TokenError: Unexpected EOF in multi-line statement"
             )
         )
@@ -3848,6 +3973,20 @@ class TestCaching:
             invokeBlack([str(src)])
             assert src.read_text(encoding="utf-8") == 'print("hello")\n'
 
+    @pytest.mark.parametrize("stub_is_link", [True, False])
+    def test_cache_symlink_with_different_suffix(self, stub_is_link: bool) -> None:
+        with cache_dir() as workspace:
+            stub = workspace / "module.pyi"
+            module = workspace / "module.py"
+            link, target = (stub, module) if stub_is_link else (module, stub)
+            target.write_text("class A: ...\nclass B: ...\n", encoding="utf-8")
+            symlink_or_skip(link, target)
+
+            # Only the stub can omit the blank lines between these classes.
+            invokeBlack(["--check", str(stub)])
+            assert not black.Cache.read(DEFAULT_MODE, workspace).is_changed(stub)
+            invokeBlack(["--check", str(module)], exit_code=1)
+
     def test_cache_single_file_already_cached(self) -> None:
         mode = DEFAULT_MODE
         with cache_dir() as workspace:
@@ -4234,7 +4373,12 @@ class TestCaching:
                     {TargetVersion.PY313},
                 ]
             elif field.name == "python_cell_magics":
-                values = [{"magic1"}, {"magic2"}]
+                values = [
+                    {"magic1"},
+                    {"magic2"},
+                    {"magic1,magic2"},
+                    {"magic1", "magic2"},
+                ]
             elif field.name == "enabled_features":
                 # If you are looking to remove one of these features, just
                 # replace it with any other feature.

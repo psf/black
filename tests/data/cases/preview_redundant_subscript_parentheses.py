@@ -28,6 +28,37 @@ a[(1)  # comment after paren
 a[(1, 2), :]
 a[(((1, 2))), :]
 
+# Comments stay with their item if there are several
+df.loc[
+    (
+        (df["status"] == "active")
+        & (df["amount"] > 100)
+        # & (df["region"] == "EU")
+    ),
+    ["status", "amount"],
+]
+values[
+    :,
+    (
+        columns >= start
+        # and columns < stop
+    )
+]
+Row = tuple[
+    (
+        SomeVeryLongTypeName[int]  # number of rows
+    ),
+    (
+        Callable[[int, AnotherLongTypeName], str]  # formats a single row
+    )
+]
+df.loc[
+    rows_with_a_long_name_so_that_the_subscript_is_split,
+    (  # selected columns
+        columns_to_keep_in_the_result
+    ),
+]
+
 # output
 a[1]
 a[1]
@@ -58,3 +89,27 @@ a[1]  # comment after paren
 # We should also handle multidimensional cases
 a[(1, 2), :]
 a[(1, 2), :]
+
+# Comments stay with their item if there are several
+df.loc[
+    (
+        (df["status"] == "active") & (df["amount"] > 100)
+        # & (df["region"] == "EU")
+    ),
+    ["status", "amount"],
+]
+values[
+    :,
+    (
+        columns >= start
+        # and columns < stop
+    ),
+]
+Row = tuple[
+    SomeVeryLongTypeName[int],  # number of rows
+    Callable[[int, AnotherLongTypeName], str],  # formats a single row
+]
+df.loc[
+    rows_with_a_long_name_so_that_the_subscript_is_split,
+    columns_to_keep_in_the_result,  # selected columns
+]

@@ -35,6 +35,10 @@
   such as `((first,` ... `*rest)) = a` (#5971)
 - Fix crash on an awaited expression with several redundant parentheses, such as
   `await (((a).b)())` (#5972)
+- Fix a crash when a Jupyter cell contains more than 16 four-character IPython magics
+  such as `%pwd` (#5992)
+- Fix crash on `await (1).real`, where removing the parentheses produced invalid code
+  (#5849)
 
 ### Preview style
 
@@ -63,7 +67,7 @@
   followed by a trailer, when a comment makes the first line too long (#5939)
 - Keep trailers on the closing line of brackets with a magic trailing comma when the
   line ends with a comment, such as `)[0]  # comment` (#5976)
-- Keep parentheses around tuples as-written (#5946)
+- Keep parentheses around tuples as-written (#5946, #5980)
 - Fix an unstable formatting error when splitting a raw string argument in a long call
   when using the unstable `string_processing` feature (#5922)
 - Don't unwrap names that could trigger automagics or autocalls in Jupyter notebooks
@@ -86,6 +90,9 @@
 
 <!-- Changes to how Black can be configured -->
 
+- Fix stale notebook cache results when switching from a comma-separated cell magic name
+  to separate `--python-cell-magics` options (#6020)
+
 - Accept PEP 440 version specifiers such as `>=26,<27` in `--required-version` and
   `tool.black.required-version` (#5984)
 - Remove preview features from the `--enable-unstable-feature` help text and JSON
@@ -104,6 +111,10 @@
   (#5903)
 - Fall back to the default cache directory when `BLACK_CACHE_DIR` is set to an empty
   string (#5936)
+- Ignore an empty `BLACK_NUM_WORKERS` environment variable and fall back to the default
+  worker count (#6011)
+- Preserve an LF first line with `--skip-source-first-line` when the rest of the file
+  uses CRLF (#6002)
 - Honor `--skip-source-first-line` when formatting a string with `--code` (#5914, #5937)
 - Fix `--skip-source-first-line` making Jupyter notebooks fail to parse, by ignoring the
   option for notebooks (#5954)
@@ -111,8 +122,12 @@
   (#5929)
 - Read `pyproject.toml` on each `parse_pyproject_toml` call, so that a long-running
   process such as the Vim plugin sees edits (#5935)
+- Fix `--check` skipping a Python file after caching it through a symlink with a
+  different suffix, such as `.pyi` (#5998)
 - Skip invalid `.gitignore` files when formatting explicit files or standard input, or
   when using `--exclude` (#5963)
+- Fix `--skip-source-first-line` and blackd's `X-Skip-Source-First-Line` skipping the
+  entire input when lines end in a bare carriage return (#5983)
 
 ### Packaging
 
@@ -142,6 +157,8 @@
 
 <!-- Changes to Black's terminal output and error messages -->
 
+- Show how to install `black[jupyter]` when `--ipynb` needs a missing dependency while
+  formatting a code cell (#6006)
 - Report the original line number in parse errors with `--skip-source-first-line`
   (#5895)
 - Show only changed code cells in `--diff` when reading a Jupyter notebook from standard
@@ -155,11 +172,22 @@
 - Report a configuration error if `project.requires-python` is not a string (#5820)
 - Don't print `SyntaxWarning`s, such as for invalid escape sequences, when formatting
   Jupyter notebooks (#5915)
+- Explain why a JSON file that isn't a version 4 Jupyter notebook, such as a version 3
+  notebook, can't be formatted, instead of only reporting `'cells'` (#5982)
+- Fix `--diff` output that `patch` and `git apply` reject for files that start with a
+  UTF-8 byte order mark, also in `blackd-format` (#5981)
+- Point the caret in parse errors at the unexpected token instead of one character
+  before it (#5988)
+- Preserve non-ASCII file names in `--diff` headers for files with a different encoding,
+  also in `blackd-format` (#5995)
+- Fix `--diff` patches for CRLF files without a final newline and files with mixed LF
+  and CRLF line endings (#6027)
 
 ### _Blackd_
 
 <!-- Changes to Blackd -->
 
+- Fix `blackd` returning HTTP 400 for valid UTF-8 source with a byte order mark (#5999)
 - Reject non-positive `blackd-format --line-length` values before sending requests
   (#5900)
 - Reject invalid `X-Fast-Or-Safe` header values with HTTP 400 instead of silently
@@ -179,6 +207,8 @@
   invalid JSON (#5934)
 - Report an invalid `blackd-format --url` value, such as a malformed IPv6 literal, as an
   error instead of crashing with a traceback (#5949)
+- Process repeated file paths only once in `blackd-format`, avoiding duplicate diffs and
+  concurrent writes to the same file (#5990)
 
 ### Integrations
 
@@ -188,6 +218,8 @@
   in parentheses, as written by Poetry, such as `black (>=26.1.0,<27.0.0)` (#5953)
 - Treat a major-only `version` input in the GitHub Action, such as `26`, as `~=26.0`
   instead of `==26`, matching `required-version` in `pyproject.toml` (#5959)
+- Vim plugin: use `g:black_target_version` when `:Black` is run without a
+  `target_version` argument (#5991)
 
 ### Documentation
 

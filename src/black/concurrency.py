@@ -100,7 +100,7 @@ def reformat_many(
 
     if workers is None:
         workers_value = os.environ.get("BLACK_NUM_WORKERS")
-        if workers_value is not None:
+        if workers_value:
             try:
                 workers = int(workers_value)
             except ValueError:

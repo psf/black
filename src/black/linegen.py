@@ -2881,13 +2881,23 @@ def remove_await_parens(
             opening_bracket = cast(Leaf, node.children[index].children[0])
             closing_bracket = cast(Leaf, node.children[index].children[-1])
             bracket_contents = node.children[index].children[1]
-            if isinstance(bracket_contents, Node) and (
-                bracket_contents.type != syms.power
-                or bracket_contents.children[0].type == token.AWAIT
-                or any(
-                    isinstance(child, Leaf) and child.type == token.DOUBLESTAR
-                    for child in bracket_contents.children
+            if (
+                isinstance(bracket_contents, Node)
+                and (
+                    bracket_contents.type != syms.power
+                    or bracket_contents.children[0].type == token.AWAIT
+                    or any(
+                        isinstance(child, Leaf) and child.type == token.DOUBLESTAR
+                        for child in bracket_contents.children
+                    )
                 )
+            ) or (
+                # `await (1).real` can't become `await 1.real`, because `1.`
+                # would be read as a float.
+                bracket_contents.type == token.NUMBER
+                and len(node.children) > index + 1
+                and node.children[index + 1].type == syms.trailer
+                and node.children[index + 1].children[0].type == token.DOT
             ):
                 ensure_visible(opening_bracket)
                 ensure_visible(closing_bracket)
@@ -2912,6 +2922,12 @@ def unwrap_subscript_parens(
         inner = atom.children[1]
         first_paren = atom.children[0]
         last_paren = atom.children[-1]
+        if child.type == syms.subscriptlist and (
+            "#" in inner.prefix or "#" in last_paren.prefix
+        ):
+            # Without the invisible parentheses, these comments would end up next to
+            # another item, or between this one and its comma.
+            return
         atom.replace(inner)
         if first_paren.prefix.strip():
             first_inner = first_leaf_of(inner)

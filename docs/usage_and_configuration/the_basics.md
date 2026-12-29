@@ -409,7 +409,7 @@ $ printf 'def broken(:\n' > example.py
 $ black --quiet example.py
 error: cannot parse: example.py:1:11
     def broken(:
-              ^
+               ^
 ParseError: bad input
 ```
 
@@ -427,7 +427,7 @@ src/_black_version.py wasn't modified on disk since last run.
 src/black/__main__.py wasn't modified on disk since last run.
 error: cannot parse: src/black_primer/cli.py:5:6
     mport asyncio
-         ^
+          ^
 ParseError: bad input
 reformatted src/black_primer/lib.py
 reformatted src/blackd/__init__.py
@@ -506,7 +506,7 @@ plus a short summary.
 $ black src/
 error: cannot parse: src/black_primer/cli.py:5:6
     mport asyncio
-         ^
+          ^
 ParseError: bad input
 reformatted src/black_primer/lib.py
 reformatted src/blackd/__init__.py
