@@ -1220,6 +1220,25 @@ class BlackTestCase(BlackBaseTestCase):
         black.lib2to3_parse(py3_only)
         black.lib2to3_parse(py3_only, {TargetVersion.PY36})
 
+    def test_backtracking_restores_parser_on_lookahead_error(self) -> None:
+        from blib2to3.pgen2 import driver, parse, token
+
+        tokens = MagicMock()
+        tokens.__next__.side_effect = RuntimeError("interrupted lookahead")
+        grammar = black.pygram.python_grammar_soft_keywords
+        parser = parse.Parser(grammar)
+        for nested in (False, True):
+            parser.setup(driver.TokenProxy(tokens))
+            parser.is_backtracking = nested
+            stack = parser.stack
+            recorder = parse.Recorder(
+                parser, [grammar.tokens[token.NAME]], ("", (1, 0))
+            )
+            with self.assertRaisesRegex(RuntimeError, "interrupted lookahead"):
+                recorder.add_token(token.NAME, "match")
+            self.assertIs(parser.stack, stack)
+            self.assertIs(parser.is_backtracking, nested)
+
     def test_pgen2_precompiled_push_chains(self) -> None:
         from black.parsing import get_grammars
         from blib2to3.pgen2 import parse as pgen2_parse
