@@ -90,6 +90,9 @@
 
 <!-- Changes to how Black can be configured -->
 
+- Fix stale notebook cache results when switching from a comma-separated cell magic name
+  to separate `--python-cell-magics` options (#6020)
+
 - Remove preview features from the `--enable-unstable-feature` help text and JSON
   schema, while still silently allowing them as no-ops on the CLI (#5818)
 - Add `--show-files` to print the files Black would format, after applying the inclusion
@@ -106,6 +109,8 @@
   (#5903)
 - Fall back to the default cache directory when `BLACK_CACHE_DIR` is set to an empty
   string (#5936)
+- Ignore an empty `BLACK_NUM_WORKERS` environment variable and fall back to the default
+  worker count (#6011)
 - Preserve an LF first line with `--skip-source-first-line` when the rest of the file
   uses CRLF (#6002)
 - Honor `--skip-source-first-line` when formatting a string with `--code` (#5914, #5937)
@@ -150,6 +155,8 @@
 
 <!-- Changes to Black's terminal output and error messages -->
 
+- Show how to install `black[jupyter]` when `--ipynb` needs a missing dependency while
+  formatting a code cell (#6006)
 - Report the original line number in parse errors with `--skip-source-first-line`
   (#5895)
 - Show only changed code cells in `--diff` when reading a Jupyter notebook from standard
