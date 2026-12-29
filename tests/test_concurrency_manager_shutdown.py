@@ -88,6 +88,7 @@ def test_diff_with_one_worker_and_long_tmpdir(tmp_path: Path) -> None:
         cwd=tmp_path,
         capture_output=True,
         text=True,
+        encoding="utf-8",
         timeout=30,
     )
 
@@ -121,8 +122,9 @@ def test_is_tempdir_too_long_for_unix_sockets(monkeypatch: Any) -> None:
 def test_schedule_formatting_long_tempdir_error(
     monkeypatch: Any, tmp_path: Path
 ) -> None:
-    monkeypatch.setattr(sys, "platform", "darwin")
-    monkeypatch.setattr(tempfile, "gettempdir", lambda: "/very/long/temp/dir" * 10)
+    monkeypatch.setattr(
+        concurrency, "_is_tempdir_too_long_for_unix_sockets", lambda: True
+    )
 
     err_messages: list[str] = []
     monkeypatch.setattr(concurrency, "err", lambda msg: err_messages.append(msg))
