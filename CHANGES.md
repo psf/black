@@ -167,6 +167,7 @@
 ### _Blackd_
 
 <!-- Changes to Blackd -->
+
 - Fix `blackd` returning HTTP 400 for valid UTF-8 source with a byte order mark (#5999)
 - Reject non-positive `blackd-format --line-length` values before sending requests
   (#5900)
