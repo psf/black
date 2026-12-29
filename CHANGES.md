@@ -128,6 +128,8 @@
   when using `--exclude` (#5963)
 - Fix `--skip-source-first-line` and blackd's `X-Skip-Source-First-Line` skipping the
   entire input when lines end in a bare carriage return (#5983)
+- Fix Black and `blackd-format` failing to read an encoding declaration in files that
+  use bare carriage returns as line endings (#6033)
 
 ### Packaging
 

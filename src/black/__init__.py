@@ -1785,35 +1785,24 @@ def decode_bytes(
     Use the keyword only encoding_overwrite argument if the bytes are encoded
     differently to their possible encoding magic comment.
     """
-    srcbuf = io.BytesIO(src)
-
-    # Still use detect encoding even if overwrite set because otherwise lines
-    # might be different
-    encoding, lines = tokenize.detect_encoding(srcbuf.readline)
+    # Binary readline() would include the rest of a CR-only file in the
+    # encoding declaration. Only scan the lines detect_encoding requests.
+    lines = (m[0] for m in re.finditer(rb"[^\r\n]*(?:\r\n?|\n|$)", src))
+    encoding, read_lines = tokenize.detect_encoding(lines.__next__)
     if encoding_overwrite is not None:
         encoding = encoding_overwrite
 
-    if not lines:
+    if not read_lines:
         return "", encoding, "\n"
 
-    if lines[0][-2:] == b"\r\n":
-        if b"\r" in lines[0][:-2]:
-            newline = "\r"
-        else:
-            newline = "\r\n"
-    elif lines[0][-1:] == b"\n":
-        if b"\r" in lines[0][:-1]:
-            newline = "\r"
-        else:
-            newline = "\n"
+    if read_lines[0].endswith(b"\r\n"):
+        newline = "\r\n"
+    elif read_lines[0].endswith(b"\r"):
+        newline = "\r"
     else:
-        if b"\r" in lines[0]:
-            newline = "\r"
-        else:
-            newline = "\n"
+        newline = "\n"
 
-    srcbuf.seek(0)
-    with io.TextIOWrapper(srcbuf, encoding) as tiow:
+    with io.TextIOWrapper(io.BytesIO(src), encoding) as tiow:
         return tiow.read(), encoding, newline
 
 
