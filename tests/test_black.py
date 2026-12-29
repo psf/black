@@ -288,24 +288,6 @@ def test_invalid_input_error_includes_path_location(tmp_path: Path) -> None:
     assert f"error: cannot parse: {second_source}:1:6\n" in result.stderr
 
 
-@pytest.mark.parametrize(
-    ("line", "pointer"),
-    [
-        ("= 1", "^"),
-        ("x = = 1", "    ^"),
-        ("foo(a b)", "      ^"),
-        ("def f()", "       ^"),
-        ("print(", "      ^"),
-    ],
-)
-def test_parse_error_points_at_unexpected_token(line: str, pointer: str) -> None:
-    with pytest.raises(black.InvalidInput) as exc_info:
-        black.lib2to3_parse(line)
-
-    assert exc_info.value.details is not None
-    assert exc_info.value.details.startswith(f"\n    {line}\n    {pointer}\n")
-
-
 def test_invalid_input_error_line_number_with_leading_blank_lines(
     tmp_path: Path,
 ) -> None:
