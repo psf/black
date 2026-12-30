@@ -35,6 +35,7 @@ def make_width_table() -> Iterable[tuple[int, int, int]]:
             # characters as single-width is consistent with the heuristics built
             # on top of str.isascii() in the str_width() function in strings.py.
             continue
+
         if start_codepoint < 0:
             start_codepoint = codepoint
             range_width = width
@@ -42,7 +43,9 @@ def make_width_table() -> Iterable[tuple[int, int, int]]:
             yield (start_codepoint, end_codepoint, range_width)
             start_codepoint = codepoint
             range_width = width
+
         end_codepoint = codepoint
+
     if start_codepoint >= 0:
         yield (start_codepoint, end_codepoint, range_width)
 
@@ -59,6 +62,7 @@ WIDTH_TABLE: Final[list[tuple[int, int, int]]] = [
 """)
         for triple in make_width_table():
             f.write(f"    {triple!r},\n")
+
         f.write("]\n")
 
 

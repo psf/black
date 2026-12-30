@@ -50,6 +50,7 @@ def test_reports_failed_files_without_aborting_the_run(
     sources = {tmp_path / f"test_{i}.py" for i in range(25)}
     for src in sources:
         src.write_text("x = 1\n", encoding="utf8")
+
     failing = tmp_path / "failing.py"
 
     def fake_format_file_in_place(
@@ -61,6 +62,7 @@ def test_reports_failed_files_without_aborting_the_run(
     ) -> bool:
         if src == failing:
             raise OSError("no space left on device")
+
         return False
 
     monkeypatch.setattr(concurrency, "format_file_in_place", fake_format_file_in_place)

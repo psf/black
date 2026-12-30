@@ -63,6 +63,7 @@ def jupyter_dependencies_are_installed(*, warn: bool) -> bool:
             'You can fix this by running ``pip install "black[jupyter]"``'
         )
         out(msg)
+
     return installed
 
 
@@ -90,6 +91,7 @@ def validate_cell(src: str, mode: Mode) -> None:
     for line in _get_code_lines(src):
         if not line.startswith("%%"):
             break
+
         if (
             line.split(maxsplit=1)[0][2:]
             not in PYTHON_CELL_MAGICS | mode.python_cell_magics
@@ -120,6 +122,7 @@ def remove_trailing_semicolon(src: str) -> tuple[str, bool]:
     for idx, token in reversed_enumerate(tokens):
         if token.name in TOKENS_TO_IGNORE:
             continue
+
         if token.name == "OP" and token.src == ";":
             # Only strip a semicolon that terminates a statement on the same
             # logical line; a standalone `;` or double `;;` is invalid syntax
@@ -129,15 +132,20 @@ def remove_trailing_semicolon(src: str) -> tuple[str, bool]:
                 prev = tokens[prev_idx]
                 if prev.name in ("UNIMPORTANT_WS", "ESCAPED_NL"):
                     continue
+
                 if prev.name not in TOKENS_INVALID_BEFORE_SEMICOLON and not (
                     prev.name == "OP" and prev.src == ";"
                 ):
                     del tokens[idx]
                     trailing_semicolon = True
+
                 break
+
         break
+
     if not trailing_semicolon:
         return src, False
+
     return tokens_to_src(tokens), True
 
 
@@ -149,12 +157,14 @@ def put_trailing_semicolon_back(src: str, has_trailing_semicolon: bool) -> str:
     """
     if not has_trailing_semicolon:
         return src
+
     from tokenize_rt import reversed_enumerate, src_to_tokens, tokens_to_src
 
     tokens = src_to_tokens(src)
     for idx, token in reversed_enumerate(tokens):
         if token.name in TOKENS_TO_IGNORE:
             continue
+
         tokens[idx] = token._replace(src=token.src + ";")
         break
     else:  # pragma: nocover
@@ -162,6 +172,7 @@ def put_trailing_semicolon_back(src: str, has_trailing_semicolon: bool) -> str:
             "INTERNAL ERROR: Was not able to reinstate trailing semicolon. "
             "Please report a bug on https://github.com/psf/black/issues.  "
         ) from None
+
     return str(tokens_to_src(tokens))
 
 
@@ -212,10 +223,12 @@ def mask_cell(src: str) -> tuple[str, list[Replacement]]:
     restored = transformed
     for replacement in replacements:
         restored = restored.replace(replacement.mask, replacement.src)
+
     if _stripped_lines(restored) != _stripped_lines(src):
         # Multi-line magic, or IPython syntax that wouldn't be put back as written,
         # e.g. `obj?` would become `?obj` and `>>>` prompts would be removed.
         raise NothingChanged
+
     return transformed, replacements
 
 
@@ -224,6 +237,7 @@ def create_token(n_chars: int) -> str:
     assert n_chars > 0
     if n_chars == 1:
         return secrets.choice(string.ascii_letters)
+
     # A four-character bytes literal like b"a" has room for only one hex
     # digit, so a cell with 17 such magics would run out of unique masks.
     if n_chars <= 4:
@@ -231,10 +245,12 @@ def create_token(n_chars: int) -> str:
             secrets.choice(string.ascii_letters + string.digits + "_")
             for _ in range(n_chars - 1)
         )
+
     n_bytes = max(n_chars // 2 - 1, 1)
     token = secrets.token_hex(n_bytes)
     if len(token) + 3 > n_chars:
         token = token[:-1]
+
     # We use a bytestring so that the string does not get interpreted
     # as a docstring.
     return f'b"{token}"'
@@ -261,6 +277,7 @@ def get_token(src: str, magic: str, existing_tokens: Collection[str] = ()) -> st
                 "Please report a bug on https://github.com/psf/black/issues.  "
                 f"The magic might be helpful: {magic}"
             ) from None
+
     return token
 
 
@@ -289,6 +306,7 @@ def replace_cell_magics(src: str) -> tuple[str, list[Replacement]]:
     cell_magic_finder.visit(tree)
     if cell_magic_finder.cell_magic is None:
         return src, replacements
+
     header = cell_magic_finder.cell_magic.header
     mask = get_token(src, header)
     replacements.append(Replacement(mask=mask, src=header))
@@ -326,6 +344,7 @@ def replace_magics(src: str) -> tuple[str, list[Replacement]]:
                     f"Expecting one magic per line, got: {offsets_and_magics}\n"
                     "Please report a bug on https://github.com/psf/black/issues."
                 )
+
             col_offset, magic = (
                 offsets_and_magics[0].col_offset,
                 offsets_and_magics[0].magic,
@@ -336,7 +355,9 @@ def replace_magics(src: str) -> tuple[str, list[Replacement]]:
             # AST column offsets are UTF-8 byte offsets, not character indices.
             prefix = line.encode("utf-8")[:col_offset].decode("utf-8")
             line = prefix + mask
+
         new_srcs.append(line)
+
     return "\n".join(new_srcs), replacements
 
 
@@ -356,7 +377,9 @@ def unmask_cell(src: str, replacements: list[Replacement]) -> str:
     for replacement in replacements:
         if src.count(replacement.mask) != 1:
             raise NothingChanged
+
         src = src.replace(replacement.mask, replacement.src, 1)
+
     if replacements:
         # Formatting can move a mask to where IPython no longer recognises the
         # magic, e.g. into the parentheses around a long right-hand side.
@@ -364,8 +387,10 @@ def unmask_cell(src: str, replacements: list[Replacement]) -> str:
             _, unmasked_replacements = mask_cell(src)
         except SyntaxError:
             raise NothingChanged from None
+
         if [r.src for r in unmasked_replacements] != [r.src for r in replacements]:
             raise NothingChanged
+
     return src
 
 
@@ -403,11 +428,14 @@ def _is_ipython_magic(node: ast.expr) -> TypeGuard[ast.Attribute]:
 def _get_magic_str_args(call: ast.Call, expected_count: int) -> list[str] | None:
     if call.keywords or len(call.args) != expected_count:
         return None
+
     str_args: list[str] = []
     for arg in call.args:
         if not (isinstance(arg, ast.Constant) and isinstance(arg.value, str)):
             return None
+
         str_args.append(arg.value)
+
     return str_args
 
 
@@ -421,6 +449,7 @@ class CellMagic:
     def header(self) -> str:
         if self.params:
             return f"%%{self.name} {self.params}"
+
         return f"%%{self.name}"
 
 
@@ -457,6 +486,7 @@ class CellMagicFinder(ast.NodeVisitor):
             args = _get_magic_str_args(node.value, 3)
             if args is not None:
                 self.cell_magic = CellMagic(name=args[0], params=args[1], body=args[2])
+
         self.generic_visit(node)
 
 
@@ -519,10 +549,12 @@ class MagicFinder(ast.NodeVisitor):
                     src = f"%{args[0]}"
                     if args[1]:
                         src += f" {args[1]}"
+
             if src is not None:
                 self.magics[node.value.lineno].append(
                     OffsetAndMagic(node.value.col_offset, src)
                 )
+
         self.generic_visit(node)
 
     def visit_AnnAssign(self, node: ast.AnnAssign) -> None:
@@ -569,8 +601,10 @@ class MagicFinder(ast.NodeVisitor):
                 args = _get_magic_str_args(node.value, 1)
                 if args is not None:
                     src = f"!!{args[0]}"
+
             if src is not None:
                 self.magics[node.value.lineno].append(
                     OffsetAndMagic(node.value.col_offset, src)
                 )
+
         self.generic_visit(node)

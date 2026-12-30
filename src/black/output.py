@@ -18,7 +18,9 @@ def _out(message: str | None = None, nl: bool = True, **styles: Any) -> None:
     if message is not None:
         if "bold" not in styles:
             styles["bold"] = True
+
         message = style_output(message, **styles)
+
     echo(message, nl=nl, err=True)
 
 
@@ -27,7 +29,9 @@ def _err(message: str | None = None, nl: bool = True, **styles: Any) -> None:
     if message is not None:
         if "fg" not in styles:
             styles["fg"] = "red"
+
         message = style_output(message, **styles)
+
     echo(message, nl=nl, err=True)
 
 
@@ -70,6 +74,7 @@ def _splitlines_no_ff(source: str) -> list[str]:
     result = [match[0] for match in _line_pattern.finditer(source)]
     if result[-1] == "":
         result.pop(-1)
+
     return result
 
 
@@ -91,6 +96,7 @@ def diff(a: str, b: str, a_name: str, b_name: str) -> str:
         else:
             diff_lines.append(line + "\n")
             diff_lines.append("\\ No newline at end of file\n")
+
     return "".join(diff_lines)
 
 
@@ -98,6 +104,7 @@ def color_diff(contents: str) -> str:
     """Inject the ANSI color codes to the diff."""
     if not _color_enabled():
         return contents
+
     lines = contents.split("\n")
     header_end = 0
     for i, line in enumerate(lines):
@@ -123,13 +130,16 @@ def color_diff(contents: str) -> str:
             line = "\033[32m" + line + "\033[0m"  # green, reset
         elif line.startswith("-"):
             line = "\033[31m" + line + "\033[0m"  # red, reset
+
         lines[i] = line + cr
+
     return "\n".join(lines)
 
 
 def style_output(message: str, **styles: Any) -> str:
     if not _color_enabled():
         return message
+
     return style(message, **styles)
 
 
@@ -148,4 +158,5 @@ def dump_to_file(*output: str, ensure_final_newline: bool = True) -> str:
             f.write(lines)
             if ensure_final_newline and lines and lines[-1] != "\n":
                 f.write("\n")
+
     return f.name

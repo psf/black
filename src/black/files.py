@@ -90,6 +90,7 @@ def is_filesystem_root(path: Path) -> bool:
         resolved = path.resolve()
     except (OSError, RuntimeError):
         return False
+
     return resolved == resolved.parent
 
 
@@ -106,6 +107,7 @@ def _find_project_root_cached(srcs: tuple[str, ...]) -> tuple[Path | None, str |
     common_parents = set.intersection(*(set(parents) for parents in src_parents))
     if not common_parents:
         return None, None
+
     common_base = max(common_parents, key=lambda path: path.parts)
 
     for directory in (common_base, *common_base.parents):
@@ -120,6 +122,7 @@ def _find_project_root_cached(srcs: tuple[str, ...]) -> tuple[Path | None, str |
                 pyproject_toml = _load_toml(directory / "pyproject.toml")
             except (OSError, tomllib.TOMLDecodeError, UnicodeDecodeError):
                 return directory, "pyproject.toml"
+
             tool = pyproject_toml.get("tool", {})
             if isinstance(tool, dict) and "black" in tool:
                 return directory, "pyproject.toml"
@@ -158,12 +161,15 @@ def parse_pyproject_toml(path_config: str) -> dict[str, Any]:
     """
     with open(path_config, "rb") as f:
         pyproject_toml = tomllib.load(f)
+
     tool = pyproject_toml.get("tool", {})
     if not isinstance(tool, dict):
         raise ValueError("Config key tool must be a table")
+
     config: dict[str, Any] = tool.get("black", {})
     if not isinstance(config, dict):
         raise ValueError("Config key tool.black must be a table")
+
     config = {k.replace("--", "").replace("-", "_"): v for k, v in config.items()}
 
     if "target_version" not in config:
@@ -187,14 +193,17 @@ def infer_target_version(
     project_metadata = pyproject_toml.get("project", {})
     if not isinstance(project_metadata, dict):
         raise ValueError("Config key project must be a table")
+
     requires_python = project_metadata.get("requires-python", None)
     if requires_python is not None:
         if not isinstance(requires_python, str):
             raise ValueError("Config key project.requires-python must be a string")
+
         try:
             return parse_req_python_version(requires_python)
         except InvalidVersion:
             pass
+
         try:
             return parse_req_python_specifier(requires_python)
         except (InvalidSpecifier, InvalidVersion):
@@ -212,6 +221,7 @@ def parse_req_python_version(requires_python: str) -> list[TargetVersion] | None
     version = Version(requires_python)
     if version.release[0] != 3:
         return None
+
     try:
         return [TargetVersion(version.release[1])]
     except (IndexError, ValueError):
@@ -232,6 +242,7 @@ def parse_req_python_specifier(requires_python: str) -> list[TargetVersion] | No
     compatible_versions: list[str] = list(specifier_set.filter(target_version_map))
     if compatible_versions:
         return [target_version_map[v] for v in compatible_versions]
+
     return None
 
 
@@ -253,6 +264,7 @@ def strip_specifier_set(specifier_set: SpecifierSet) -> SpecifierSet:
             version = Version(s.version)
             if len(version.release) > 2:
                 s = Specifier(f">={version.major}.{version.minor}")
+
             specifiers.append(s)
         else:
             specifiers.append(s)
@@ -277,6 +289,7 @@ def find_user_pyproject_toml() -> Path:
     else:
         config_root = os.environ.get("XDG_CONFIG_HOME") or "~/.config"
         user_config_path = Path(config_root).expanduser() / "black"
+
     return _resolve_or_absolute(user_config_path)
 
 
@@ -285,6 +298,7 @@ def get_gitignore(root: Path | None) -> GitIgnoreSpec:
     """Return a GitIgnoreSpec matching gitignore content if present."""
     if root is None:
         return GitIgnoreSpec.from_lines([])
+
     gitignore = root / ".gitignore"
     lines: list[str] = []
     try:
@@ -293,6 +307,7 @@ def get_gitignore(root: Path | None) -> GitIgnoreSpec:
             # first pattern, which then never matches.
             with gitignore.open(encoding="utf-8-sig") as gf:
                 lines = gf.readlines()
+
         return GitIgnoreSpec.from_lines(lines)
     except (GitIgnorePatternError, UnicodeDecodeError) as e:
         err(f"Could not parse {gitignore}: {e}")
@@ -319,22 +334,30 @@ def resolves_outside_root_or_cannot_stat(
         if os.path.islink(path) or not os.path.lexists(path):
             if report:
                 report.path_ignored(path, f"cannot be read because {e}")
+
             return True
+
         try:
             relative_path = _collapse_parent_dirs(path.absolute().relative_to(root))
         except ValueError:
             relative_path = None
+
         if relative_path is None or relative_path.parts[:1] == ("..",):
             if report:
                 report.path_ignored(path, f"cannot be read because {e}")
+
             return True
+
         return False
+
     try:
         resolved_path.relative_to(root)
     except ValueError:
         if report:
             report.path_ignored(path, f"is a symbolic link that points outside {root}")
+
         return True
+
     return False
 
 
@@ -348,6 +371,7 @@ def _collapse_parent_dirs(relative_path: Path) -> Path:
     collapsed = Path(os.path.normpath(relative_path))
     if collapsed.parts[:1] == ("..",):
         return relative_path
+
     return collapsed
 
 
@@ -367,6 +391,7 @@ def best_effort_relative_path(path: Path, root: Path) -> Path:
     root_parent = next((p for p in path.parents if resolves_to_root(p)), None)
     if root_parent is not None:
         return _collapse_parent_dirs(path.relative_to(root_parent))
+
     # something adversarial, fallback to path guaranteed by precondition
     return _cached_resolve(path).relative_to(root)
 
@@ -387,8 +412,10 @@ def _path_is_ignored(
                 relative_path = relative_path + "/"
         except ValueError:
             break
+
         if pattern.match_file(relative_path):
             return True
+
     return False
 
 
@@ -468,10 +495,12 @@ def gen_python_files(
                     }
                 else:
                     new_gitignore_dict = None
+
                 children = list(child.iterdir())
             except OSError as e:
                 report.path_ignored(child, f"cannot be read because {e}")
                 continue
+
             yield from gen_python_files(
                 children,
                 root,
@@ -490,6 +519,7 @@ def gen_python_files(
                 warn=verbose or not quiet
             ):
                 continue
+
             if include.search(root_relative_path):
                 yield child
 

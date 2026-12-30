@@ -48,18 +48,25 @@ class BlackDClient:
 
         if line_length is not None:
             self.headers["X-Line-Length"] = str(line_length)
+
         if skip_source_first_line:
             self.headers["X-Skip-Source-First-Line"] = "yes"
+
         if skip_string_normalization:
             self.headers["X-Skip-String-Normalization"] = "yes"
+
         if skip_magic_trailing_comma:
             self.headers["X-Skip-Magic-Trailing-Comma"] = "yes"
+
         if preview:
             self.headers["X-Preview"] = "yes"
+
         if fast:
             self.headers["X-Fast-Or-Safe"] = "fast"
+
         if python_variant is not None:
             self.headers["X-Python-Variant"] = python_variant
+
         if diff:
             self.headers["X-Diff"] = "yes"
 
@@ -67,6 +74,7 @@ class BlackDClient:
             for name, value in headers.items():
                 if name.lower() == "content-type":
                     name = "Content-Type"
+
                 self.headers[name] = value
 
     def _wants_diff(self) -> bool:
@@ -90,6 +98,7 @@ class BlackDClient:
                     if self._wants_diff():
                         # Nothing changed, so the diff is empty
                         return ""
+
                     return unformatted_code
                 elif response.status == 200:
                     # Formatting was needed

@@ -161,6 +161,7 @@ class Visitor(Generic[T]):
             name = token.tok_name[node.type]
         else:
             name = str(type_repr(node.type))
+
         # We explicitly branch on whether a visitor exists (instead of
         # using self.visit_default as the default arg to getattr) in order
         # to save needing to create a bound method object and so mypyc can
@@ -435,6 +436,7 @@ def whitespace(leaf: Leaf, *, complex_subscript: bool, mode: Mode) -> str:
     # Power operator hugging
     if t == token.DOUBLESTAR and is_simple_exponentiation(p):
         return NO
+
     prevp = preceding_leaf(leaf)
     if prevp and prevp.type == token.DOUBLESTAR:
         if prevp.parent and is_simple_exponentiation(prevp.parent):
@@ -447,6 +449,7 @@ def make_simple_prefix(nl_count: int, form_feed: bool, empty_line: str = "\n") -
     """Generate a normalized prefix string."""
     if form_feed:
         return (empty_line * (nl_count - 1)) + "\f" + empty_line
+
     return empty_line * nl_count
 
 
@@ -465,6 +468,7 @@ def preceding_leaf(node: LN | None) -> Leaf | None:
                 return None
 
         node = node.parent
+
     return None
 
 
@@ -475,12 +479,16 @@ def prev_siblings_are(node: LN | None, tokens: list[NodeType | None]) -> bool:
     list is anchored at the start of its parent's children."""
     if not tokens:
         return True
+
     if tokens[-1] is None:
         return node is None
+
     if not node:
         return False
+
     if node.type != tokens[-1]:
         return False
+
     return prev_siblings_are(node.prev_sibling, tokens[:-1])
 
 
@@ -502,6 +510,7 @@ def child_towards(ancestor: Node, descendant: LN) -> LN | None:
     node: LN | None = descendant
     while node and node.parent != ancestor:
         node = node.parent
+
     return node
 
 
@@ -544,6 +553,7 @@ def container_of(leaf: Leaf) -> LN:
             break
 
         container = parent
+
     return container
 
 
@@ -551,6 +561,7 @@ def first_leaf_of(node: LN) -> Leaf | None:
     """Returns the first leaf of the node tree."""
     if isinstance(node, Leaf):
         return node
+
     if node.children:
         return first_leaf_of(node.children[0])
     else:
@@ -660,6 +671,7 @@ def is_tuple(node: LN) -> bool:
     """Return True if `node` holds a tuple."""
     if node.type != syms.atom:
         return False
+
     gexp = unwrap_singleton_parenthesis(node)
     if gexp is None or gexp.type != syms.testlist_gexp:
         return False
@@ -681,6 +693,7 @@ def is_tuple_containing_walrus(node: LN) -> bool:
     """Return True if `node` holds a tuple that contains a walrus operator."""
     if node.type != syms.atom:
         return False
+
     gexp = unwrap_singleton_parenthesis(node)
     if gexp is None or gexp.type != syms.testlist_gexp:
         return False
@@ -692,6 +705,7 @@ def is_tuple_containing_star(node: LN) -> bool:
     """Return True if `node` holds a tuple that contains a star operator."""
     if node.type != syms.atom:
         return False
+
     gexp = unwrap_singleton_parenthesis(node)
     if gexp is None or gexp.type != syms.testlist_gexp:
         return False
@@ -703,6 +717,7 @@ def is_generator(node: LN) -> bool:
     """Return True if `node` holds a generator."""
     if node.type != syms.atom:
         return False
+
     gexp = unwrap_singleton_parenthesis(node)
     if gexp is None or gexp.type != syms.testlist_gexp:
         return False
@@ -732,9 +747,11 @@ def is_one_sequence_between(
         if leaves[left] is opening:
             _opening_index = left
             break
+
         if leaves[right] is opening:
             _opening_index = right
             break
+
         left += 1
         right -= 1
 
@@ -803,6 +820,7 @@ def is_simple_decorator_expression(node: LN) -> bool:
     """
     if node.type == token.NAME:
         return True
+
     if node.type == syms.power:
         if node.children:
             return (
@@ -813,6 +831,7 @@ def is_simple_decorator_expression(node: LN) -> bool:
                     or is_simple_decorator_trailer(node.children[-1], last=True)
                 )
             )
+
     return False
 
 
@@ -897,6 +916,7 @@ def is_stub_suite(node: Node) -> bool:
     if node.parent is not None:
         if not is_parent_function_or_class(node):
             return False
+
         # A header left as is (`# fmt: skip`, or outside `--line-ranges`) has become
         # a STANDALONE_COMMENT, so the suite no longer follows the colon and the
         # body can't be joined onto the header line.
@@ -1127,9 +1147,12 @@ def get_annotation_type(leaf: Leaf) -> Literal["return", "param", None]:
     while ancestor is not None:
         if ancestor.prev_sibling and ancestor.prev_sibling.type == token.RARROW:
             return "return"
+
         if ancestor.parent and ancestor.parent.type == syms.tname:
             return "param"
+
         ancestor = ancestor.parent
+
     return None
 
 
@@ -1164,6 +1187,7 @@ def furthest_ancestor_with_last_leaf(leaf: Leaf) -> LN:
     node: LN = leaf
     while node.parent and node.parent.children and node is node.parent.children[-1]:
         node = node.parent
+
     return node
 
 
@@ -1173,6 +1197,7 @@ def has_sibling_with_type(node: LN, type: int) -> bool:
     while sibling is not None:
         if sibling.type == type:
             return True
+
         sibling = sibling.prev_sibling
 
     # Check next siblings
@@ -1180,6 +1205,7 @@ def has_sibling_with_type(node: LN, type: int) -> bool:
     while sibling is not None:
         if sibling.type == type:
             return True
+
         sibling = sibling.next_sibling
 
     return False

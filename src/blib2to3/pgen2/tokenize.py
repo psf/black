@@ -214,6 +214,7 @@ def tokenize(source: str, grammar: Grammar | None = None) -> Iterator[TokenInfo]
                     if lazy_stashed_nls:
                         yield from lazy_stashed_nls
                         lazy_stashed_nls.clear()
+
                     lazy_stashed = None
 
                 if stmt_start and token_str == "lazy":
@@ -246,6 +247,7 @@ def tokenize(source: str, grammar: Grammar | None = None) -> Iterator[TokenInfo]
                         (token.end_line, token.end_col),
                         source_line,
                     )
+
                 prev_token = token
                 stmt_start = False
                 continue
@@ -273,6 +275,7 @@ def tokenize(source: str, grammar: Grammar | None = None) -> Iterator[TokenInfo]
                     ))
                     prev_token = token
                     continue
+
                 stashed_token, stashed_str, stashed_line = lazy_stashed
                 yield (
                     NAME,
@@ -284,6 +287,7 @@ def tokenize(source: str, grammar: Grammar | None = None) -> Iterator[TokenInfo]
                 if lazy_stashed_nls:
                     yield from lazy_stashed_nls
                     lazy_stashed_nls.clear()
+
                 lazy_stashed = None
 
             if ttype is tt_op and token_str == "...":
@@ -303,6 +307,7 @@ def tokenize(source: str, grammar: Grammar | None = None) -> Iterator[TokenInfo]
                 token_type = TOKEN_TYPE_MAP.get(ttype)
                 if token_type is None:
                     raise ValueError(f"Unknown token type: {ttype!r}")
+
                 yield (
                     token_type,
                     token_str,
@@ -310,6 +315,7 @@ def tokenize(source: str, grammar: Grammar | None = None) -> Iterator[TokenInfo]
                     (token.end_line, token.end_col),
                     source_line,
                 )
+
             prev_token = token
 
             if ttype in _STMT_START_TOKENS or (

@@ -41,6 +41,7 @@ def determine_version_specifier() -> str:
             flush=True,
         )
         sys.exit(1)
+
     if USE_PYPROJECT:
         return read_version_specifier_from_pyproject()
     elif VERSION and VERSION[0] in "0123456789":
@@ -66,16 +67,19 @@ def read_version_specifier_from_pyproject() -> str:
         version = str(version).strip()
         if not version:
             return ""
+
         # If bare version number or major version is provided, format accordingly:
         if version[0] in "0123456789":
             if "." in version:
                 version = f"=={version}"
             else:
                 version = f"~={version}.0"
+
         # Accept only version specifiers, as for the dependency arrays below, so
         # this can't turn into a direct reference that installs something else.
         if m := BLACK_VERSION_RE.match(f"black{version}"):
             return m.group(1).strip()
+
         print(
             "::error::Invalid 'required-version' in pyproject.toml: expected a"
             " version or version specifier, for example '26.1.0' or '>=26,<27'.",
@@ -105,10 +109,12 @@ def read_version_specifier_from_pyproject() -> str:
 def find_black_version_in_array(array: object) -> str | None:
     if not isinstance(array, list):
         return None
+
     try:
         for item in array:
             if not isinstance(item, str):
                 continue
+
             # Rudimentary PEP 508 parsing.
             item = item.split(";")[0]
             item = EXTRAS_RE.sub("", item).strip()
@@ -116,6 +122,7 @@ def find_black_version_in_array(array: object) -> str | None:
             name, paren, specifier = item.partition("(")
             if paren and specifier.endswith(")"):
                 item = (name + specifier.removesuffix(")")).strip()
+
             if item == "black":
                 print(
                     "::error::Version specifier missing for 'black' dependency in "
@@ -139,6 +146,7 @@ if JUPYTER:
     extra_deps = "[colorama,jupyter]"
 else:
     extra_deps = "[colorama]"
+
 if version_specifier:
     req = f"black{extra_deps}{version_specifier}"
 else:
@@ -148,9 +156,11 @@ else:
             if line.startswith("describe-name: "):
                 describe_name = line[len("describe-name: ") :].rstrip()
                 break
+
     if not describe_name:
         print("::error::Failed to detect action version.", file=sys.stderr, flush=True)
         sys.exit(1)
+
     # expected format is one of:
     # - 23.1.0
     # - 23.1.0-51-g448bba7
@@ -164,6 +174,7 @@ else:
     else:
         # the action's commit does not match any tag, install from the local git repo
         req = f".{extra_deps}"
+
 print(f"Installing {req}...", flush=True)
 pip_proc = run(
     [str(ENV_BIN / "python"), "-m", "pip", "install", req],
@@ -176,7 +187,6 @@ if pip_proc.returncode:
     print(pip_proc.stdout)
     print("::error::Failed to install Black.", file=sys.stderr, flush=True)
     sys.exit(pip_proc.returncode)
-
 
 base_cmd = [str(ENV_BIN / "black")]
 if BLACK_ARGS:
@@ -194,6 +204,7 @@ else:
         stderr=STDOUT,
         encoding="utf-8",
     )
+
 shutil.rmtree(ENV_PATH, ignore_errors=True)
 
 # Write output to file if specified
@@ -201,6 +212,7 @@ if OUTPUT_FILE:
     try:
         with open(OUTPUT_FILE, "w", encoding="utf-8") as f:
             f.write(proc.stdout)
+
         print(f"Black output written to {OUTPUT_FILE}")
     except Exception as e:
         print(f"::error::Failed to write output to {OUTPUT_FILE}: {e}", file=sys.stderr)

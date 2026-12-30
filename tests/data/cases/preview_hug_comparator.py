@@ -67,7 +67,6 @@ if (
     continue
 
 # output
-
 # Regression test for https://github.com/psf/black/issues/4514
 # Black used to split between a variable and its comparator (`if t / not in`)
 # whenever the RHS was a bracketed expression that had to break. With the fix,
@@ -149,6 +148,7 @@ if (
     + PatternShapes[j].shapethickness
 ):
     continue
+
 if (
     str_width(line_to_string(line)) - str_width(tail) - str_width(tail)
     <= self.line_length()

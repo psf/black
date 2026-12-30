@@ -63,9 +63,11 @@ def get_grammars(target_versions: set[TargetVersion]) -> list[Grammar]:
     ) and not supports_feature(target_versions, Feature.PATTERN_MATCHING):
         # Python 3.7-3.9
         grammars.append(pygram.python_grammar_async_keywords)
+
     if not supports_feature(target_versions, Feature.ASYNC_KEYWORDS):
         # Python 3.0-3.6
         grammars.append(pygram.python_grammar)
+
     if any(Feature.PATTERN_MATCHING in VERSION_TO_FEATURES[v] for v in target_versions):
         # Python 3.10+
         grammars.append(pygram.python_grammar_soft_keywords)
@@ -104,6 +106,7 @@ def lib2to3_parse(
                 faulty_line = lines[lineno - 1]
             except IndexError:
                 faulty_line = "<line number missing in source>"
+
             context = f"cannot parse{tv_str}"
             details = "\n".join((
                 "",
@@ -123,6 +126,7 @@ def lib2to3_parse(
                 faulty_line = lines[lineno - 1]
             except IndexError:
                 faulty_line = "<line number missing in source>"
+
             context = f"cannot parse{tv_str}"
             details = "\n".join((
                 "",
@@ -143,6 +147,7 @@ def lib2to3_parse(
 
     if isinstance(result, Leaf):
         result = Node(syms.file_input, [result])
+
     return result
 
 
@@ -287,6 +292,7 @@ def _stringify_ast(
                 normalized = value.rstrip()
             else:
                 normalized = value
+
             lines.append(f"{field_indent}{normalized!r},  # {value.__class__.__name__}")
 
     lines.append(f"{indent})  # /{node.__class__.__name__}")

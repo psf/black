@@ -112,6 +112,7 @@ class Grammar:
             dir=os.path.dirname(filename), delete=False
         ) as f:
             pickle.dump(d, f, pickle.HIGHEST_PROTOCOL)
+
         os.replace(f.name, filename)
 
     def _update(self, attrs: dict[str, Any]) -> None:
@@ -122,6 +123,7 @@ class Grammar:
         """Load the grammar tables from a pickle file."""
         with open(filename, "rb") as f:
             d = pickle.load(f)
+
         self._update(d)
 
     def loads(self, pkl: bytes) -> None:
@@ -143,6 +145,7 @@ class Grammar:
             "symbol2label",
         ):
             setattr(new, dict_attr, getattr(self, dict_attr).copy())
+
         new.labels = self.labels[:]
         new.states = self.states[:]
         new.start = self.start

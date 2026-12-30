@@ -129,6 +129,7 @@ class BracketTracker:
                     "Unable to match a closing bracket to the following opening"
                     f" bracket: {leaf}"
                 ) from e
+
             leaf.opening_bracket = opening_bracket
             if not leaf.value:
                 self.invisible.append(leaf)
@@ -411,8 +412,10 @@ def _top_level_leaves(children: Iterable[LN]) -> Iterator[Leaf]:
         if isinstance(child, Leaf):
             yield child
             continue
+
         if not child.children:
             continue
+
         first = child.children[0]
         last = child.children[-1]
         if (
@@ -440,6 +443,7 @@ def get_leaves_inside_matching_brackets(leaves: Sequence[Leaf]) -> set[LeafID]:
         )
     except StopIteration:
         return set()
+
     # Each open bracket collects the ids of the leaves at its own nesting level.
     # When the matching closing bracket is reached the pair is confirmed as inside
     # matching brackets, so those ids are kept (the ids of any nested pair are
@@ -462,4 +466,5 @@ def get_leaves_inside_matching_brackets(leaves: Sequence[Leaf]) -> set[LeafID]:
                 break
         elif bracket_stack:
             bracket_stack[-1][1].append(id(leaf))
+
     return ids

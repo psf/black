@@ -171,6 +171,7 @@ class StringTransformer(ABC):
                 raise CannotTransform(
                     "StringTransformer failed while attempting to transform string."
                 ) from cant_transform
+
             line = line_result.ok()
             yield line
 
@@ -306,9 +307,11 @@ class StringMerger(StringTransformer, CustomSplitMapMixin):
                 while is_valid_index(i):
                     if LL[i].type != token.STRING:
                         break
+
                     if line.comments_after(LL[i]):
                         contains_comment = True
                         break
+
                     i += 1
 
                 if not contains_comment and not is_part_of_annotation(leaf):
@@ -432,6 +435,7 @@ class StringMerger(StringTransformer, CustomSplitMapMixin):
             vresult = self._validate_msg(line, string_idx)
             if isinstance(vresult, Err):
                 continue
+
             merged_string_idx_dict[string_idx] = self._merge_one_string_group(
                 LL, string_idx, is_valid_index
             )
@@ -455,6 +459,7 @@ class StringMerger(StringTransformer, CustomSplitMapMixin):
                 if pending:
                     append_leaves(new_line, line, pending)
                     pending = []
+
                 previous_merged_string_idx = i
                 previous_merged_num_of_strings, string_leaf = merged_string_idx_dict[i]
                 new_line.append(string_leaf)
@@ -466,6 +471,7 @@ class StringMerger(StringTransformer, CustomSplitMapMixin):
             ):
                 for comment_leaf in line.comments_after(leaf):
                     new_line.append(comment_leaf, preformatted=True)
+
                 continue
 
             pending.append(leaf)
@@ -536,6 +542,7 @@ class StringMerger(StringTransformer, CustomSplitMapMixin):
                 # Escaping quotes would change a raw string's value. Validation
                 # ensures all raw substrings already use the same delimiter.
                 return naked_string
+
             naked_string = re.sub(
                 "(" + RE_EVEN_BACKSLASHES + ")" + QUOTE, r"\1\\" + QUOTE, naked_string
             )
@@ -629,6 +636,7 @@ class StringMerger(StringTransformer, CustomSplitMapMixin):
                 first_child_idx = LL[string_idx].remove()
                 for idx in range(string_idx + 1, non_string_idx):
                     LL[idx].remove()
+
                 if first_child_idx is not None:
                     atom_node.insert_child(first_child_idx, string_leaf)
             else:
@@ -697,6 +705,7 @@ class StringMerger(StringTransformer, CustomSplitMapMixin):
                 # comments.
                 if leaf.type == token.COMMA and id(leaf) in line.comments:
                     num_of_inline_string_comments += 1
+
                 break
 
             if has_triple_quotes(leaf.value):
@@ -706,6 +715,7 @@ class StringMerger(StringTransformer, CustomSplitMapMixin):
             prefix = get_string_prefix(leaf.value).lower()
             if "r" in prefix and leaf.value[-1] != QUOTE:
                 return TErr("Cannot merge raw strings with different quote types.")
+
             if "r" in prefix and "f" in prefix:
                 return TErr("Cannot merge raw f-strings.")
 
@@ -759,8 +769,10 @@ class StringMerger(StringTransformer, CustomSplitMapMixin):
                         "Cannot merge strings when a pragma comment follows"
                         " the string group."
                     )
+
             if next_leaf.type not in CLOSING_BRACKETS:
                 break
+
             next_idx += 1
 
         if num_of_inline_string_comments > 1:
@@ -819,6 +831,7 @@ class StringParenStripper(StringTransformer, CustomSplitMapMixin):
             idx += 1
             if idx >= len(LL):
                 break
+
             leaf = LL[idx]
 
             # Should be a string...
@@ -941,6 +954,7 @@ class StringParenStripper(StringTransformer, CustomSplitMapMixin):
 
         if string_indices:
             return Ok(string_indices)
+
         return TErr("This line has no strings wrapped in parens.")
 
     def do_transform(
@@ -960,6 +974,7 @@ class StringParenStripper(StringTransformer, CustomSplitMapMixin):
                     # to them.
                     should_transform = False
                     break
+
             if should_transform:
                 string_and_rpar_indices.extend((string_idx, rpar_idx))
 
@@ -1052,9 +1067,11 @@ class BaseStringSplitter(StringTransformer, CustomSplitMapMixin):
             if c == "\\":
                 previous_was_unescaped_backslash = not previous_was_unescaped_backslash
                 continue
+
             if not previous_was_unescaped_backslash or c != "N":
                 previous_was_unescaped_backslash = False
                 continue
+
             previous_was_unescaped_backslash = False
 
             begin = idx - 1  # the position of backslash before \N{...}
@@ -1066,6 +1083,7 @@ class BaseStringSplitter(StringTransformer, CustomSplitMapMixin):
                 # malformed nameescape expression?
                 # should have been detected by AST parsing earlier...
                 raise RuntimeError(f"{self.__class__.__name__} LOGIC ERROR!")
+
             yield begin, end
 
     def _iter_fexpr_slices(self, string: str) -> Iterator[tuple[Index, Index]]:
@@ -1078,6 +1096,7 @@ class BaseStringSplitter(StringTransformer, CustomSplitMapMixin):
         prefix = get_string_prefix(string).lower()
         if "f" not in prefix and "t" not in prefix:
             return
+
         yield from iter_fexpr_spans(string)
 
     def _get_illegal_split_indices(
@@ -1089,9 +1108,11 @@ class BaseStringSplitter(StringTransformer, CustomSplitMapMixin):
         # caller already knows the string cannot contain a named escape.
         if has_named_escape:
             iterators.append(self._iter_nameescape_slices(string))
+
         for it in iterators:
             for begin, end in it:
                 illegal_indices.update(range(begin, end))
+
         return illegal_indices
 
     def _is_valid_split_index(
@@ -1368,6 +1389,7 @@ class BaseStringSplitter(StringTransformer, CustomSplitMapMixin):
                 assert parent is not None  # For type checkers.
                 prev_sibling = parent.prev_sibling
                 next_sibling = parent.next_sibling
+
             if (not prev_sibling or prev_sibling.type == token.COMMA) and (
                 not next_sibling or next_sibling.type == token.COMMA
             ):
@@ -1391,6 +1413,7 @@ def iter_fexpr_spans(s: str) -> Iterator[tuple[int, int]]:
             if not stack and i + 1 < len(s) and s[i + 1] == "{":
                 i += 2
                 continue
+
             stack.append(i)
             i += 1
             continue
@@ -1399,10 +1422,12 @@ def iter_fexpr_spans(s: str) -> Iterator[tuple[int, int]]:
             if not stack:
                 i += 1
                 continue
+
             j = stack.pop()
             # we've made it back out of the expression! yield the span
             if not stack:
                 yield (j, i + 1)
+
             i += 1
             continue
 
@@ -1414,12 +1439,15 @@ def iter_fexpr_spans(s: str) -> Iterator[tuple[int, int]]:
                 delim = s[i : i + 3]
             elif s[i] in ("'", '"'):
                 delim = s[i]
+
             if delim:
                 i += len(delim)
                 while i < len(s) and s[i : i + len(delim)] != delim:
                     i += 1
+
                 i += len(delim)
                 continue
+
         i += 1
 
 
@@ -1447,6 +1475,7 @@ def _toggle_fexpr_quotes(fstring: str, old_quote: str) -> str:
         parts.append(fstring[previous_index:start])
         parts.append(fstring[start:end].replace(old_quote, new_quote))
         previous_index = end
+
     parts.append(fstring[previous_index:])
     return "".join(parts)
 
@@ -1521,6 +1550,7 @@ class StringSplitter(BaseStringSplitter, CustomSplitMapMixin):
             and str(LL[idx]) + str(LL[idx + 1]) == "not in"
         ):
             idx += 2
+
         # Else the first leaf MAY be a string operator symbol or the 'in' keyword...
         elif is_valid_index(idx) and (
             LL[idx].type in self.STRING_OPERATORS
@@ -1781,6 +1811,7 @@ class StringSplitter(BaseStringSplitter, CustomSplitMapMixin):
                 last_line.append(rest_leaf)
                 append_leaves(last_line, line, LL[string_idx + 1 :])
                 yield Ok(last_line)
+
             # Otherwise, place the last substring on one line and everything
             # else on a line below that...
             else:
@@ -1790,6 +1821,7 @@ class StringSplitter(BaseStringSplitter, CustomSplitMapMixin):
                 non_string_line = line.clone()
                 append_leaves(non_string_line, line, LL[string_idx + 1 :])
                 yield Ok(non_string_line)
+
         # Else the target string was the last leaf...
         else:
             last_line.append(rest_leaf)
@@ -1896,6 +1928,7 @@ class StringSplitter(BaseStringSplitter, CustomSplitMapMixin):
             prefix_leaf = Leaf(LL[i].type, str(LL[i]).strip())
             string_op_leaves.append(prefix_leaf)
             i += 1
+
         return string_op_leaves
 
 
@@ -2041,6 +2074,7 @@ class StringParenWrapper(BaseStringSplitter, CustomSplitMapMixin):
                             " resultant line would still be over the specified line"
                             " length and can't be split further by StringSplitter."
                         )
+
             return Ok([string_idx])
 
         return TErr("This line does not contain any non-atomic strings.")
@@ -2235,6 +2269,7 @@ class StringParenWrapper(BaseStringSplitter, CustomSplitMapMixin):
         for i, leaf in enumerate(LL):
             if leaf.type not in MATH_OPERATORS or leaf.type == token.TILDE:
                 continue
+
             if parent_type(leaf) not in {
                 syms.arith_expr,
                 syms.term,
@@ -2249,8 +2284,10 @@ class StringParenWrapper(BaseStringSplitter, CustomSplitMapMixin):
             idx = i + 1
             if is_valid_index(idx) and is_empty_lpar(LL[idx]):
                 idx += 1
+
             if not is_valid_index(idx) or LL[idx].type != token.STRING:
                 continue
+
             operand_end = self._binary_operand_end(LL, idx)
             if is_valid_index(operand_end):
                 if (
@@ -2260,6 +2297,7 @@ class StringParenWrapper(BaseStringSplitter, CustomSplitMapMixin):
                     # Split enclosing calls/collections before wrapping a middle
                     # operand, and leave other trailers to existing matchers.
                     continue
+
             if not isinstance(self._validate(line, idx), Err):
                 return idx
 
@@ -2271,11 +2309,14 @@ class StringParenWrapper(BaseStringSplitter, CustomSplitMapMixin):
         idx = string_idx
         while idx + 1 < len(LL) and LL[idx + 1].type == token.STRING:
             idx += 1
+
         trailer_idx = idx + 1
         while trailer_idx < len(LL) and is_empty_par(LL[trailer_idx]):
             trailer_idx += 1
+
         if trailer_idx < len(LL) and LL[trailer_idx].type == token.PERCENT:
             return trailer_idx
+
         return StringParser().parse(LL, idx)
 
     @staticmethod
@@ -2373,6 +2414,7 @@ class StringParenWrapper(BaseStringSplitter, CustomSplitMapMixin):
                 if isinstance(last_result, Err):
                     yield last_result
                     return
+
                 append_leaves(last_result.ok(), line, LL[operand_end:])
                 yield last_result
                 return
@@ -2383,6 +2425,7 @@ class StringParenWrapper(BaseStringSplitter, CustomSplitMapMixin):
         ends_with_comma = False
         if LL[comma_idx].type == token.COMMA:
             ends_with_comma = True
+
         return_annotation_arrow_idx = (
             string_idx - 2 if is_empty_lpar(LL[string_idx - 1]) else string_idx - 1
         )
@@ -2418,6 +2461,7 @@ class StringParenWrapper(BaseStringSplitter, CustomSplitMapMixin):
             replace_child(LL[string_idx - 1], lpar_leaf)
         else:
             insert_str_child(lpar_leaf)
+
         first_line.append(lpar_leaf)
 
         # We throw inline comments that were originally to the right of the
@@ -2449,6 +2493,7 @@ class StringParenWrapper(BaseStringSplitter, CustomSplitMapMixin):
             right_leaves = LL[string_idx + 1 :]
             if ends_with_comma:
                 right_leaves.pop()
+
             if ends_with_return_annotation:
                 right_leaves.pop()
 
@@ -2490,6 +2535,7 @@ class StringParenWrapper(BaseStringSplitter, CustomSplitMapMixin):
             replace_child(old_rpar_leaf, new_rpar_leaf)
         else:
             insert_str_child(new_rpar_leaf)
+
         last_line.append(new_rpar_leaf)
 
         # If the target string ended with a comma, we place this comma to the
@@ -2498,6 +2544,7 @@ class StringParenWrapper(BaseStringSplitter, CustomSplitMapMixin):
             comma_leaf = Leaf(token.COMMA, ",")
             replace_child(LL[comma_idx], comma_leaf)
             last_line.append(comma_leaf)
+
         if ends_with_return_annotation:
             append_leaves(last_line, line, [LL[-1]])
 
@@ -2596,6 +2643,7 @@ class StringParser:
         idx = string_idx + 1
         while idx < len(leaves) and self._next_state(leaves[idx]):
             idx += 1
+
         return idx
 
     def _next_state(self, leaf: Leaf) -> bool:
@@ -2628,6 +2676,7 @@ class StringParser:
                 self._unmatched_lpars -= 1
                 if self._unmatched_lpars == 0:
                     self._state = self.RPAR
+
         # Otherwise, we use a lookup table to determine the next state.
         else:
             # If the lookup table matches the current state to the next
@@ -2639,6 +2688,7 @@ class StringParser:
                 # default.
                 if (current_state, self.DEFAULT_TOKEN) in self._goto:
                     self._state = self._goto[current_state, self.DEFAULT_TOKEN]
+
                 # If no default has been assigned, then this parser has a logic
                 # error.
                 else:

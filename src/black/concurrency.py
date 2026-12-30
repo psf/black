@@ -68,6 +68,7 @@ def shutdown(loop: asyncio.AbstractEventLoop) -> None:
 
         for task in to_cancel:
             task.cancel()
+
         loop.run_until_complete(asyncio.gather(*to_cancel, return_exceptions=True))
     finally:
         # `concurrent.futures.Future` objects cannot be cancelled once they
@@ -82,6 +83,7 @@ def cap_process_pool_workers(workers: int) -> int:
     if sys.platform == "win32":
         # Work around https://bugs.python.org/issue26903
         workers = min(workers, 60)
+
     return workers
 
 
@@ -110,6 +112,7 @@ def reformat_many(
                     f"{workers_value!r} is not a valid integer",
                     param_hint="BLACK_NUM_WORKERS",
                 ) from None
+
             if workers < 1:
                 raise click.BadParameter(
                     f"{workers_value!r} is not in the range x>=1",
@@ -117,6 +120,7 @@ def reformat_many(
                 )
         else:
             workers = os.cpu_count() or 1
+
     workers = cap_process_pool_workers(workers)
     if getattr(sys, "frozen", False):
         # In frozen builds (e.g. PyInstaller), avoid spawning worker processes (i.e.
@@ -160,6 +164,7 @@ def reformat_many(
             shutdown(loop)
         finally:
             asyncio.set_event_loop(None)
+
         if executor is not None:
             executor.shutdown()
 
@@ -202,10 +207,12 @@ async def schedule_formatting(
         cache = Cache.read(mode)
     else:
         cache = Cache.read(mode, cache_dir)
+
     if cache is not None:
         sources, cached = cache.filtered_cached(sources)
         for src in sorted(cached):
             report.done(src, Changed.CACHED)
+
     if not sources:
         return
 
@@ -253,6 +260,7 @@ async def schedule_formatting(
         except NotImplementedError:
             # There are no good alternatives for these on Windows.
             pass
+
         # `asyncio.wait(..., return_when=FIRST_COMPLETED)` in a tight loop is
         # quadratic in the number of files: every call re-registers completion
         # callbacks on all pending tasks, so 10x the files means ~100x that
@@ -262,6 +270,7 @@ async def schedule_formatting(
         finished: asyncio.Queue[asyncio.Future[Any]] = asyncio.Queue()
         for task in pending:
             task.add_done_callback(finished.put_nowait)
+
         while pending:
             task = await finished.get()
             pending.discard(task)
@@ -271,6 +280,7 @@ async def schedule_formatting(
             elif exc := task.exception():
                 if report.verbose:
                     traceback.print_exception(type(exc), exc, exc.__traceback__)
+
                 report.failed(src, exc, line_offset=int(mode.skip_source_first_line))
             else:
                 changed = Changed.YES if task.result() else Changed.NO
@@ -284,9 +294,12 @@ async def schedule_formatting(
                 )
                 if write_back is WriteBack.YES or can_cache_unmodified:
                     sources_to_cache.append(src)
+
                 report.done(src, changed)
+
         if sources_to_cache and not no_cache and cache is not None:
             cache.write(sources_to_cache)
+
         if cancelled:
             await asyncio.gather(*cancelled, return_exceptions=True)
             # Some files were never formatted, so don't report the run as a success.

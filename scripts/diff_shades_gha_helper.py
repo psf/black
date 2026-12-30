@@ -53,6 +53,7 @@ def set_output(name: str, value: str) -> None:
             command = f"{name}<<{value}"
         else:
             command = f"{name}={value}"
+
         with open(os.environ["GITHUB_OUTPUT"], "a") as f:
             print(command, file=f)
 
@@ -63,7 +64,9 @@ def http_get(url: str, *, is_json: bool = True, **kwargs: Any) -> Any:
     if "github" in url:
         if GH_API_TOKEN:
             headers["Authorization"] = f"token {GH_API_TOKEN}"
+
         headers["Accept"] = "application/vnd.github.v3+json"
+
     kwargs["headers"] = headers
 
     r = http.request("GET", url, **kwargs)
@@ -71,6 +74,7 @@ def http_get(url: str, *, is_json: bool = True, **kwargs: Any) -> Any:
         data = json.loads(r.data.decode("utf-8"))
     else:
         data = r.data
+
     print(f"[INFO]: issued GET request for {r.geturl()}")
     if not (200 <= r.status < 300):
         pprint.pprint(dict(r.info()))

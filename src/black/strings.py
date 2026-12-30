@@ -71,6 +71,7 @@ def lines_with_leading_tabs_expanded(s: str) -> list[str]:
             prefix_length = len(line) - len(stripped_line)
             prefix = line[:prefix_length].expandtabs(4)
             lines.append(prefix + stripped_line)
+
     return lines
 
 
@@ -84,6 +85,7 @@ def fix_multiline_docstring(docstring: str, prefix: str) -> str:
         # Reindentation changes doctest's eight-column tab stops, even when
         # the tab characters themselves are left untouched.
         return docstring
+
     lines = lines_with_leading_tabs_expanded(docstring)
 
     # Determine minimum indentation (first line doesn't count):
@@ -92,6 +94,7 @@ def fix_multiline_docstring(docstring: str, prefix: str) -> str:
         stripped = line.lstrip()
         if stripped:
             indent = min(indent, len(line) - len(stripped))
+
     # Remove indentation (first line is special):
     trimmed = [lines[0].lstrip() if has_doctest else lines[0].strip()]
     if indent < sys.maxsize:
@@ -100,10 +103,12 @@ def fix_multiline_docstring(docstring: str, prefix: str) -> str:
             stripped_line = line[indent:]
             if not has_doctest:
                 stripped_line = stripped_line.rstrip()
+
             if stripped_line or i == last_line_idx:
                 trimmed.append(prefix + stripped_line)
             else:
                 trimmed.append("")
+
     return "\n".join(trimmed)
 
 
@@ -123,6 +128,7 @@ def get_string_prefix(string: str) -> str:
             prefix.append(char)
         else:
             break
+
     return "".join(prefix)
 
 
@@ -175,9 +181,11 @@ def normalize_string_prefix(s: str, mode: Mode) -> str:
 
     if Preview.normalize_tstring_prefix in mode:
         new_prefix = new_prefix.replace("T", "t")
+
     # Python syntax guarantees max 2 prefixes and that one of them is "r"
     if len(new_prefix) == 2 and new_prefix[0].lower() != "r":
         new_prefix = new_prefix[::-1]
+
     return f"{new_prefix}{match.group(2)}"
 
 
@@ -221,17 +229,21 @@ def _split_interpolated_body(
             if tok.type == TokenType.lbrace:
                 if depth == 0:
                     start = tok.start_index
+
                 depth += 1
             elif tok.type == TokenType.rbrace:
                 depth -= 1
                 if depth < 0:
                     return None
+
                 if depth == 0:
                     if start < body_start or tok.end_index > body_end:
                         return None
+
                     spans.append((start, tok.end_index))
     except pytokens.TokenizeError:
         return None
+
     if depth != 0:
         return None
 
@@ -242,6 +254,7 @@ def _split_interpolated_body(
         literals.append(s[cursor:span_start])
         fields.append(s[span_start:span_end])
         cursor = span_end
+
     literals.append(s[cursor:body_end])
     return literals, fields
 
@@ -251,6 +264,7 @@ def _join_interpolated_body(literals: list[str], fields: list[str]) -> str:
     for field, literal in zip(fields, literals[1:], strict=True):
         parts.append(field)
         parts.append(literal)
+
     return "".join(parts)
 
 
@@ -272,6 +286,7 @@ def normalize_string_quotes(s: str) -> str:
     else:
         orig_quote = "'"
         new_quote = '"'
+
     first_quote_pos = s.find(orig_quote)
     assert first_quote_pos != -1, f"INTERNAL ERROR: Malformed string {s!r}"
 
@@ -302,6 +317,7 @@ def normalize_string_quotes(s: str) -> str:
         split = _split_interpolated_body(s, body_start, body_end)
         if split is None:
             return s
+
         literals, fields = split
         # Remove unnecessary escapes only in literal segments; never modify
         # replacement fields.
@@ -334,12 +350,14 @@ def normalize_string_quotes(s: str) -> str:
             # Consider the string without unnecessary escapes as the original
             body = new_body
             s = f"{prefix}{orig_quote}{body}{orig_quote}"
+
         new_body = sub_twice(escaped_orig_quote, rf"\1\2{orig_quote}", new_body)
         new_body = sub_twice(unescaped_new_quote, rf"\1\\{new_quote}", new_body)
 
     if new_quote == '"""' and _ends_with_unescaped_quote(new_body):
         # edge case:
         new_body = new_body[:-1] + '\\"'
+
     orig_escape_count = body.count("\\")
     new_escape_count = new_body.count("\\")
     if new_escape_count > orig_escape_count:
@@ -468,6 +486,7 @@ def _normalize_fstring_field_node(node: Leaf | Node) -> None:
     if isinstance(node, Leaf):
         if node.type == token.STRING:
             normalize_unicode_escape_sequences(node)
+
         return
 
     if node.type in (syms.fstring, syms.tstring):
@@ -532,9 +551,12 @@ def char_width(char: str) -> int:
             lowest = idx + 1
         else:
             return 0 if width < 0 else width
+
         if highest < lowest:
             break
+
         idx = (highest + lowest) // 2
+
     return 1
 
 
@@ -548,6 +570,7 @@ def str_width(line_str: str) -> int:
     if line_str.isascii():
         # Fast path for a line consisting of only ASCII characters
         return len(line_str)
+
     return sum(map(char_width, line_str))
 
 
@@ -561,5 +584,7 @@ def count_chars_in_width(line_str: str, max_width: int) -> int:
         width = char_width(char)
         if width + total_width > max_width:
             return i
+
         total_width += width
+
     return len(line_str)

@@ -90,6 +90,7 @@ def test_safe_format_reuses_stability_check() -> None:
             black.format_file_contents("x=1", fast=False, mode=black.Mode())
             == "x = 1\n"
         )
+
     assert format_once.call_count == 2
 
 
@@ -103,6 +104,7 @@ def test_safe_format_checks_stability_when_second_pass_changes() -> None:
             black.format_file_contents("x=1", fast=False, mode=black.Mode())
             == "x = 1\n\n"
         )
+
     assert format_once.call_count == 3
 
 
@@ -120,6 +122,7 @@ def test_safe_format_checks_equivalence_when_stable() -> None:
     with patch("black._format_str_once", return_value="x = 2\n") as format_once:
         with pytest.raises(black.ASTSafetyError, match="not equivalent"):
             black.format_file_contents("x=1", fast=False, mode=black.Mode())
+
     assert format_once.call_count == 2
 
 
@@ -128,6 +131,7 @@ def test_explicit_stability_check_still_formats_destination() -> None:
     with patch("black._format_str_once", return_value="x = 1\n\n") as format_once:
         with pytest.raises(AssertionError, match="produced different code"):
             black.check_stability_and_equivalence("x=1", "x = 1\n", mode=black.Mode())
+
     format_once.assert_called_once()
 
 

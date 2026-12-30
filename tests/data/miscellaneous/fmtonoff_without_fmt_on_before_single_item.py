@@ -82,4 +82,5 @@ def f():
             # fmt: off
             1
         ]
+
     return None

@@ -22,6 +22,7 @@ def format_scientific_notation(text: str) -> str:
         sign = "-"
     elif after.startswith("+"):
         after = after[1:]
+
     before = format_float_or_int_string(before)
     return f"{before}e{sign}{after}"
 
@@ -60,4 +61,5 @@ def normalize_numeric_literal(leaf: Leaf) -> None:
         text = format_complex_number(text)
     else:
         text = format_float_or_int_string(text)
+
     leaf.value = text

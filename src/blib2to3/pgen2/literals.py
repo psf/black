@@ -25,10 +25,12 @@ def escape(m: re.Match[str]) -> str:
     esc = simple_escapes.get(tail)
     if esc is not None:
         return esc
+
     if tail.startswith("x"):
         hexes = tail[1:]
         if len(hexes) < 2:
             raise ValueError(f"invalid hex string escape ('\\{tail}')")
+
         try:
             i = int(hexes, 16)
         except ValueError:
@@ -38,6 +40,7 @@ def escape(m: re.Match[str]) -> str:
             i = int(tail, 8)
         except ValueError:
             raise ValueError(f"invalid octal string escape ('\\{tail}')") from None
+
     return chr(i)
 
 
@@ -46,6 +49,7 @@ def evalString(s: str) -> str:
     q = s[0]
     if s[:3] == q * 3:
         q = q * 3
+
     assert s.endswith(q), repr(s[-len(q) :])
     assert len(s) >= 2 * len(q)
     s = s[len(q) : -len(q)]
