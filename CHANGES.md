@@ -138,6 +138,8 @@
   process such as the Vim plugin sees edits (#5935)
 - Fix `--check` skipping a Python file after caching it through a symlink with a
   different suffix, such as `.pyi` (#5998)
+- Fix later runs, also with `--check`, skipping a file that was edited while Black was
+  running, and fix a crash if a file was deleted in the meantime (#6054)
 - Skip invalid `.gitignore` files when formatting explicit files or standard input, or
   when using `--exclude` (#5963)
 - Fix `--skip-source-first-line` and blackd's `X-Skip-Source-First-Line` skipping the

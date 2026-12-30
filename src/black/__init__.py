@@ -1113,9 +1113,14 @@ def reformat_one(
                 cache = Cache.read(mode)
             else:
                 cache = Cache.read(mode, cache_dir)
+            file_data = None
             if cache is not None:
                 if not cache.is_changed(src):
                     changed = Changed.CACHED
+                else:
+                    # Read this before formatting, so that an edit made in the
+                    # meantime isn't cached as formatted.
+                    file_data = cache.get_file_data(src)
             if changed is not Changed.CACHED and format_file_in_place(
                 src, fast=fast, write_back=write_back, mode=mode, lines=lines
             ):
@@ -1128,13 +1133,14 @@ def reformat_one(
             # the cache key doesn't include the line ranges, so don't record it.
             if (
                 cache is not None
+                and file_data is not None
                 and not lines
-                and (
-                    (write_back is WriteBack.YES and changed is not Changed.CACHED)
-                    or can_cache_unmodified
-                )
+                and (write_back is WriteBack.YES or can_cache_unmodified)
             ):
-                cache.write([src])
+                if changed is Changed.YES:
+                    file_data = cache.get_file_data(src)
+                cache.record(src, file_data)
+                cache.write()
         report.done(src, changed)
     except Exception as exc:
         if report.verbose:

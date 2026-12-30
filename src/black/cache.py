@@ -139,11 +139,14 @@ class Cache:
                 done.add(src)
         return changed, done
 
-    def write(self, sources: Iterable[Path]) -> None:
-        """Update the cache file data and write a new cache file."""
-        self.file_data.update(**{
-            _cache_key(src, src.resolve()): Cache.get_file_data(src) for src in sources
-        })
+    def record(self, source: Path, data: FileData) -> None:
+        """Remember that `source` is formatted as long as it still matches `data`."""
+        self.file_data[_cache_key(source, source.resolve())] = data
+
+    def write(self, sources: Iterable[Path] = ()) -> None:
+        """Record the current contents of `sources` and write a new cache file."""
+        for src in sources:
+            self.record(src, Cache.get_file_data(src))
         tmp_name: str | None = None
         try:
             self.cache_file.parent.mkdir(parents=True, exist_ok=True)

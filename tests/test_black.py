@@ -4028,6 +4028,22 @@ class TestCaching:
             invokeBlack([str(src)])
             assert src.read_text(encoding="utf-8") == "print('hello')"
 
+    @pytest.mark.incompatible_with_mypyc
+    def test_cache_single_file_edited_while_formatting(self) -> None:
+        with cache_dir() as workspace:
+            src = (workspace / "test.py").resolve()
+            src.write_text("x = 1\n", encoding="utf-8")
+            format_file_in_place = black.format_file_in_place
+
+            def format_then_edit(*args: Any, **kwargs: Any) -> bool:
+                changed = format_file_in_place(*args, **kwargs)
+                src.write_text("x  =  2\n", encoding="utf-8")
+                return changed
+
+            with patch.object(black, "format_file_in_place", format_then_edit):
+                invokeBlack([str(src), "--check"])
+            invokeBlack([str(src), "--check"], exit_code=1)
+
     @event_loop()
     def test_cache_multiple_files(self) -> None:
         mode = DEFAULT_MODE
