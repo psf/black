@@ -291,6 +291,14 @@ async def schedule_formatting(
                 report.done(src, changed)
         if sources_to_cache and not no_cache and cache is not None:
             cache.write(sources_to_cache)
+        if signal_handlers_installed and not (cancelled or interrupted):
+            # Flush any pending signal already written to the self-pipe before
+            # removing handlers: CPython's SelectorEventLoop takes up to three
+            # loop turns to poll, read, and dispatch `handle_signal`.
+            for _ in range(3):
+                await asyncio.sleep(0)
+                if interrupted:
+                    break
         if cancelled or interrupted:
             if cancelled:
                 await asyncio.gather(*cancelled, return_exceptions=True)
