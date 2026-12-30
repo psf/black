@@ -117,6 +117,20 @@ is_missing = offloadable_content_blocks(result=tool_result, store=FileSystemStor
     None
 )
 
+# Multiple parenthesized operands split over several lines
+if self.exception_formatter is (
+    default_exception_formatter
+) or self.exception_formatter is (
+    default_monochrome_exception_formatter
+):
+    pass
+
+assert (
+    first_value
+) == (
+    second_value
+)
+
 # output
 
 # Issue #2581 exact repro
@@ -238,3 +252,12 @@ is_missing = (
     offloadable_content_blocks(result=tool_result, store=FileSystemStore(root=tmp))
     is None
 )
+
+# Multiple parenthesized operands split over several lines
+if (
+    self.exception_formatter is default_exception_formatter
+    or self.exception_formatter is default_monochrome_exception_formatter
+):
+    pass
+
+assert first_value == second_value
