@@ -204,9 +204,8 @@ def Black(**kwargs):
     configs = get_configs()
 
     black_kwargs = {}
-    if "target_version" in kwargs:
-        target_version = kwargs["target_version"]
-
+    target_version = kwargs.get("target_version") or vim.eval("g:black_target_version")
+    if target_version:
         if not isinstance(target_version, (list, set)):
             target_version = [target_version]
         target_version = set(
