@@ -253,7 +253,7 @@ def whitespace(leaf: Leaf, *, complex_subscript: bool, mode: Mode) -> str:
             if is_vararg(prevp, within=VARARGS_PARENTS | UNPACKING_PARENTS):
                 return NO
 
-            if Preview.hug_star_in_for_targets in mode and is_vararg(
+            if Preview.remove_redundant_unpacking_parentheses in mode and is_vararg(
                 prevp, within={syms.exprlist}
             ):
                 return NO
