@@ -49,6 +49,9 @@
   (#6009)
 - Fix crash on comments inside a bracketed comprehension target, or after a `lambda` in
   a collection, caused by adding a trailing comma in the middle of an element (#5977)
+- Fix `--line-ranges` miscalculating line numbers when files contain non-newline
+  separators (such as form feeds or Unicode line/paragraph separators), and when
+  `format_str` is called with `lines` on CR-only (`\r`) input (#5773)
 
 ### Preview style
 
