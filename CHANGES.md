@@ -49,6 +49,9 @@
 
 <!-- Changes that affect Black's preview style -->
 
+- Split long lines ending in a power expression under a unary operator the same way as
+  the same line with any other operator, instead of losing the parentheses around the
+  whole expression (#6043)
 - Keep parentheses around single-operator expressions in comprehension `in` clauses
   under `wrap_comprehension_in` instead of exploding an operand (#5856)
 - Fix comments being removed from a dict value in redundant parentheses when the key
