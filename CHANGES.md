@@ -13,6 +13,7 @@
 
 <!-- Changes that affect Black's stable style -->
 
+- Preserve the JSON indentation of Jupyter notebooks when formatting a cell (#6026)
 - Skip Jupyter code cells containing a lone surrogate instead of failing to format the
   rest of the notebook (#6045)
 - Fix a crash that emptied a Jupyter notebook containing a lone surrogate, such as half
@@ -21,6 +22,8 @@
   `# fmt: on` blocks contain form feeds or other non-newline separators (#5917)
 - Fix crash on a docstring line that ends with a form feed, a vertical tab or a Unicode
   line separator (#5840)
+- Fix the closing quotes of docstrings containing `>>>` no longer being aligned, and
+  trailing whitespace on blank lines in them being kept (#6046)
 - Skip Jupyter notebooks whose `kernelspec` declares a non-Python language when the
   optional `language_info` metadata is missing (#5832)
 - Fix quote normalization escaping quotes inside f-string and t-string replacement
@@ -46,8 +49,8 @@
 - Fix crash with `--skip-magic-trailing-comma` on long assignments such as
   `a, b = await (c)`, and don't explode the target if splitting after `await` is enough
   (#6009)
-- Fix the closing quotes of docstrings containing `>>>` no longer being aligned, and
-  trailing whitespace on blank lines in them being kept (#6046)
+- Fix crash on comments inside a bracketed comprehension target, or after a `lambda` in
+  a collection, caused by adding a trailing comma in the middle of an element (#5977)
 
 ### Preview style
 
@@ -75,7 +78,7 @@
 - Fix crash on a chained assignment whose value is a list in redundant parentheses
   followed by a trailer, when a comment makes the first line too long (#5939)
 - Keep trailers on the closing line of brackets with a magic trailing comma when the
-  line ends with a comment, such as `)[0]  # comment` (#5976)
+  line ends with a comment, such as `)[0]  # comment` (#5976, #5985)
 - Keep parentheses around tuples as-written (#5946, #5980)
 - Fix an unstable formatting error when splitting a raw string argument in a long call
   when using the unstable `string_processing` feature (#5922)
@@ -94,6 +97,11 @@
   `simplify_power_operator_hugging` feature obsolete (#5945)
 - Don't explode a dictionary next to an operator, such as in `text % {...}`, if it
   already fits on one line (#5978)
+- Fix crash on a starred `for` target in redundant parentheses that contain a comment,
+  and remove the space after the `*` in targets such as `for x, *(y, z) in rows:`
+  (#6007)
+- Fix crash on a dictionary value over several lines whose last line ends with a comma
+  and `# fmt: skip` (#5994)
 
 ### Configuration
 
@@ -162,6 +170,7 @@
 - Make the AST safety check faster: collect its lines in one list (#5892)
 - Speed up formatting changed Python files in safe mode by avoiding a redundant
   stability check when formatting has already converged (#5753)
+- Speed up parsing files that frequently use `match` and `case` (#6034)
 
 ### Output
 
