@@ -1089,6 +1089,10 @@ def transform_line(
         # output is at least valid Python.
         if line.contains_standalone_comments():
             yield from _force_standalone_comment_split(line)
+        # Python only recognizes the first `# type: ignore` on a physical line, so
+        # rendering the line as is would drop the others.
+        elif _hugging_merges_type_ignores(line, line.leaves):
+            yield from _split_after_comments(line)
         else:
             yield line
 
@@ -1770,7 +1774,7 @@ def _ensure_trailing_comma(
 
 
 def _hugging_merges_type_ignores(line: Line, *leaf_groups: Iterable[Leaf]) -> bool:
-    """Return True if hugging these groups would put two `type: ignore`s on a line."""
+    """Return True if joining these groups would put two `type: ignore`s on a line."""
     seen = 0
     for leaves in leaf_groups:
         for leaf in leaves:
@@ -2150,6 +2154,8 @@ def delimiter_split(
             current_line.append(leaf)
 
     last_non_comment_leaf = _get_last_non_comment_leaf(line)
+    # The leaf whose comments were already added to the end of the previous line.
+    migrated_leaf: Leaf | None = None
     for leaf_idx, leaf in enumerate(leaves):
         if (
             len(current_line.leaves) == 1
@@ -2162,16 +2168,9 @@ def delimiter_split(
 
         append_to_line(leaf)
 
-        if id(leaf) in comments:
-            previous_priority = leaf_idx > 0 and bt.delimiters.get(
-                id(leaves[leaf_idx - 1])
-            )
-            if (
-                previous_priority != delimiter_priority
-                or delimiter_priority in MIGRATE_COMMENT_DELIMITERS
-            ):
-                for comment_after in comments[id(leaf)]:
-                    append_to_line(comment_after)
+        if leaf is not migrated_leaf:
+            for comment_after in comments.get(id(leaf), []):
+                append_to_line(comment_after)
 
         lowest_depth = min(lowest_depth, leaf.bracket_depth)
         if trailing_comma_safe and leaf.bracket_depth == lowest_depth:
@@ -2188,8 +2187,13 @@ def delimiter_split(
                 leaf_idx + 1 < len(leaves)
                 and delimiter_priority not in MIGRATE_COMMENT_DELIMITERS
                 and id(leaves[leaf_idx + 1]) in comments
+                # Two type ignores after the same leaf can't be split apart again.
+                and not _hugging_merges_type_ignores(
+                    line, leaves[leaf_idx : leaf_idx + 2]
+                )
             ):
-                for comment_after in comments[id(leaves[leaf_idx + 1])]:
+                migrated_leaf = leaves[leaf_idx + 1]
+                for comment_after in comments[id(migrated_leaf)]:
                     append_to_line(comment_after)
 
             split_lines.append(current_line)
@@ -2374,15 +2378,26 @@ def type_ignore_comment_split(
     if not line.contains_multiple_type_ignores_at_current_depth():
         raise CannotSplit("Line does not have multiple type ignore comments")
 
+    yield from _split_after_comments(line)
+
+
+def _split_after_comments(line: Line) -> Iterator[Line]:
+    """Split after every comment that is inside brackets."""
     current_line = Line(
         mode=line.mode, depth=line.depth, inside_brackets=line.inside_brackets
     )
+    open_brackets = 0
     for leaf in line.leaves:
         current_line.append(leaf, preformatted=True)
+        # Invisible parens don't allow a line break.
+        if leaf.value and leaf.type in OPENING_BRACKETS:
+            open_brackets += 1
+        elif leaf.value and leaf.type in CLOSING_BRACKETS and open_brackets:
+            open_brackets -= 1
         comments = line.comments_after(leaf)
         for comment in comments:
             current_line.append(comment, preformatted=True)
-        if comments:
+        if comments and (line.inside_brackets or open_brackets):
             yield current_line
             current_line = Line(
                 mode=line.mode, depth=line.depth, inside_brackets=line.inside_brackets

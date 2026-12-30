@@ -52,6 +52,8 @@
 - Fix crash with `--skip-magic-trailing-comma` on a comment before the only item of a
   list or set, when the item is in redundant parentheses and has a trailing comma
   (#5996)
+- Fix crash when consecutive brackets or an operator and its operand are both followed
+  by a `# type: ignore` comment (#5951)
 
 ### Preview style
 
