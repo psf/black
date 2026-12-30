@@ -2032,6 +2032,19 @@ def delimiter_split(
     ):
         raise CannotSplit("Splitting a single attribute from its owner looks wrong")
 
+    if (
+        Preview.split_comparator_before_string_concatenation in mode
+        and delimiter_priority == STRING_PRIORITY
+        and bt.delimiter_count_with_priority(COMPARATOR_PRIORITY) > 0
+    ):
+        # A comparison whose operand is an implicitly concatenated string
+        # should split at the comparator first, like it would if the operand
+        # were a single string literal (#2491). Otherwise the line splits at
+        # the string boundary and the layout disagrees with the equivalent
+        # single-string comparison (and with preview string_processing, which
+        # merges the literals before splitting).
+        delimiter_priority = COMPARATOR_PRIORITY
+
     leaves = list(line.leaves)
     comments = dict(line.comments)
     if (

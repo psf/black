@@ -109,6 +109,9 @@ Currently, the following features are included in the preview style:
   expressions across multiple lines.
 - `wrap_long_string_return_type`: Wrap long string return types in parentheses. Restores
   behavior that was regressed in 26.10.0.
+- `split_comparator_before_string_concatenation`: Split a comparison at the
+  comparator before splitting an implicit string concatenation inside one of its
+  operands, so the layout matches the equivalent single-string comparison.
 
 (labels/remove-redundant-top-level-parentheses)=
 
