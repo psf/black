@@ -1868,6 +1868,40 @@ def _has_unmatched_closing_bracket(line: Line) -> bool:
     return False
 
 
+def _next_leaf(leaf: Leaf) -> Leaf | None:
+    node: LN = leaf
+    while node.next_sibling is None:
+        if node.parent is None:
+            return None
+        node = node.parent
+    return first_leaf_of(node.next_sibling)
+
+
+def _ends_inside_element(line: Line) -> bool:
+    """Return whether something else than a closing bracket follows `line`.
+
+    This is the case if a standalone comment splits the contents of a bracket pair.
+    """
+    last_leaf = next(
+        (leaf for leaf in reversed(line.leaves) if not _is_comment(leaf)), None
+    )
+    if last_leaf is None:
+        return False
+
+    next_leaf = _next_leaf(last_leaf)
+    if (
+        next_leaf is not None
+        and next_leaf.type == token.COMMA
+        and not line.mode.magic_trailing_comma
+    ):
+        # It could be a trailing comma that was already removed from the line.
+        next_leaf = _next_leaf(next_leaf)
+
+    return next_leaf is not None and next_leaf.type not in (
+        CLOSING_BRACKETS | {STANDALONE_COMMENT}
+    )
+
+
 def _safe_add_trailing_comma(safe: bool, delimiter_priority: int, line: Line) -> Line:
     if (
         safe
@@ -2081,8 +2115,11 @@ def delimiter_split(
     split_lines: list[Line] = []
     lowest_depth = sys.maxsize
     # If the opening bracket was split onto an earlier line, this line isn't a whole
-    # collection and a trailing comma at its end would land outside of it.
-    trailing_comma_safe = not _has_unmatched_closing_bracket(line)
+    # collection and a trailing comma at its end would land outside of it. If the closing
+    # bracket is on a later line, the trailing comma could land inside of an element.
+    trailing_comma_safe = not (
+        _has_unmatched_closing_bracket(line) or _ends_inside_element(line)
+    )
 
     def append_to_line(leaf: Leaf) -> None:
         """Append `leaf` to current line or to new line if appending impossible."""

@@ -44,6 +44,8 @@
 - Fix crash with `--skip-magic-trailing-comma` on long assignments such as
   `a, b = await (c)`, and don't explode the target if splitting after `await` is enough
   (#6009)
+- Fix crash when a comment between a `lambda` and its `:` is followed by a comment
+  inside a later element of the same brackets (#6037)
 
 ### Preview style
 
