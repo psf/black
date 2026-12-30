@@ -5098,6 +5098,24 @@ class TestFileCollection:
             assert result.exit_code == 0, result.stderr
             assert result.stdout == expected
 
+    def test_show_files_uses_filesystem_encoding(self) -> None:
+        # Redirected output can have an encoding that lacks some characters, like
+        # cp1252 on Windows. The names must still come out whole.
+        with TemporaryDirectory() as tempdir:
+            tmp = Path(tempdir).resolve()
+            files = [tmp / "a.py", tmp / "π.py"]
+            for file in files:
+                file.write_text("x = 1\n", encoding="utf-8")
+
+            runner = BlackRunner()
+            runner.charset = "cp1252"
+            result = runner.invoke(
+                black.main, ["--show-files", f"--config={EMPTY_CONFIG}", str(tmp)]
+            )
+
+            assert result.exit_code == 0, result.stderr
+            assert result.stdout_bytes.splitlines() == [os.fsencode(f) for f in files]
+
     def test_show_files_with_code(self) -> None:
         result = BlackRunner().invoke(black.main, ["--show-files", "-c", "x  =  1"])
         assert result.exit_code == 1

@@ -838,8 +838,16 @@ def main(
             ctx.exit(1)
 
         if show_files:
-            for path in sorted(sources):
-                click.echo(str(path).removeprefix(STDIN_PLACEHOLDER))
+            names = (
+                str(path).removeprefix(STDIN_PLACEHOLDER) for path in sorted(sources)
+            )
+            # Like --diff, write the names in the filesystem encoding. Redirected
+            # output may use one that can't represent them, like cp1252 on Windows.
+            _write_to_stdout(
+                "".join(f"{name}\n" for name in names),
+                encoding=sys.getfilesystemencoding(),
+                newline=os.linesep,
+            )
             ctx.exit(0)
 
         if "-" in src:

@@ -379,7 +379,8 @@ Don't format anything, just print the files _Black_ would format, one per line, 
 applying `--include`, `--exclude`, `--extend-exclude`, `--force-exclude` and
 `.gitignore`. Excluded files are left out, which makes it easy to check your patterns or
 pass the list to another tool. The files are printed to stdout, so they don't mix with
-the messages from `--verbose`.
+the messages from `--verbose`. The names are written in the filesystem encoding, which
+is UTF-8 on Windows.
 
 ```console
 $ black --show-files --extend-exclude '/migrations/' .
