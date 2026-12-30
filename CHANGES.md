@@ -53,7 +53,7 @@
   list or set, when the item is in redundant parentheses and has a trailing comma
   (#5996)
 - Fix crash with `--skip-magic-trailing-comma` on a comment between the only item of a
-  list or set, when the item is in redundant parentheses, and its trailing comma (#XXXX)
+  list or set, when the item is in redundant parentheses, and its trailing comma (#6061)
 - Fix crash when consecutive brackets or an operator and its operand are both followed
   by a `# type: ignore` comment (#5951)
 
