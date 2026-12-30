@@ -219,6 +219,8 @@
   error instead of crashing with a traceback (#5949)
 - Process repeated file paths only once in `blackd-format`, avoiding duplicate diffs and
   concurrent writes to the same file (#5990)
+- Keep `blackd-format` processing other files when an HTTP error response is cut short
+  (#6038)
 
 ### Integrations
 
