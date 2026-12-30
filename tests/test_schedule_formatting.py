@@ -62,12 +62,12 @@ def test_reports_failed_files_without_aborting_the_run(
         mode: Mode,
         write_back: WriteBack,
         lock: Optional[object],
-    ) -> bool:
+    ) -> tuple[bool, None]:
         if src == failing:
             raise OSError("no space left on device")
-        return False
+        return False, None
 
-    monkeypatch.setattr(concurrency, "format_file_in_place", fake_format_file_in_place)
+    monkeypatch.setattr(concurrency, "_format_file_in_place", fake_format_file_in_place)
 
     report = Report()
 
