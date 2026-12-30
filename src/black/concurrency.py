@@ -12,9 +12,11 @@ import os
 import signal
 import sys
 import tempfile
+import threading
 import traceback
 from collections.abc import Iterable
 from concurrent.futures import Executor, ProcessPoolExecutor, ThreadPoolExecutor
+from contextlib import AbstractContextManager
 from multiprocessing import Manager
 from pathlib import Path
 from typing import Any
@@ -100,7 +102,7 @@ def reformat_many(
 
     if workers is None:
         workers_value = os.environ.get("BLACK_NUM_WORKERS")
-        if workers_value is not None:
+        if workers_value:
             try:
                 workers = int(workers_value)
             except ValueError:
@@ -209,28 +211,31 @@ async def schedule_formatting(
 
     cancelled = []
     sources_to_cache = []
-    lock = None
+    lock: AbstractContextManager[object] | None = None
     manager = None
     if write_back in (WriteBack.DIFF, WriteBack.COLOR_DIFF):
-        # For diff output, we need locks to ensure we don't interleave output
-        # from different processes.
-        if _is_tempdir_too_long_for_unix_sockets():
-            err(
-                "Cannot start multiprocessing manager for --diff because the temporary"
-                " directory path is too long for Unix domain sockets (AF_UNIX path"
-                " limit). Please set TMPDIR to a shorter path."
-            )
-            sys.exit(1)
+        # Serialize diff output. Threads can share a lock without starting an
+        # extra process or binding a Unix domain socket.
+        if isinstance(executor, ThreadPoolExecutor):
+            lock = threading.Lock()
+        else:
+            if _is_tempdir_too_long_for_unix_sockets():
+                err(
+                    "Cannot start multiprocessing manager for --diff because the"
+                    " temporary directory path is too long for Unix domain sockets"
+                    " (AF_UNIX path limit). Please set TMPDIR to a shorter path."
+                )
+                sys.exit(1)
 
-        try:
-            manager = Manager()
-            lock = manager.Lock()
-        except (OSError, EOFError) as e:
-            err(
-                f"Cannot start multiprocessing manager for --diff: {e}. "
-                "Please set TMPDIR to a shorter path."
-            )
-            sys.exit(1)
+            try:
+                manager = Manager()
+                lock = manager.Lock()
+            except (OSError, EOFError) as e:
+                err(
+                    f"Cannot start multiprocessing manager for --diff: {e}. "
+                    "Please set TMPDIR to a shorter path."
+                )
+                sys.exit(1)
 
     try:
         tasks = {
