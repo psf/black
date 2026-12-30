@@ -1484,7 +1484,8 @@ def format_cell(src: str, *, fast: bool, mode: Mode) -> str:
             'Missing Jupyter dependencies. Run `pip install "black[jupyter]"`.',
             name=exc.name,
         ) from None
-    except (SyntaxError, tokenize.TokenError):
+    except (SyntaxError, tokenize.TokenError, UnicodeEncodeError):
+        # A lone surrogate in the JSON source cannot be tokenized or parsed as UTF-8.
         raise NothingChanged from None
     # Format the cell like a file, which ends with a newline. Otherwise the first
     # pass always changes the cell, so formatted cells are formatted twice.
