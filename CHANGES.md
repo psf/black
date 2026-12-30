@@ -62,6 +62,8 @@
   as `-> Annotated[Item, Body({}, example={"a": """` ... `"""})]` (#6075)
 - Fix crash on a comment inside redundant parentheses that are followed by a type
   comment, such as `x = (f(a)  # comment` followed by `)  # type: int` (#6076)
+- Fix crash or changed code when `# fmt: skip` on an opening bracket inside a one-liner
+  compound statement leaves the rest of the expression after the closing bracket (#6057)
 
 ### Preview style
 
