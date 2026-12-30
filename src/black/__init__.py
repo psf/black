@@ -195,9 +195,7 @@ def read_pyproject_toml(
         )
 
     if config.get("src") is not None:
-        raise click.BadOptionUsage(
-            "src", "Cannot use src in the pyproject.toml file."
-        )
+        raise click.BadOptionUsage("src", "Cannot use src in the pyproject.toml file.")
 
     default_map: dict[str, Any] = {}
     if ctx.default_map:

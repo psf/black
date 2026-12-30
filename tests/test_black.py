@@ -3389,10 +3389,7 @@ class BlackTestCase(BlackBaseTestCase):
             result = BlackRunner().invoke(black.main, ["--config", str(config)])
             assert result.exit_code == 2
             assert result.stderr_bytes is not None
-            assert (
-                b"Cannot use src in the pyproject.toml file."
-                in result.stderr_bytes
-            )
+            assert b"Cannot use src in the pyproject.toml file." in result.stderr_bytes
             assert victim.read_text(encoding="utf-8") == "x=1\n"
 
     def test_lines_with_leading_tabs_expanded(self) -> None:
