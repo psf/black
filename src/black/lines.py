@@ -1701,6 +1701,23 @@ def is_symmetric_collection_binop(line: Line, line_length: int) -> bool:
     )
 
 
+def _has_comment_in_invisible_target_parens(head: Line) -> bool:
+    """Is there a comment before the closing one of the parens around a target?
+
+    Only parens that were made invisible count, for example the ones around `a` in
+    `(a  # comment\\n) = call(b)`.
+    """
+    return any(
+        operator.value in ASSIGNMENTS
+        and closing_paren.type == token.RPAR
+        and not closing_paren.value
+        and bool(head.comments.get(id(last_leaf)))
+        for last_leaf, closing_paren, operator in zip(
+            head.leaves, head.leaves[1:], head.leaves[2:], strict=False
+        )
+    )
+
+
 def can_omit_invisible_parens(
     rhs: RHSResult,
     line_length: int,
@@ -1741,14 +1758,9 @@ def can_omit_invisible_parens(
     if rhs.opening_bracket.type == token.LPAR and not rhs.opening_bracket.value:
         if rhs.head.comments.get(id(rhs.opening_bracket)):
             return False
-        # The same goes for a comment inside parens around the assignment target that
-        # were made invisible, like the ones in `(a  # comment\n) = call(b)`.
+        # The same goes for a comment inside parens around the assignment target.
         if (
-            len(rhs.head.leaves) > 3
-            and rhs.head.leaves[-2].value in ASSIGNMENTS
-            and rhs.head.leaves[-3].type == token.RPAR
-            and not rhs.head.leaves[-3].value
-            and rhs.head.comments.get(id(rhs.head.leaves[-4]))
+            _has_comment_in_invisible_target_parens(rhs.head)
             and not line.contains_magic_trailing_comma()
         ):
             return False
