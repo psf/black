@@ -49,9 +49,9 @@
 
 <!-- Changes that affect Black's preview style -->
 
-- Format long binary operations between collection displays symmetrically even when
-  an operand needs an internal split, so a two-operand concatenation of list
-  comprehensions formats like a chained one instead of exploding one operand (#6040)
+- Format long binary operations between collection displays symmetrically even when an
+  operand needs an internal split, so a two-operand concatenation of list comprehensions
+  formats like a chained one instead of exploding one operand (#6040)
 - Keep parentheses around single-operator expressions in comprehension `in` clauses
   under `wrap_comprehension_in` instead of exploding an operand (#5856)
 - Fix comments being removed from a dict value in redundant parentheses when the key
