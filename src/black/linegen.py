@@ -2581,6 +2581,7 @@ def _normalize_unpacking_targets(
         syms.testlist,
         syms.listmaker,
         syms.star_expr,
+        syms.gexp_star,
     ):
         for child in node.children:
             if child.type == syms.atom and not _atom_has_inner_comments(child):

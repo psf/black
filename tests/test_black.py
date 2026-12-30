@@ -1332,6 +1332,17 @@ class BlackTestCase(BlackBaseTestCase):
         )
         self.check_features_used("x = a, *b, c", set())
 
+        self.check_features_used("(*a, b)", set())
+        self.check_features_used(
+            "(*a for a in b)", {Feature.UNPACKING_IN_COMPREHENSIONS}
+        )
+        self.check_features_used(
+            "(*a or b for a in c)", {Feature.UNPACKING_IN_COMPREHENSIONS}
+        )
+        self.check_features_used(
+            "{**a if a else b for a in c}", {Feature.UNPACKING_IN_COMPREHENSIONS}
+        )
+
         self.check_features_used("x: Any = regular", set())
         self.check_features_used("x: Any = (regular, regular)", set())
         self.check_features_used("x: Any = Complex(Type(1))[something]", set())

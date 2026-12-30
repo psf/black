@@ -1849,7 +1849,12 @@ _UNPACKING_COMP_NODES: Final = {
     syms.argument,
 }
 _COMP_FOR_NODES: Final = {syms.comp_for, syms.old_comp_for}
-_STAR_FIRST_CHILD_NODES: Final = {syms.star_expr, token.STAR, token.DOUBLESTAR}
+_STAR_FIRST_CHILD_NODES: Final = {
+    syms.star_expr,
+    syms.gexp_star,
+    token.STAR,
+    token.DOUBLESTAR,
+}
 _FEATURE_NODE_TYPES: Final = {
     token.FSTRING_START,
     token.TSTRING_START,
