@@ -1500,6 +1500,47 @@ def _maybe_split_omitting_optional_parens(
                 ) from e
 
             elif (
+                Preview.avoid_parens_for_unbreakable_rhs in mode
+                and not can_be_split(rhs.body)
+                # A comment on the body still benefits from the wrap: it lands
+                # on the indented body line instead of the overlong line.
+                and not rhs.body.comments
+                # The parens around a comprehension iterable are the split
+                # mechanism of wrap_comprehension_in, not a useless wrap.
+                and not (
+                    Preview.wrap_comprehension_in in mode
+                    and rhs.opening_bracket.parent
+                    and rhs.opening_bracket.parent.parent
+                    and rhs.opening_bracket.parent.parent.type
+                    in {syms.comp_for, syms.old_comp_for}
+                    and len(rhs.head.leaves) >= 2
+                    and rhs.head.leaves[-2].type == token.NAME
+                    and rhs.head.leaves[-2].value == "in"
+                )
+                and not (
+                    Preview.wrap_long_dict_values_in_parens in mode
+                    and rhs.opening_bracket.parent
+                    and rhs.opening_bracket.parent.parent
+                    and rhs.opening_bracket.parent.parent.type == syms.dictsetmaker
+                )
+                and not (
+                    rhs.opening_bracket.parent
+                    and rhs.opening_bracket.parent.parent
+                    and rhs.opening_bracket.parent.parent.type == syms.case_block
+                )
+            ):
+                # Wrapping an unbreakable right-hand side in parentheses only
+                # helps when the body itself fits on the indented line, but
+                # even then the parentheses enable no further splitting, so
+                # they only add lines and an inconsistency: a slightly longer
+                # body is left on one line instead (#1257). Leave the line
+                # long instead.
+                raise CannotSplit(
+                    "Splitting failed, body is unbreakable so wrapping it in"
+                    " parentheses is pointless."
+                ) from e
+
+            elif (
                 rhs.head.contains_multiline_strings()
                 or rhs.tail.contains_multiline_strings()
             ):

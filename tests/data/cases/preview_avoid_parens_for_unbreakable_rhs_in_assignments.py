@@ -12,7 +12,8 @@ class A:
 # Unbreakable long identifiers exceeding line length should also not get wrapped.
 attr4: int = VERY_LONG_UNBREAKABLE_IDENTIFIER_THAT_EXCEEDS_LINE_LENGTH_AND_CANNOT_BE_SPLIT_BY_ANY_MEANS
 
-# A long assignment whose string fits on the indented line should still be wrapped.
+# A long assignment whose string fits on the indented line is no longer wrapped
+# once avoid_parens_for_unbreakable_rhs is enabled too (both are on in preview).
 attr5: str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 
 # Splittable expressions on the RHS should still be wrapped and split.
@@ -39,10 +40,9 @@ class A:
 # Unbreakable long identifiers exceeding line length should also not get wrapped.
 attr4: int = VERY_LONG_UNBREAKABLE_IDENTIFIER_THAT_EXCEEDS_LINE_LENGTH_AND_CANNOT_BE_SPLIT_BY_ANY_MEANS
 
-# A long assignment whose string fits on the indented line should still be wrapped.
-attr5: str = (
-    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-)
+# A long assignment whose string fits on the indented line is no longer wrapped
+# once avoid_parens_for_unbreakable_rhs is enabled too (both are on in preview).
+attr5: str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 
 # Splittable expressions on the RHS should still be wrapped and split.
 attr6: str = (

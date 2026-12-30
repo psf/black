@@ -49,6 +49,9 @@
 
 <!-- Changes that affect Black's preview style -->
 
+- Avoid adding unnecessary parentheses around unbreakable right-hand side expressions
+  even when they would fit on the indented line, such as a long string returned from a
+  function (#6042)
 - Keep parentheses around single-operator expressions in comprehension `in` clauses
   under `wrap_comprehension_in` instead of exploding an operand (#5856)
 - Fix comments being removed from a dict value in redundant parentheses when the key
