@@ -349,7 +349,7 @@ class Mode:
         features_and_magics = (
             ",".join(sorted(f.name for f in self.enabled_features))
             + "@"
-            + ",".join(sorted(self.python_cell_magics))
+            + ",".join(map(repr, sorted(self.python_cell_magics)))
         )
         features_and_magics = sha256(features_and_magics.encode()).hexdigest()[
             :_MAX_CACHE_KEY_PART_LENGTH
