@@ -54,9 +54,9 @@
 
 <!-- Changes that affect Black's preview style -->
 
-- Split a comparison at the comparator before splitting an implicit string
-  concatenation inside one of its operands, so the layout matches the equivalent
-  single-string comparison (#6059)
+- Split a comparison at the comparator before splitting an implicit string concatenation
+  inside one of its operands, so the layout matches the equivalent single-string
+  comparison (#6059)
 - Keep parentheses around single-operator expressions in comprehension `in` clauses
   under `wrap_comprehension_in` instead of exploding an operand (#5856)
 - Fix comments being removed from a dict value in redundant parentheses when the key
