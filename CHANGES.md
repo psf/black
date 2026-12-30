@@ -41,6 +41,9 @@
   such as `%pwd` (#5992)
 - Fix crash on `await (1).real`, where removing the parentheses produced invalid code
   (#5849)
+- Fix crash with `--skip-magic-trailing-comma` on long assignments such as
+  `a, b = await (c)`, and don't explode the target if splitting after `await` is enough
+  (#6009)
 
 ### Preview style
 
