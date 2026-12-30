@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import asyncio
+import os
+import subprocess
 import sys
 import tempfile
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 import pytest
 
@@ -36,30 +38,20 @@ def test_manager_shutdown_called_for_diff(monkeypatch: Any, tmp_path: Path) -> N
 
     monkeypatch.setattr(concurrency, "Manager", lambda: fake_manager)
 
-    def fake_format_file_in_place(
-        src: Path,
-        fast: bool,
-        mode: Mode,
-        write_back: WriteBack,
-        lock: Optional[object],
-    ) -> bool:
-        assert lock is not None
-        return False
-
-    monkeypatch.setattr(concurrency, "format_file_in_place", fake_format_file_in_place)
-
     src = tmp_path / "a.py"
-    src.write_text("x=1\n", encoding="utf8")
+    # An already formatted file never writes a diff or uses the fake lock.
+    src.write_text("x = 1\n", encoding="utf8")
+    report = Report()
 
     async def run() -> None:
         loop = asyncio.get_running_loop()
-        with ThreadPoolExecutor(max_workers=1) as executor:
+        with ProcessPoolExecutor(max_workers=1) as executor:
             await concurrency.schedule_formatting(
                 sources={src},
                 fast=False,
                 write_back=WriteBack.DIFF,
                 mode=Mode(),
-                report=Report(),
+                report=report,
                 loop=loop,
                 executor=executor,
                 no_cache=True,
@@ -67,7 +59,44 @@ def test_manager_shutdown_called_for_diff(monkeypatch: Any, tmp_path: Path) -> N
 
     asyncio.run(run())
 
+    assert report.same_count == 1
     assert fake_manager.shutdown_called is True
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows does not use AF_UNIX")
+def test_diff_with_one_worker_and_long_tmpdir(tmp_path: Path) -> None:
+    long_tmpdir = tmp_path / ("tmp" * 40)
+    long_tmpdir.mkdir()
+    first = tmp_path / "first.py"
+    second = tmp_path / "second.py"
+    first.write_text("x=1\n", encoding="utf-8")
+    second.write_text("y=2\n", encoding="utf-8")
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "black",
+            "--diff",
+            "--workers",
+            "1",
+            "--no-cache",
+            first.name,
+            second.name,
+        ],
+        env={**os.environ, "TMPDIR": str(long_tmpdir)},
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=30,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "-x=1\n+x = 1\n" in result.stdout
+    assert "-y=2\n+y = 2\n" in result.stdout
+    assert first.read_text(encoding="utf-8") == "x=1\n"
+    assert second.read_text(encoding="utf-8") == "y=2\n"
 
 
 def test_is_tempdir_too_long_for_unix_sockets(monkeypatch: Any) -> None:
@@ -93,8 +122,9 @@ def test_is_tempdir_too_long_for_unix_sockets(monkeypatch: Any) -> None:
 def test_schedule_formatting_long_tempdir_error(
     monkeypatch: Any, tmp_path: Path
 ) -> None:
-    monkeypatch.setattr(sys, "platform", "darwin")
-    monkeypatch.setattr(tempfile, "gettempdir", lambda: "/very/long/temp/dir" * 10)
+    monkeypatch.setattr(
+        concurrency, "_is_tempdir_too_long_for_unix_sockets", lambda: True
+    )
 
     err_messages: list[str] = []
     monkeypatch.setattr(concurrency, "err", lambda msg: err_messages.append(msg))
@@ -104,7 +134,7 @@ def test_schedule_formatting_long_tempdir_error(
 
     async def run() -> None:
         loop = asyncio.get_running_loop()
-        with ThreadPoolExecutor(max_workers=1) as executor:
+        with ProcessPoolExecutor(max_workers=1) as executor:
             await concurrency.schedule_formatting(
                 sources={src},
                 fast=False,
@@ -144,7 +174,7 @@ def test_schedule_formatting_manager_failure_error(
 
     async def run() -> None:
         loop = asyncio.get_running_loop()
-        with ThreadPoolExecutor(max_workers=1) as executor:
+        with ProcessPoolExecutor(max_workers=1) as executor:
             await concurrency.schedule_formatting(
                 sources={src},
                 fast=False,

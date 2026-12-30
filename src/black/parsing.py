@@ -108,7 +108,7 @@ def lib2to3_parse(
             details = "\n".join((
                 "",
                 f"    {faulty_line}",
-                f"    {' ' * (column - 1)}^",
+                f"    {' ' * column}^",
                 f"ParseError: {pe.msg}",
             ))
             error_msg = f"{context}: {lineno}:{column}{details}"
@@ -127,7 +127,7 @@ def lib2to3_parse(
             details = "\n".join((
                 "",
                 f"    {faulty_line}",
-                f"    {' ' * (column - 1)}^",
+                f"    {' ' * column}^",
                 f"TokenError: {te.args[0]}",
             ))
             error_msg = f"{context}: {lineno}:{column}{details}"
