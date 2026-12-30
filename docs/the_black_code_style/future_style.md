@@ -17,9 +17,9 @@ Currently, the following features are included in the preview style:
   brackets. ([see below](labels/hug-parens))
 - `blank_line_after_stub_method`: Add the usual blank lines after a class whose last
   method has an ellipsis body, while keeping consecutive stub methods together.
-- `blank_line_before_dedent`: Insert a blank line before an indentation decrease,
-  except before lines that continue the logical block (`else`, `elif`, `except`,
-  `finally`, `case`). ([see below](labels/blank-line-before-dedent))
+- `blank_line_before_dedent`: Insert a blank line before an indentation decrease, except
+  before lines that continue the logical block (`else`, `elif`, `except`, `finally`,
+  `case`). ([see below](labels/blank-line-before-dedent))
 - `normalize_tstring_prefix`: Lowercase the `T` prefix of t-strings (for example,
   `T"hello"` becomes `t"hello"`).
 - `wrap_comprehension_in`: Wrap the `in` clause of list and dictionary comprehensions
@@ -651,10 +651,10 @@ setters, together without inserting blank lines between them.
 
 ### Blank line before indentation decrease
 
-When the indentation level decreases, the previous logical block has usually ended.
-A blank line before the dedented line works as a visual clue that the following code
-is not part of the block above. With this feature enabled, Black inserts one blank
-line (even at module level) before an indentation decrease:
+When the indentation level decreases, the previous logical block has usually ended. A
+blank line before the dedented line works as a visual clue that the following code is
+not part of the block above. With this feature enabled, Black inserts one blank line
+(even at module level) before an indentation decrease:
 
 ```python
 # Before
