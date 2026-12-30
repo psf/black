@@ -82,6 +82,7 @@ from black.nodes import (
     is_yield,
     last_leaf,
     syms,
+    whitespace,
     wrap_in_parentheses,
 )
 from black.numerics import normalize_numeric_literal
@@ -399,7 +400,7 @@ class LineGenerator(Visitor[Line]):
                         features=self.features,
                     )
 
-                    if self.mode.is_ipynb:
+                    if self.mode.is_ipynb and is_atom_with_invisible_parens(child):
                         # Keep one level if it could trigger an autocall with level 2 on
                         # Aka, name/dot chain followed by a RPAR or space
                         grandchild = child
@@ -417,7 +418,9 @@ class LineGenerator(Visitor[Line]):
                             ),
                             None,
                         )
-                        if not next_leaf or next_leaf.prefix.startswith(" "):
+                        if not next_leaf or whitespace(
+                            next_leaf, complex_subscript=False, mode=self.mode
+                        ):
                             wrap_in_parentheses(node, child, visible=True, index=i)
 
             prev_type = child.type
