@@ -1332,6 +1332,17 @@ class BlackTestCase(BlackBaseTestCase):
         )
         self.check_features_used("x = a, *b, c", set())
 
+        self.check_features_used("(*a, b)", set())
+        self.check_features_used(
+            "(*a for a in b)", {Feature.UNPACKING_IN_COMPREHENSIONS}
+        )
+        self.check_features_used(
+            "(*a or b for a in c)", {Feature.UNPACKING_IN_COMPREHENSIONS}
+        )
+        self.check_features_used(
+            "{**a if a else b for a in c}", {Feature.UNPACKING_IN_COMPREHENSIONS}
+        )
+
         self.check_features_used("x: Any = regular", set())
         self.check_features_used("x: Any = (regular, regular)", set())
         self.check_features_used("x: Any = Complex(Type(1))[something]", set())
@@ -5242,6 +5253,12 @@ class TestASTSafety(BlackBaseTestCase):
         self.check_ast_equivalence("{}", "None", should_fail=True)
         self.check_ast_equivalence("1+2", "1    +   2")
         self.check_ast_equivalence("hi # comment", "hi")
+
+    def test_repeated_ast_nodes_keep_distinct_values(self) -> None:
+        source = "a + b; a + c"
+        self.check_ast_equivalence(source, "a + b\na + c")
+        self.check_ast_equivalence(source, "a + b; a + b", should_fail=True)
+        self.check_ast_equivalence(source, "a + b; a - c", should_fail=True)
 
     def test_assert_equivalent_del(self) -> None:
         self.check_ast_equivalence("del (a, b)", "del a, b")

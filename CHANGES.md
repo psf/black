@@ -49,6 +49,11 @@
   (#6009)
 - Fix crash on comments inside a bracketed comprehension target, or after a `lambda` in
   a collection, caused by adding a trailing comma in the middle of an element (#5977)
+- Fix crash with `--skip-magic-trailing-comma` on a comment before the only item of a
+  list or set, when the item is in redundant parentheses and has a trailing comma
+  (#5996)
+- Fix crash when consecutive brackets or an operator and its operand are both followed
+  by a `# type: ignore` comment (#5951)
 
 ### Preview style
 
@@ -102,6 +107,8 @@
   and `# fmt: skip` (#5994)
 - Fix crash when several comparison operands in redundant parentheses are split over
   lines (#6055)
+- Fix crash with `--skip-magic-trailing-comma` on a comment before a long generator in
+  parentheses that is the only argument of a call and has a trailing comma (#5996)
 
 ### Configuration
 
@@ -159,11 +166,16 @@
   `x += *a, b` (#5844)
 - Fix parsing of `match` and `case` lines that use another soft keyword as a name after
   a colon, such as `match (a, {"kind": type(a)}):` (#5957)
+- Fix parsing of unpacking in generator expressions and dict comprehensions when the
+  unpacked expression uses `or`, `and`, `not`, `if`, comparisons or `lambda`, such as
+  `(*a or b for a in c)` and `{**a or b for a in c}` (PEP 798) (#6049)
 
 ### Performance
 
 <!-- Changes that improve Black's performance. -->
 
+- Reduce memory use in the AST safety check by sharing repeated labels and indentation
+  (#6056)
 - Clean up temporary cache file when `Cache.write` fails with `OSError` (#5970)
 - Speed up splitting long lines, especially deeply nested collections such as large
   dictionary literals (#5859)
