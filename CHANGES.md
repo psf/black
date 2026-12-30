@@ -159,7 +159,7 @@
   a colon, such as `match (a, {"kind": type(a)}):` (#5957)
 - Fix parsing of unpacking in generator expressions and dict comprehensions when the
   unpacked expression uses `or`, `and`, `not`, `if`, comparisons or `lambda`, such as
-  `(*a or b for a in c)` and `{**a or b for a in c}` (PEP 798) (#XXXX)
+  `(*a or b for a in c)` and `{**a or b for a in c}` (PEP 798) (#6049)
 
 ### Performance
 
