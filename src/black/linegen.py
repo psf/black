@@ -1560,21 +1560,20 @@ def _is_awaited_value_of_tuple_target(rhs: RHSResult) -> bool:
     equals = [index for index, leaf in enumerate(head) if leaf.type == token.EQUAL]
     if len(equals) != 1:
         return False
-    target, value = head[: equals[0]], head[equals[0] + 1 :]
-    return (
-        target[0].type == token.LPAR
-        and not target[0].value
-        and target[1].type not in OPENING_BRACKETS
-        and (
-            target[-2].type not in CLOSING_BRACKETS
-            # `a[0]` isn't a nested target
-            or (
-                target[-2].parent is not None and target[-2].parent.type == syms.trailer
-            )
-        )
-        # only the parens around the whole value come before `await`
-        and all(leaf.type in {token.LPAR, token.AWAIT} for leaf in value)
-    )
+    # only the parens around the whole value come before `await`
+    value = head[equals[0] + 1 :]
+    if any(leaf.type not in {token.LPAR, token.AWAIT} for leaf in value):
+        return False
+    target = head[0].parent
+    if target is None or not is_atom_with_invisible_parens(target):
+        return False
+    elements = target.children[1]
+    if not elements.children:
+        return False
+    first_leaf = first_leaf_of(elements)
+    starts_with_bracket = first_leaf is not None and first_leaf.type in OPENING_BRACKETS
+    ends_with_nested_target = elements.children[-1].type == syms.atom
+    return not starts_with_bracket and not ends_with_nested_target
 
 
 def _prefer_split_rhs_oop_over_rhs(
