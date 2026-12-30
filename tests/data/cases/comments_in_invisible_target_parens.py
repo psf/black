@@ -1,7 +1,7 @@
-(some_long_attribute_name  # a comment that does not fit on the same line as the call
+(some_long_attribute_name  # a comment that does not fit on the same line as the function call
 ) = call(value)
 
-(some_long_attribute_name  # a comment that does not fit on the same line as the call
+(some_long_attribute_name  # a comment that does not fit on the same line as the function call
 ) += -(value)
 
 (some.attribute  # a comment that does not fit on the same line, whatever is done
@@ -15,13 +15,13 @@
 
 # output
 
-some_long_attribute_name = (  # a comment that does not fit on the same line as the call
-    call(value)
-)
+some_long_attribute_name = call(
+    value
+)  # a comment that does not fit on the same line as the function call
 
-(
-    some_long_attribute_name  # a comment that does not fit on the same line as the call
-) += -(value)
+some_long_attribute_name += -(
+    value
+)  # a comment that does not fit on the same line as the function call
 
 some.attribute = (  # a comment that does not fit on the same line, whatever is done
     call(value)
