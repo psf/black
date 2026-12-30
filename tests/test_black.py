@@ -1929,6 +1929,7 @@ class BlackTestCase(BlackBaseTestCase):
             changed = black.format_stdin_to_stdout(
                 fast=False, write_back=black.WriteBack.YES, mode=DEFAULT_MODE
             )
+
         self.assertTrue(changed)
         self.assertEqual(output.getvalue(), 'message = "café"\n')
         self.assertFalse(source.closed)

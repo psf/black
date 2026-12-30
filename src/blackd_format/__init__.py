@@ -113,6 +113,7 @@ def request_format(
                 body = e.read().decode("utf-8", "replace").strip()
             except (http.client.HTTPException, OSError) as exc:
                 raise BlackdError(f"blackd returned HTTP {e.code}: {exc!r}") from None
+
         if e.code == 400:
             raise BlackdError(body) from None
 

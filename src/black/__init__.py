@@ -147,6 +147,7 @@ def read_pyproject_toml(
 
     if not config:
         return None
+
     spellcheck_pyproject_toml_keys(ctx, list(config), value)
 
     target_version = config.get("target_version")

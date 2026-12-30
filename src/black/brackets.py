@@ -120,6 +120,7 @@ class BracketTracker:
         if leaf_type in CLOSING_BRACKETS:
             if depth == 0 and (0, leaf_type) not in self.bracket_match:
                 return
+
             depth -= 1
             self.depth = depth
             try:
@@ -133,6 +134,7 @@ class BracketTracker:
             leaf.opening_bracket = opening_bracket
             if not leaf.value:
                 self.invisible.append(leaf)
+
             leaf.bracket_depth = depth
             self.previous = leaf
             return
@@ -147,6 +149,7 @@ class BracketTracker:
                 depth -= 1
                 self.depth = depth
                 self._for_loop_depths.pop()
+
             leaf.bracket_depth = depth
             if (
                 depth == 0
@@ -156,12 +159,14 @@ class BracketTracker:
                 delim = _is_split_before_name_delimiter(leaf, self.previous)
                 if delim:
                     self.delimiters[id(self.previous)] = delim
+
             if value == "lambda":
                 self.depth = depth + 1
                 self._lambda_argument_depths.append(self.depth)
             elif value == "for":
                 self.depth = depth + 1
                 self._for_loop_depths.append(self.depth)
+
             self.previous = leaf
             return
 
@@ -211,6 +216,7 @@ class BracketTracker:
         """
         if not exclude:
             return max(self.delimiters.values())
+
         return max(v for k, v in self.delimiters.items() if k not in exclude)
 
     def delimiter_count_with_priority(self, priority: Priority = 0) -> int:
@@ -250,6 +256,7 @@ def is_split_after_delimiter(leaf: Leaf) -> Priority:
                     and grandparent.type in _FOR_EXPRLIST_PARENTS
                 ):
                     return 0
+
             # Lambda parameter commas aren't delimiters either. They are normally
             # hidden by the lambda depth, but not when a comment splits `lambda`
             # from them.
@@ -257,6 +264,7 @@ def is_split_after_delimiter(leaf: Leaf) -> Priority:
                 grandparent = parent.parent
                 if grandparent is not None and grandparent.type in _LAMBDA_PARENTS:
                     return 0
+
         return COMMA_PRIORITY
 
     return 0
@@ -283,18 +291,22 @@ def _is_split_before_name_delimiter(
             or leaf.prev_sibling.value != "async"
         ):
             return COMPREHENSION_PRIORITY
+
         return 0
 
     if value == "if":
         if parent_type in _COMP_IF_PARENTS:
             return COMPREHENSION_PRIORITY
+
         if parent_type == syms.test:
             return TERNARY_PRIORITY
+
         return 0
 
     if value == "else":
         if parent_type == syms.test:
             return TERNARY_PRIORITY
+
         return 0
 
     if value == "in":
@@ -304,6 +316,7 @@ def _is_split_before_name_delimiter(
             and previous.value == "not"
         ):
             return COMPARATOR_PRIORITY
+
         return 0
 
     if (
@@ -316,6 +329,7 @@ def _is_split_before_name_delimiter(
         )
     ):
         return COMPARATOR_PRIORITY
+
     return 0
 
 
@@ -331,6 +345,7 @@ def is_split_before_delimiter(leaf: Leaf, previous: Leaf | None = None) -> Prior
     if leaf_type == token.NAME:
         if leaf.value not in _SPLIT_BEFORE_NAME_VALUES:
             return 0
+
         return _is_split_before_name_delimiter(leaf, previous)
 
     if leaf_type not in _SPLIT_BEFORE_NON_NAME_TYPES:
@@ -343,6 +358,7 @@ def is_split_before_delimiter(leaf: Leaf, previous: Leaf | None = None) -> Prior
             and (previous is None or previous.type in CLOSING_BRACKETS)
         ):
             return DOT_PRIORITY
+
         return 0
 
     if leaf_type in MATH_OPERATORS:
@@ -352,8 +368,10 @@ def is_split_before_delimiter(leaf: Leaf, previous: Leaf | None = None) -> Prior
             leaf, within=_VARARGS_AND_UNPACKING_PARENTS
         ):
             return 0
+
         if leaf.parent and leaf.parent.type not in _MATH_NON_DELIMITER_PARENTS:
             return MATH_PRIORITIES[leaf_type]
+
         return 0
 
     if leaf_type in COMPARATORS:
@@ -362,12 +380,14 @@ def is_split_before_delimiter(leaf: Leaf, previous: Leaf | None = None) -> Prior
     if leaf_type in _STRING_START_TOKENS:
         if previous is not None and previous.type in _STRING_END_TOKENS:
             return STRING_PRIORITY
+
         return 0
 
     if leaf_type == token.ASYNC and (
         not isinstance(leaf.prev_sibling, Leaf) or leaf.prev_sibling.value != "async"
     ):
         return COMPREHENSION_PRIORITY
+
     return 0
 
 
@@ -393,8 +413,10 @@ def max_delimiter_priority(children: list[LN]) -> Priority:
     bt = BracketTracker()
     for leaf in _top_level_leaves(children):
         bt.mark(leaf)
+
     if not bt.delimiters:
         return 0
+
     return max(bt.delimiters.values())
 
 

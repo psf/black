@@ -1583,9 +1583,11 @@ def _is_awaited_value_of_tuple_target(rhs: RHSResult) -> bool:
     head = rhs.head.leaves
     if rhs.opening_bracket.value or len(head) < 2 or head[-2].type != token.AWAIT:
         return False
+
     equals = [index for index, leaf in enumerate(head) if leaf.type == token.EQUAL]
     if len(equals) != 1:
         return False
+
     target, value = head[: equals[0]], head[equals[0] + 1 :]
     return (
         target[0].type == token.LPAR
@@ -1665,6 +1667,7 @@ def _prefer_split_rhs_oop_over_rhs(
         # aren't used for the split instead.
         while before_opening_bracket[-1].type != token.EQUAL:
             before_opening_bracket = before_opening_bracket[:-1]
+
     if (
         Preview.remove_redundant_list_parentheses in mode
         and rhs.opening_bracket.parent is not None
@@ -1953,11 +1956,14 @@ def _is_element_continued(leaf: Leaf, next_leaf: Leaf) -> bool:
     """
     if next_leaf.type in CLOSING_BRACKETS:
         return False
+
     parent_type = next_leaf.parent.type if next_leaf.parent else None
     if parent_type in {syms.comp_for, syms.old_comp_for}:
         return next_leaf.value != "in"
+
     if parent_type in {syms.lambdef, syms.old_lambdef}:
         return next_leaf.type != token.COLON or leaf.value == "lambda"
+
     return True
 
 
@@ -3612,6 +3618,7 @@ def generate_trailers_to_omit(line: Line, line_length: int) -> Iterator[set[Leaf
             has_inline_comment = False
             # `leaf_length` doesn't include the two spaces before each comment.
             length += 2 * len(line.comments_after(leaf))
+
         if leaf.type == STANDALONE_COMMENT or has_inline_comment:
             break
 
@@ -3738,6 +3745,7 @@ def run_transformer(
             id(leaf): _is_element_continued(leaf, next_leaf)
             for leaf, next_leaf in pairwise(code_leaves)
         }
+
     result: list[Line] = []
     for transformed_line in transform(line, features, mode):
         transformed_line_str = line_to_string(transformed_line)
