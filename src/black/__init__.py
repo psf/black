@@ -1193,8 +1193,15 @@ def format_file_in_place(
     )
 
     if write_back == WriteBack.YES:
-        with open(src, "w", encoding=encoding, newline=newline) as f:
-            f.write(dst_contents)
+        # An editor may have saved a newer version while Black was formatting.
+        # Compare and write through the same handle without truncating on open.
+        output = dst_contents.replace("\n", newline).encode(encoding)
+        with open(src, "r+b") as f:
+            if f.read() != src_bytes:
+                raise ValueError("File changed while formatting. Please retry.")
+            f.seek(0)
+            f.write(output)
+            f.truncate()
     elif write_back in (WriteBack.DIFF, WriteBack.COLOR_DIFF):
         now = datetime.now(timezone.utc)
         bom, encoding = _separate_bom(encoding)

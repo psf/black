@@ -217,6 +217,22 @@ def test_docstring_with_custom_doctest_option(monkeypatch: pytest.MonkeyPatch) -
         assert result.failed == 0, output.getvalue()
 
 
+def test_preserve_edits_during_formatting(tmp_path: Path) -> None:
+    path = tmp_path / "example.py"
+    path.write_bytes(b"x=1\n")
+
+    def save_during_formatting(*args: object, **kwargs: object) -> str:
+        path.write_bytes(b"x=2\n")
+        return "x = 1\n"
+
+    with patch.object(black, "format_file_contents", save_during_formatting):
+        with pytest.raises(ValueError, match="changed while formatting"):
+            black.format_file_in_place(
+                path, fast=False, mode=DEFAULT_MODE, write_back=black.WriteBack.YES
+            )
+    assert path.read_bytes() == b"x=2\n"
+
+
 def test_fmt_off_reindent_reports_black_not_the_user(tmp_path: Path) -> None:
     """Black must own the error when its own output fails to parse.
 
