@@ -2729,11 +2729,11 @@ def _is_disallowed_comparison_operand(node: LN) -> bool:
     )
 
 
-def _is_comparison_implicit_concat(operand: Node) -> bool:
+def _is_comparison_implicit_concat(operand: LN) -> bool:
     """Return True if parenthesized operand wraps an implicitly concatenated string."""
     if _is_implicitly_concatenated_string(operand):
         return True
-    if len(operand.children) < 3:
+    if not isinstance(operand, Node) or len(operand.children) < 3:
         return False
     middle = operand.children[1]
     if isinstance(middle, Node) and middle.type == syms.power and middle.children:
