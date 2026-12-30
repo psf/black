@@ -5254,6 +5254,12 @@ class TestASTSafety(BlackBaseTestCase):
         self.check_ast_equivalence("1+2", "1    +   2")
         self.check_ast_equivalence("hi # comment", "hi")
 
+    def test_repeated_ast_nodes_keep_distinct_values(self) -> None:
+        source = "a + b; a + c"
+        self.check_ast_equivalence(source, "a + b\na + c")
+        self.check_ast_equivalence(source, "a + b; a + b", should_fail=True)
+        self.check_ast_equivalence(source, "a + b; a - c", should_fail=True)
+
     def test_assert_equivalent_del(self) -> None:
         self.check_ast_equivalence("del (a, b)", "del a, b")
 
