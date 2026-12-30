@@ -2386,6 +2386,10 @@ class BlackTestCase(BlackBaseTestCase):
             ('preview = "true"', "preview should be a boolean, got 'true'"),
             ("preview = 1", "preview should be a boolean, got 1"),
             ("required-version = 0", "required-version should be a string, got 0"),
+            (
+                "python-cell-magics = {foo = 1}",
+                "python-cell-magics should be a list, got {'foo': 1}",
+            ),
             ("line-length = 100", None),
             ("preview = true", None),
             ('extend-exclude = "foo"', None),
@@ -2403,6 +2407,25 @@ class BlackTestCase(BlackBaseTestCase):
                     assert "Config key" not in result.stderr
                 else:
                     assert f"Config key {warning} (in {config})" in result.stderr
+
+    def test_pyproject_toml_rejects_lists_for_single_values(self) -> None:
+        for setting, error in [
+            ("line-length = [100]", "line-length must be an integer"),
+            ("line-length = {value = 100}", "line-length must be an integer"),
+            ("preview = [true]", "preview must be a boolean"),
+            ('cache-dir = ["foo"]', "cache-dir must be a string"),
+            ('required-version = ["26"]', "required-version must be a string"),
+        ]:
+            with self.subTest(setting=setting), TemporaryDirectory() as workspace:
+                config = Path(workspace) / "pyproject.toml"
+                config.write_text(f"[tool.black]\n{setting}\n", encoding="utf-8")
+
+                result = BlackRunner().invoke(
+                    black.main, ["--config", str(config), "--code", "print(1)"]
+                )
+
+                assert result.exit_code == 2
+                assert f"Config key {error}" in result.stderr
 
     def test_parse_pyproject_toml_project_metadata(self) -> None:
         for test_toml, expected in [

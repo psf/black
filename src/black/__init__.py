@@ -224,15 +224,17 @@ def spellcheck_pyproject_toml_keys(
 def check_pyproject_toml_value_types(
     ctx: click.Context, config: dict[str, Any], config_file_path: str
 ) -> None:
-    """Warn about values that rely on Click to convert them to the right type."""
+    """Warn about wrongly typed values, and reject those Click cannot convert."""
     params = {param.name: param for param in ctx.command.params}
     for key, value in config.items():
         param = params.get(key)
-        if param is None or param.multiple or isinstance(value, (list, dict)):
+        if param is None:
             continue
 
         expected_type: type
-        if isinstance(param.type, click.types.IntParamType):
+        if param.multiple:
+            expected_type, description = list, "a list"
+        elif isinstance(param.type, click.types.IntParamType):
             expected_type, description = int, "an integer"
         elif isinstance(param.type, click.types.BoolParamType):
             expected_type, description = bool, "a boolean"
@@ -240,12 +242,19 @@ def check_pyproject_toml_value_types(
             expected_type, description = str, "a string"
 
         # `isinstance` would accept booleans as integers.
-        if type(value) is not expected_type:
-            out(
-                f"Config key {key.replace('_', '-')} should be {description}, got"
-                f" {value!r} (in {config_file_path})",
-                fg="red",
+        if type(value) is expected_type:
+            continue
+
+        option_name = key.replace("_", "-")
+        if isinstance(value, (list, dict)) and not param.multiple:
+            raise click.BadOptionUsage(
+                option_name, f"Config key {option_name} must be {description}"
             )
+        out(
+            f"Config key {option_name} should be {description}, got {value!r}"
+            f" (in {config_file_path})",
+            fg="red",
+        )
 
 
 def target_version_option_callback(
