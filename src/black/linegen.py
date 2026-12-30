@@ -2115,8 +2115,8 @@ def delimiter_split(
     split_lines: list[Line] = []
     lowest_depth = sys.maxsize
     # If the opening bracket was split onto an earlier line, this line isn't a whole
-    # collection and a trailing comma at its end would land outside of it. If the closing
-    # bracket is on a later line, the trailing comma could land inside of an element.
+    # collection and a trailing comma at its end would land outside of it. If the
+    # closing bracket is on a later line, the comma could land inside of an element.
     trailing_comma_safe = not (
         _has_unmatched_closing_bracket(line) or _ends_inside_element(line)
     )
