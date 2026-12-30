@@ -305,8 +305,14 @@ def _is_split_before_name_delimiter(
             return COMPARATOR_PRIORITY
         return 0
 
-    if parent_type == syms.comp_op and not (
-        previous is not None and previous.type == token.NAME and previous.value == "is"
+    if (
+        value == "not"
+        and parent_type == syms.comp_op
+        and not (
+            previous is not None
+            and previous.type == token.NAME
+            and previous.value == "is"
+        )
     ):
         return COMPARATOR_PRIORITY
     return 0
@@ -357,7 +363,9 @@ def is_split_before_delimiter(leaf: Leaf, previous: Leaf | None = None) -> Prior
             return STRING_PRIORITY
         return 0
 
-    if not isinstance(leaf.prev_sibling, Leaf) or leaf.prev_sibling.value != "async":
+    if leaf_type == token.ASYNC and (
+        not isinstance(leaf.prev_sibling, Leaf) or leaf.prev_sibling.value != "async"
+    ):
         return COMPREHENSION_PRIORITY
     return 0
 
