@@ -101,6 +101,10 @@ def color_diff(contents: str) -> str:
     lines = contents.split("\n")
     header_end = 0
     for i, line in enumerate(lines):
+        # Keep the color reset before CRLF so pagers don't display a stray ^M.
+        cr = "\r" if line.endswith("\r") else ""
+        line = line.removesuffix("\r")
+
         # Each file or notebook cell starts with two headers and a hunk marker.
         # Changed source lines can also start with "---" or "+++".
         if (
@@ -110,6 +114,7 @@ def color_diff(contents: str) -> str:
             and lines[i + 2].startswith("@@ ")
         ):
             header_end = i + 2
+
         if i < header_end:
             line = "\033[1m" + line + "\033[0m"  # bold, reset
         elif line.startswith("@@"):
@@ -118,7 +123,7 @@ def color_diff(contents: str) -> str:
             line = "\033[32m" + line + "\033[0m"  # green, reset
         elif line.startswith("-"):
             line = "\033[31m" + line + "\033[0m"  # red, reset
-        lines[i] = line
+        lines[i] = line + cr
     return "\n".join(lines)
 
 
