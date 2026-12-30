@@ -86,10 +86,9 @@ def test_empty() -> None:
 @pytest.mark.incompatible_with_mypyc
 def test_safe_format_reuses_stability_check() -> None:
     with patch("black._format_str_once", wraps=black._format_str_once) as format_once:
-        assert (
-            black.format_file_contents("x=1", fast=False, mode=black.Mode())
-            == "x = 1\n"
-        )
+        assert black.format_file_contents(
+            "x=1", fast=False, mode=black.Mode()
+        ) == "x = 1\n"
     assert format_once.call_count == 2
 
 
@@ -99,10 +98,9 @@ def test_safe_format_checks_stability_when_second_pass_changes() -> None:
     with patch(
         "black._format_str_once", side_effect=["x = 1\n", "x = 1\n\n", "x = 1\n\n"]
     ) as format_once:
-        assert (
-            black.format_file_contents("x=1", fast=False, mode=black.Mode())
-            == "x = 1\n\n"
-        )
+        assert black.format_file_contents(
+            "x=1", fast=False, mode=black.Mode()
+        ) == "x = 1\n\n"
     assert format_once.call_count == 3
 
 

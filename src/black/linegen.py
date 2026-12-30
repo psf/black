@@ -331,19 +331,16 @@ class LineGenerator(Visitor[Line]):
                             child.children[0].prefix + str(child.children[1]).strip()
                         )
                         candidate = (header + inner).split("\n", 1)[0]
-                        keep_single_as_written = (
-                            str_width(candidate) > self.mode.line_length
-                        )
-                    if (
-                        maybe_make_parens_invisible_in_atom(
-                            child,
-                            parent=node,
-                            mode=self.mode,
-                            features=self.features,
-                            remove_brackets_around_comma=False,
-                        )
-                        or keep_single_as_written
-                    ):
+                        keep_single_as_written = str_width(
+                            candidate
+                        ) > self.mode.line_length
+                    if maybe_make_parens_invisible_in_atom(
+                        child,
+                        parent=node,
+                        mode=self.mode,
+                        features=self.features,
+                        remove_brackets_around_comma=False,
+                    ) or keep_single_as_written:
                         wrap_in_parentheses(node, child, visible=keep_single_as_written)
                 else:
                     wrap_in_parentheses(node, child, visible=False)

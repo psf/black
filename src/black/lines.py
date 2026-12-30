@@ -1398,9 +1398,9 @@ class EmptyLineTracker:
         if comment_to_add_newlines is not None:
             previous_block = comment_to_add_newlines.previous_block
             if previous_block is not None:
-                comment_to_add_newlines.before = (
-                    max(comment_to_add_newlines.before, newlines) - previous_block.after
-                )
+                comment_to_add_newlines.before = max(
+                    comment_to_add_newlines.before, newlines
+                ) - previous_block.after
                 newlines = 0
         return newlines, 0
 
@@ -1889,6 +1889,30 @@ def can_omit_invisible_parens(
         # a leading opening bracket and a trailing closing bracket.  If the
         # opening bracket doesn't match our rule, maybe the closing will.
 
+    if (
+        Preview.omit_invisible_parens_for_leading_trailer in mode
+        and len(bt.delimiters) == 1
+    ):
+        # With a single delimiter, also omit if the expression starts with a
+        # call or subscript whose brackets come before the delimiter
+        # (e.g. `func(...) == foo`, #1840). The brackets of the leading
+        # trailer give the RHS splitter a place to break, just like a
+        # leading opening bracket does, so the two sides of a comparison
+        # are split symmetrically instead of wrapping the whole
+        # expression in parentheses. Only a single-delimiter body with a
+        # plain tail after the trailer qualifies: with more operators, or
+        # a second bracketed expression after the first, keeping the
+        # parentheses reads better.
+        for leaf in line.leaves:
+            if id(leaf) in bt.delimiters:
+                break
+            if leaf.type in OPENING_BRACKETS:
+                if _can_omit_opening_paren(
+                    line, first=leaf, line_length=line_length
+                ) and _tail_after_bracket_is_bracket_free(line, leaf):
+                    return True
+                break
+
     penultimate = line.leaves[-2]
     last = line.leaves[-1]
 
@@ -1939,6 +1963,36 @@ def _can_omit_opening_paren(line: Line, *, first: Leaf, line_length: int) -> boo
             return True
 
     return False
+
+
+def _tail_after_bracket_is_bracket_free(line: Line, opening: Leaf) -> bool:
+    """Is there no further opening bracket after `opening`'s pair closes?
+
+    `opening` is the first bracket of a leading trailer, e.g. the `(` of
+    `func(...)` in `func(...) == foo`. The tail after the trailer
+    (e.g. ` == foo`) must be plain for the RHS splitter to break on the
+    trailer's brackets instead of wrapping the whole expression.
+    """
+    seen_opening = False
+    tail_started = False
+    depth = 0
+    for leaf in line.leaves:
+        if not seen_opening:
+            if leaf is opening:
+                seen_opening = True
+                depth = 1
+            continue
+        if tail_started:
+            if leaf.type in OPENING_BRACKETS:
+                return False
+            continue
+        if leaf.type in OPENING_BRACKETS:
+            depth += 1
+        elif leaf.type in CLOSING_BRACKETS:
+            depth -= 1
+            if depth == 0:
+                tail_started = True
+    return tail_started
 
 
 def _can_omit_closing_paren(line: Line, *, last: Leaf, line_length: int) -> bool:

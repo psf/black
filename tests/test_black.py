@@ -3062,9 +3062,9 @@ class BlackTestCase(BlackBaseTestCase):
                 BlackRunner().invoke(black.main, args)
                 pyproject_path = Path(Path.cwd(), "pyproject.toml").resolve()
 
-            assert (
-                len(parse.mock_calls) >= 1
-            ), "Expected config parse to be called with the current directory."
+            assert len(
+                parse.mock_calls
+            ) >= 1, "Expected config parse to be called with the current directory."
 
             _, call_args, _ = parse.mock_calls[0]
             assert (
@@ -3082,9 +3082,9 @@ class BlackTestCase(BlackBaseTestCase):
                 BlackRunner().invoke(black.main, args)
 
                 pyproject_path = Path(Path().cwd().parent, "pyproject.toml").resolve()
-                assert (
-                    len(parse.mock_calls) >= 1
-                ), "Expected config parse to be called with the current directory."
+                assert len(
+                    parse.mock_calls
+                ) >= 1, "Expected config parse to be called with the current directory."
 
                 _, call_args, _ = parse.mock_calls[0]
                 assert (
@@ -3164,9 +3164,9 @@ class BlackTestCase(BlackBaseTestCase):
         source = original_line * 5
         expected = original_line + formatted_line * 2 + original_line * 2
 
-        assert (
-            black.format_str(source, mode=black.FileMode(), lines=[(2, 3)]) == expected
-        )
+        assert black.format_str(
+            source, mode=black.FileMode(), lines=[(2, 3)]
+        ) == expected
 
     def test_disjoint_line_ranges_leave_repeated_middle_line_unchanged(self) -> None:
         original_line = 'print ( "format me" )\n'
@@ -3174,10 +3174,9 @@ class BlackTestCase(BlackBaseTestCase):
         source = original_line * 3
         expected = formatted_line + original_line + formatted_line
 
-        assert (
-            black.format_str(source, mode=black.FileMode(), lines=[(1, 1), (3, 3)])
-            == expected
-        )
+        assert black.format_str(
+            source, mode=black.FileMode(), lines=[(1, 1), (3, 3)]
+        ) == expected
 
     def test_line_ranges_at_start_of_file_stay_inside_joined_statement(self) -> None:
         # Regression for https://github.com/psf/black/issues/4052: the lines that
@@ -3196,9 +3195,9 @@ class BlackTestCase(BlackBaseTestCase):
             '    print  ( "This should not be formatted." )\n'
         )
 
-        assert (
-            black.format_str(source, mode=black.FileMode(), lines=[(1, 3)]) == expected
-        )
+        assert black.format_str(
+            source, mode=black.FileMode(), lines=[(1, 3)]
+        ) == expected
 
     def test_line_ranges_removed_at_start_of_file_stay_unformatted(self) -> None:
         # Regression for https://github.com/psf/black/issues/4052: the leading lines
@@ -3206,9 +3205,9 @@ class BlackTestCase(BlackBaseTestCase):
         source = "\n\nx  =  1\n"
         expected = "x  =  1\n"
 
-        assert (
-            black.format_str(source, mode=black.FileMode(), lines=[(2, 2)]) == expected
-        )
+        assert black.format_str(
+            source, mode=black.FileMode(), lines=[(2, 2)]
+        ) == expected
 
     def test_line_ranges_after_leading_blank_lines_target_the_right_lines(self) -> None:
         # The parse tree must carry the file's real line numbers, so a range
@@ -3234,9 +3233,9 @@ class BlackTestCase(BlackBaseTestCase):
             'print ( "f" )\n'
         )
 
-        assert (
-            black.format_str(source, mode=black.FileMode(), lines=[(5, 5)]) == expected
-        )
+        assert black.format_str(
+            source, mode=black.FileMode(), lines=[(5, 5)]
+        ) == expected
 
     def test_line_ranges_fmt_off_prefix_comment_indentation_is_stable(self) -> None:
         expected = textwrap.dedent("""\
@@ -3277,56 +3276,45 @@ class BlackTestCase(BlackBaseTestCase):
             "      \n"
         )
 
-        assert (
-            black.format_str(source, mode=black.FileMode(), lines=[(1, 3)]) == expected
-        )
+        assert black.format_str(
+            source, mode=black.FileMode(), lines=[(1, 3)]
+        ) == expected
 
     def test_line_ranges_blank_lines_after_imports(self) -> None:
         source = "import os\n\n\nx = 1\n"
         assert black.format_str(source, mode=black.FileMode(), lines=[(1, 1)]) == source
 
         source_class = "import os\n\n\n\nclass Foo:\n    pass\n"
-        assert (
-            black.format_str(
-                source_class, mode=black.FileMode(preview=True), lines=[(1, 1)]
-            )
-            == source_class
-        )
+        assert black.format_str(
+            source_class, mode=black.FileMode(preview=True), lines=[(1, 1)]
+        ) == source_class
 
         source_unselected_import = "import os\nx =  1\n"
-        assert (
-            black.format_str(
-                source_unselected_import, mode=black.FileMode(), lines=[(2, 2)]
-            )
-            == "import os\n\nx = 1\n"
-        )
+        assert black.format_str(
+            source_unselected_import, mode=black.FileMode(), lines=[(2, 2)]
+        ) == "import os\n\nx = 1\n"
 
         source_two_unselected = "import os\nx = 1\ny =  2\n"
-        assert (
-            black.format_str(
-                source_two_unselected, mode=black.FileMode(), lines=[(3, 3)]
-            )
-            == "import os\nx = 1\ny = 2\n"
-        )
+        assert black.format_str(
+            source_two_unselected, mode=black.FileMode(), lines=[(3, 3)]
+        ) == "import os\nx = 1\ny = 2\n"
 
     def test_line_ranges_remove_selected_trailing_blank_lines(self) -> None:
         # Selecting up to the last line lets Black drop the extra trailing blank
         # lines there, the same way a full-file run does. Blank lines past the
         # requested range are left alone.
         source = "x  =  1\n\n"
-        assert (
-            black.format_str(source, mode=black.FileMode(), lines=[(1, 2)]) == "x = 1\n"
-        )
-        assert (
-            black.format_str(source, mode=black.FileMode(), lines=[(1, 1)])
-            == "x = 1\n\n"
-        )
+        assert black.format_str(
+            source, mode=black.FileMode(), lines=[(1, 2)]
+        ) == "x = 1\n"
+        assert black.format_str(
+            source, mode=black.FileMode(), lines=[(1, 1)]
+        ) == "x = 1\n\n"
 
         source_multiple = "x  =  1\n\n\n"
-        assert (
-            black.format_str(source_multiple, mode=black.FileMode(), lines=[(1, 3)])
-            == "x = 1\n"
-        )
+        assert black.format_str(
+            source_multiple, mode=black.FileMode(), lines=[(1, 3)]
+        ) == "x = 1\n"
 
     def test_line_ranges_with_multiple_sources(self) -> None:
         with TemporaryDirectory() as workspace:
@@ -3398,31 +3386,25 @@ class BlackTestCase(BlackBaseTestCase):
         # These tests are here instead of in the normal cases because
         # of git's newline normalization and because it's hard to
         # get `\r` vs `\r\n` vs `\n` to display properly
-        assert (
-            black.format_str(
-                "try:\\\r# type: ignore\n pass\nfinally:\n pass\n",
-                mode=black.FileMode(),
-            )
-            == "try:  # type: ignore\r    pass\rfinally:\r    pass\r"
-        )
+        assert black.format_str(
+            "try:\\\r# type: ignore\n pass\nfinally:\n pass\n",
+            mode=black.FileMode(),
+        ) == "try:  # type: ignore\r    pass\rfinally:\r    pass\r"
         assert black.format_str("{\r}", mode=black.FileMode()) == "{}\r"
         assert black.format_str("pass #\r#\n", mode=black.FileMode()) == "pass  #\r#\r"
 
         assert black.format_str("x=\\\r\n1", mode=black.FileMode()) == "x = 1\r\n"
         assert black.format_str("x=\\\n1", mode=black.FileMode()) == "x = 1\n"
         assert black.format_str("x=\\\r1", mode=black.FileMode()) == "x = 1\r"
-        assert (
-            black.format_str("class A\\\r\n:...", mode=black.FileMode())
-            == "class A: ...\r\n"
-        )
-        assert (
-            black.format_str("class A\\\n:...", mode=black.FileMode())
-            == "class A: ...\n"
-        )
-        assert (
-            black.format_str("class A\\\r:...", mode=black.FileMode())
-            == "class A: ...\r"
-        )
+        assert black.format_str(
+            "class A\\\r\n:...", mode=black.FileMode()
+        ) == "class A: ...\r\n"
+        assert black.format_str(
+            "class A\\\n:...", mode=black.FileMode()
+        ) == "class A: ...\n"
+        assert black.format_str(
+            "class A\\\r:...", mode=black.FileMode()
+        ) == "class A: ...\r"
 
     def test_docstring_with_non_newline_line_break(self) -> None:
         # These tests are here instead of in the normal cases because a form feed
@@ -3497,10 +3479,9 @@ class BlackTestCase(BlackBaseTestCase):
                     f'"""{"a" * 10}{line_break}{"b" * 90}"""\n\nx = 1\n',
                 ),
             ):
-                assert (
-                    black.format_file_contents(mod_src, fast=False, mode=DEFAULT_MODE)
-                    == mod_expected
-                )
+                assert black.format_file_contents(
+                    mod_src, fast=False, mode=DEFAULT_MODE
+                ) == mod_expected
 
             # Function docstring: closing quotes stay on the same line (#3320)
             # and the docstring value must not change.
@@ -3521,10 +3502,9 @@ class BlackTestCase(BlackBaseTestCase):
                 'def f():\n    """\n    first\n'
                 f'    {"a" * 80}{line_break}{"b" * 10}\n    """\n'
             )
-            assert (
-                black.format_file_contents(multi_src, fast=False, mode=DEFAULT_MODE)
-                == multi_expected
-            )
+            assert black.format_file_contents(
+                multi_src, fast=False, mode=DEFAULT_MODE
+            ) == multi_expected
 
     def test_docstring_still_splits_on_real_line_breaks(self) -> None:
         # The counterpart to the test above: CR and CRLF *are* line breaks for
@@ -5144,15 +5124,14 @@ class TestDeFactoAPI:
 
     def test_format_str(self) -> None:
         # format_str and Mode should keep working
-        assert (
-            black.format_str("print('hello')", mode=black.Mode()) == 'print("hello")\n'
-        )
+        assert black.format_str(
+            "print('hello')", mode=black.Mode()
+        ) == 'print("hello")\n'
 
         # you can pass line length
-        assert (
-            black.format_str("print('hello')", mode=black.Mode(line_length=42))
-            == 'print("hello")\n'
-        )
+        assert black.format_str(
+            "print('hello')", mode=black.Mode(line_length=42)
+        ) == 'print("hello")\n'
 
         # invalid input raises InvalidInput
         with pytest.raises(black.InvalidInput):
@@ -5161,9 +5140,9 @@ class TestDeFactoAPI:
     def test_format_file_contents(self) -> None:
         # You probably should be using format_str() instead, but let's keep
         # this one around since people do use it
-        assert (
-            black.format_file_contents("x=1", fast=True, mode=black.Mode()) == "x = 1\n"
-        )
+        assert black.format_file_contents(
+            "x=1", fast=True, mode=black.Mode()
+        ) == "x = 1\n"
 
         with pytest.raises(black.NothingChanged):
             black.format_file_contents("x = 1\n", fast=True, mode=black.Mode())

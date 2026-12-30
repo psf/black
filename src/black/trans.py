@@ -1673,10 +1673,9 @@ class StringSplitter(BaseStringSplitter, CustomSplitMapMixin):
                 break_idx = csplit.break_idx
             else:
                 # Algorithmic Split (automatic)
-                max_bidx = (
-                    count_chars_in_width(rest_value, max_break_width)
-                    - string_op_leaves_length
-                )
+                max_bidx = count_chars_in_width(
+                    rest_value, max_break_width
+                ) - string_op_leaves_length
                 maybe_break_idx = self._get_break_idx(
                     rest_value, max_bidx, has_named_escape
                 )
