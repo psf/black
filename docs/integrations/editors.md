@@ -212,7 +212,10 @@ global setting, follow these steps:
 
 Commands and shortcuts:
 
-- `:Black` to format the entire file (ranges not supported);
+- `:Black` to format the entire file, or only some lines when given a range, such as
+  `:10,20Black` or `:'<,'>Black` for the lines selected in visual mode (see
+  [`--line-ranges`](../usage_and_configuration/the_basics.md#line-ranges) for the
+  limitations);
   - you can optionally pass `target_version=<version>` with the same values as in the
     command line.
 - `:BlackUpgrade` to upgrade _Black_ inside the virtualenv;

@@ -199,6 +199,9 @@ def Black(**kwargs):
 
     Using also target_version instead of target_versions to remain
     consistent to Black's documentation of the structure of pyproject.toml.
+
+    kwargs["lines"] is a range such as "3-5" when only these lines should be
+    formatted.
     """
     start = time.time()
     configs = get_configs()
@@ -224,11 +227,16 @@ def Black(**kwargs):
     quiet = configs["quiet"]
 
     buffer_str = "\n".join(vim.current.buffer) + "\n"
+    format_kwargs = {}
     try:
+        if "lines" in kwargs:
+            # Only passed when needed, as Black before 23.11.0 doesn't accept it
+            format_kwargs["lines"] = black.parse_line_ranges([kwargs["lines"]])
         new_buffer_str = black.format_file_contents(
             buffer_str,
             fast=configs["fast"],
             mode=mode,
+            **format_kwargs,
         )
     except black.NothingChanged:
         if not quiet:

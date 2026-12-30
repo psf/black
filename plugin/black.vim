@@ -32,7 +32,7 @@ if v:version < 700 || !has('python3')
 
         echo "The black.vim plugin requires" join(messages, " and ")
     endfunc
-    command! Black :call __ERROR()
+    command! -range Black :call __ERROR()
     command! BlackUpgrade :call __ERROR()
     command! BlackVersion :call __ERROR()
     finish
@@ -90,6 +90,7 @@ function BlackComplete(ArgLead, CmdLine, CursorPos)
 \   ]
 endfunction
 
-command! -nargs=* -complete=customlist,BlackComplete Black :call black#Black(<f-args>)
+" Without a range, <count> is -1 and the entire file is formatted
+command! -range -nargs=* -complete=customlist,BlackComplete Black :call call('black#Black', (<count> < 0 ? [] : ['lines=<line1>-<line2>']) + [<f-args>])
 command! BlackUpgrade :call black#BlackUpgrade()
 command! BlackVersion :call black#BlackVersion()
