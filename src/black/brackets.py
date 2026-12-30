@@ -13,6 +13,7 @@ from black.nodes import (
     OPENING_BRACKETS,
     UNPACKING_PARENTS,
     VARARGS_PARENTS,
+    VARARGS_SPECIALS,
     is_vararg,
     syms,
 )
@@ -51,6 +52,31 @@ MATH_PRIORITIES: Final = {
 }
 DOT_PRIORITY: Final = 1
 
+_VARARGS_AND_UNPACKING_PARENTS: Final = VARARGS_PARENTS | UNPACKING_PARENTS
+_DOT_NON_DELIMITER_PARENTS: Final = frozenset({syms.import_from, syms.dotted_name})
+_MATH_NON_DELIMITER_PARENTS: Final = frozenset(
+    {syms.factor, syms.star_expr, syms.subscript_star}
+)
+_STRING_START_TOKENS: Final = frozenset(
+    {token.STRING, token.FSTRING_START, token.TSTRING_START}
+)
+_STRING_END_TOKENS: Final = frozenset(
+    {token.STRING, token.FSTRING_END, token.TSTRING_END}
+)
+_SPLIT_BEFORE_NON_NAME_TYPES: Final = frozenset(
+    {token.DOT, token.ASYNC} | _STRING_START_TOKENS | MATH_OPERATORS | COMPARATORS
+)
+_SPLIT_BEFORE_NAME_VALUES: Final = frozenset(
+    {"for", "if", "else", "is", "in", "not"} | LOGIC_OPERATORS
+)
+_COMP_FOR_PARENTS: Final = frozenset({syms.comp_for, syms.old_comp_for})
+_COMP_IF_PARENTS: Final = frozenset({syms.comp_if, syms.old_comp_if})
+_IN_PARENTS: Final = frozenset({syms.comp_op, syms.comparison})
+_FOR_EXPRLIST_PARENTS: Final = frozenset(
+    {syms.comp_for, syms.old_comp_for, syms.for_stmt}
+)
+_LAMBDA_PARENTS: Final = frozenset({syms.lambdef, syms.old_lambdef})
+
 
 class BracketMatchError(Exception):
     """Raised when an opening bracket is unable to be matched to a closing bracket."""
@@ -86,22 +112,18 @@ class BracketTracker:
         needed) and it's on depth 0, its `id()` is stored in the tracker's
         `delimiters` field.
         """
-        if leaf.type == token.COMMENT:
+        leaf_type = leaf.type
+        if leaf_type == token.COMMENT:
             return
 
-        if (
-            self.depth == 0
-            and leaf.type in CLOSING_BRACKETS
-            and (self.depth, leaf.type) not in self.bracket_match
-        ):
-            return
-
-        self.maybe_decrement_after_for_loop_variable(leaf)
-        self.maybe_decrement_after_lambda_arguments(leaf)
-        if leaf.type in CLOSING_BRACKETS:
-            self.depth -= 1
+        depth = self.depth
+        if leaf_type in CLOSING_BRACKETS:
+            if depth == 0 and (0, leaf_type) not in self.bracket_match:
+                return
+            depth -= 1
+            self.depth = depth
             try:
-                opening_bracket = self.bracket_match.pop((self.depth, leaf.type))
+                opening_bracket = self.bracket_match.pop((depth, leaf_type))
             except KeyError as e:
                 raise BracketMatchError(
                     "Unable to match a closing bracket to the following opening"
@@ -110,29 +132,70 @@ class BracketTracker:
             leaf.opening_bracket = opening_bracket
             if not leaf.value:
                 self.invisible.append(leaf)
-        leaf.bracket_depth = self.depth
-        if self.depth == 0:
-            delim = is_split_before_delimiter(leaf, self.previous)
-            if delim and self.previous is not None:
-                self.delimiters[id(self.previous)] = delim
-            else:
+            leaf.bracket_depth = depth
+            self.previous = leaf
+            return
+
+        if leaf_type == token.NAME:
+            value = leaf.value
+            if (
+                self._for_loop_depths
+                and value == "in"
+                and self._for_loop_depths[-1] == depth
+            ):
+                depth -= 1
+                self.depth = depth
+                self._for_loop_depths.pop()
+            leaf.bracket_depth = depth
+            if (
+                depth == 0
+                and self.previous is not None
+                and value in _SPLIT_BEFORE_NAME_VALUES
+            ):
+                delim = _is_split_before_name_delimiter(leaf, self.previous)
+                if delim:
+                    self.delimiters[id(self.previous)] = delim
+            if value == "lambda":
+                self.depth = depth + 1
+                self._lambda_argument_depths.append(self.depth)
+            elif value == "for":
+                self.depth = depth + 1
+                self._for_loop_depths.append(self.depth)
+            self.previous = leaf
+            return
+
+        if (
+            leaf_type == token.COLON
+            and self._lambda_argument_depths
+            and self._lambda_argument_depths[-1] == depth
+        ):
+            depth -= 1
+            self.depth = depth
+            self._lambda_argument_depths.pop()
+
+        leaf.bracket_depth = depth
+        if depth == 0:
+            if leaf_type == token.COMMA:
                 delim = is_split_after_delimiter(leaf)
                 if delim:
                     self.delimiters[id(leaf)] = delim
-        if leaf.type in OPENING_BRACKETS:
-            self.bracket_match[self.depth, BRACKET[leaf.type]] = leaf
-            self.depth += 1
+            elif (
+                self.previous is not None and leaf_type in _SPLIT_BEFORE_NON_NAME_TYPES
+            ):
+                delim = is_split_before_delimiter(leaf, self.previous)
+                if delim:
+                    self.delimiters[id(self.previous)] = delim
+
+        if leaf_type in OPENING_BRACKETS:
+            self.bracket_match[depth, BRACKET[leaf_type]] = leaf
+            self.depth = depth + 1
             if not leaf.value:
                 self.invisible.append(leaf)
+
         self.previous = leaf
-        self.maybe_increment_lambda_arguments(leaf)
-        self.maybe_increment_for_loop_variable(leaf)
 
     def any_open_for_or_lambda(self) -> bool:
-        """Return True if there is an open for or lambda expression on the line.
-
-        See maybe_increment_for_loop_variable and maybe_increment_lambda_arguments
-        for details."""
+        """Return True if there is an open for or lambda expression on the line."""
         return bool(self._for_loop_depths or self._lambda_argument_depths)
 
     def any_open_brackets(self) -> bool:
@@ -145,6 +208,8 @@ class BracketTracker:
         Values are consistent with what `is_split_*_delimiter()` return.
         Raises ValueError on no delimiters.
         """
+        if not exclude:
+            return max(self.delimiters.values())
         return max(v for k, v in self.delimiters.items() if k not in exclude)
 
     def delimiter_count_with_priority(self, priority: Priority = 0) -> int:
@@ -157,59 +222,6 @@ class BracketTracker:
 
         priority = priority or self.max_delimiter_priority()
         return sum(1 for p in self.delimiters.values() if p == priority)
-
-    def maybe_increment_for_loop_variable(self, leaf: Leaf) -> bool:
-        """In a for loop, or comprehension, the variables are often unpacks.
-
-        To avoid splitting on the comma in this situation, increase the depth of
-        tokens between `for` and `in`.
-        """
-        if leaf.type == token.NAME and leaf.value == "for":
-            self.depth += 1
-            self._for_loop_depths.append(self.depth)
-            return True
-
-        return False
-
-    def maybe_decrement_after_for_loop_variable(self, leaf: Leaf) -> bool:
-        """See `maybe_increment_for_loop_variable` above for explanation."""
-        if (
-            self._for_loop_depths
-            and self._for_loop_depths[-1] == self.depth
-            and leaf.type == token.NAME
-            and leaf.value == "in"
-        ):
-            self.depth -= 1
-            self._for_loop_depths.pop()
-            return True
-
-        return False
-
-    def maybe_increment_lambda_arguments(self, leaf: Leaf) -> bool:
-        """In a lambda expression, there might be more than one argument.
-
-        To avoid splitting on the comma in this situation, increase the depth of
-        tokens between `lambda` and `:`.
-        """
-        if leaf.type == token.NAME and leaf.value == "lambda":
-            self.depth += 1
-            self._lambda_argument_depths.append(self.depth)
-            return True
-
-        return False
-
-    def maybe_decrement_after_lambda_arguments(self, leaf: Leaf) -> bool:
-        """See `maybe_increment_lambda_arguments` above for explanation."""
-        if (
-            self._lambda_argument_depths
-            and self._lambda_argument_depths[-1] == self.depth
-            and leaf.type == token.COLON
-        ):
-            self.depth -= 1
-            self._lambda_argument_depths.pop()
-            return True
-
-        return False
 
     def get_open_lsqb(self) -> Leaf | None:
         """Return the most recent opening square bracket (if any)."""
@@ -228,25 +240,81 @@ def is_split_after_delimiter(leaf: Leaf) -> Priority:
         # For-target commas are tuple-packing, not list delimiters; splitting
         # on them produces invalid Python if `for` lands on another line (#4296).
         parent = leaf.parent
-        if parent is not None and parent.type == syms.exprlist:
-            grandparent = parent.parent
-            if grandparent is not None and grandparent.type in {
-                syms.comp_for,
-                syms.old_comp_for,
-                syms.for_stmt,
-            }:
-                return 0
-        # Lambda parameter commas aren't delimiters either. They are normally hidden
-        # by the lambda depth, but not when a comment splits `lambda` from them.
-        if parent is not None and parent.type == syms.varargslist:
-            grandparent = parent.parent
-            if grandparent is not None and grandparent.type in {
-                syms.lambdef,
-                syms.old_lambdef,
-            }:
-                return 0
+        if parent is not None:
+            parent_type = parent.type
+            if parent_type == syms.exprlist:
+                grandparent = parent.parent
+                if (
+                    grandparent is not None
+                    and grandparent.type in _FOR_EXPRLIST_PARENTS
+                ):
+                    return 0
+            # Lambda parameter commas aren't delimiters either. They are normally
+            # hidden by the lambda depth, but not when a comment splits `lambda`
+            # from them.
+            elif parent_type == syms.varargslist:
+                grandparent = parent.parent
+                if grandparent is not None and grandparent.type in _LAMBDA_PARENTS:
+                    return 0
         return COMMA_PRIORITY
 
+    return 0
+
+
+def _is_split_before_name_delimiter(
+    leaf: Leaf, previous: Leaf | None = None
+) -> Priority:
+    value = leaf.value
+    if value == "is":
+        return COMPARATOR_PRIORITY
+
+    parent = leaf.parent
+    if parent is None:
+        return 0
+
+    if value in LOGIC_OPERATORS:
+        return LOGIC_PRIORITY
+
+    parent_type = parent.type
+    if value == "for":
+        if parent_type in _COMP_FOR_PARENTS and (
+            not isinstance(leaf.prev_sibling, Leaf)
+            or leaf.prev_sibling.value != "async"
+        ):
+            return COMPREHENSION_PRIORITY
+        return 0
+
+    if value == "if":
+        if parent_type in _COMP_IF_PARENTS:
+            return COMPREHENSION_PRIORITY
+        if parent_type == syms.test:
+            return TERNARY_PRIORITY
+        return 0
+
+    if value == "else":
+        if parent_type == syms.test:
+            return TERNARY_PRIORITY
+        return 0
+
+    if value == "in":
+        if parent_type in _IN_PARENTS and not (
+            previous is not None
+            and previous.type == token.NAME
+            and previous.value == "not"
+        ):
+            return COMPARATOR_PRIORITY
+        return 0
+
+    if (
+        value == "not"
+        and parent_type == syms.comp_op
+        and not (
+            previous is not None
+            and previous.type == token.NAME
+            and previous.value == "is"
+        )
+    ):
+        return COMPARATOR_PRIORITY
     return 0
 
 
@@ -258,91 +326,47 @@ def is_split_before_delimiter(leaf: Leaf, previous: Leaf | None = None) -> Prior
 
     Higher numbers are higher priority.
     """
-    if is_vararg(leaf, within=VARARGS_PARENTS | UNPACKING_PARENTS):
+    leaf_type = leaf.type
+    if leaf_type == token.NAME:
+        if leaf.value not in _SPLIT_BEFORE_NAME_VALUES:
+            return 0
+        return _is_split_before_name_delimiter(leaf, previous)
+
+    if leaf_type not in _SPLIT_BEFORE_NON_NAME_TYPES:
+        return 0
+
+    if leaf_type == token.DOT:
+        if (
+            leaf.parent
+            and leaf.parent.type not in _DOT_NON_DELIMITER_PARENTS
+            and (previous is None or previous.type in CLOSING_BRACKETS)
+        ):
+            return DOT_PRIORITY
+        return 0
+
+    if leaf_type in MATH_OPERATORS:
         # * and ** might also be MATH_OPERATORS but in this case they are not.
         # Don't treat them as a delimiter.
+        if leaf_type in VARARGS_SPECIALS and is_vararg(
+            leaf, within=_VARARGS_AND_UNPACKING_PARENTS
+        ):
+            return 0
+        if leaf.parent and leaf.parent.type not in _MATH_NON_DELIMITER_PARENTS:
+            return MATH_PRIORITIES[leaf_type]
         return 0
 
-    if (
-        leaf.type == token.DOT
-        and leaf.parent
-        and leaf.parent.type not in {syms.import_from, syms.dotted_name}
-        and (previous is None or previous.type in CLOSING_BRACKETS)
-    ):
-        return DOT_PRIORITY
-
-    if (
-        leaf.type in MATH_OPERATORS
-        and leaf.parent
-        and leaf.parent.type not in {syms.factor, syms.star_expr, syms.subscript_star}
-    ):
-        return MATH_PRIORITIES[leaf.type]
-
-    if leaf.type in COMPARATORS:
+    if leaf_type in COMPARATORS:
         return COMPARATOR_PRIORITY
 
-    if (
-        leaf.type in {token.STRING, token.FSTRING_START, token.TSTRING_START}
-        and previous is not None
-        and previous.type in {token.STRING, token.FSTRING_END, token.TSTRING_END}
-    ):
-        return STRING_PRIORITY
-
-    if leaf.type not in {token.NAME, token.ASYNC}:
+    if leaf_type in _STRING_START_TOKENS:
+        if previous is not None and previous.type in _STRING_END_TOKENS:
+            return STRING_PRIORITY
         return 0
 
-    if (
-        leaf.value == "for"
-        and leaf.parent
-        and leaf.parent.type in {syms.comp_for, syms.old_comp_for}
-        or leaf.type == token.ASYNC
-    ):
-        if (
-            not isinstance(leaf.prev_sibling, Leaf)
-            or leaf.prev_sibling.value != "async"
-        ):
-            return COMPREHENSION_PRIORITY
-
-    if (
-        leaf.value == "if"
-        and leaf.parent
-        and leaf.parent.type in {syms.comp_if, syms.old_comp_if}
+    if leaf_type == token.ASYNC and (
+        not isinstance(leaf.prev_sibling, Leaf) or leaf.prev_sibling.value != "async"
     ):
         return COMPREHENSION_PRIORITY
-
-    if leaf.value in {"if", "else"} and leaf.parent and leaf.parent.type == syms.test:
-        return TERNARY_PRIORITY
-
-    if leaf.value == "is":
-        return COMPARATOR_PRIORITY
-
-    if (
-        leaf.value == "in"
-        and leaf.parent
-        and leaf.parent.type in {syms.comp_op, syms.comparison}
-        and not (
-            previous is not None
-            and previous.type == token.NAME
-            and previous.value == "not"
-        )
-    ):
-        return COMPARATOR_PRIORITY
-
-    if (
-        leaf.value == "not"
-        and leaf.parent
-        and leaf.parent.type == syms.comp_op
-        and not (
-            previous is not None
-            and previous.type == token.NAME
-            and previous.value == "is"
-        )
-    ):
-        return COMPARATOR_PRIORITY
-
-    if leaf.value in LOGIC_OPERATORS and leaf.parent:
-        return LOGIC_PRIORITY
-
     return 0
 
 
@@ -368,11 +392,9 @@ def max_delimiter_priority(children: list[LN]) -> Priority:
     bt = BracketTracker()
     for leaf in _top_level_leaves(children):
         bt.mark(leaf)
-    try:
-        return bt.max_delimiter_priority()
-
-    except ValueError:
+    if not bt.delimiters:
         return 0
+    return max(bt.delimiters.values())
 
 
 def _top_level_leaves(children: Iterable[LN]) -> Iterator[Leaf]:

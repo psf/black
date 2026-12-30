@@ -224,7 +224,9 @@ def create_token(n_chars: int) -> str:
     assert n_chars > 0
     if n_chars == 1:
         return secrets.choice(string.ascii_letters)
-    if n_chars < 4:
+    # A four-character bytes literal like b"a" has room for only one hex
+    # digit, so a cell with 17 such magics would run out of unique masks.
+    if n_chars <= 4:
         return "_" + "".join(
             secrets.choice(string.ascii_letters + string.digits + "_")
             for _ in range(n_chars - 1)

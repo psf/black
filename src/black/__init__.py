@@ -147,15 +147,7 @@ def read_pyproject_toml(
 
     if not config:
         return None
-    else:
-        spellcheck_pyproject_toml_keys(ctx, list(config), value)
-        # Sanitize the values to be Click friendly. For more information please see:
-        # https://github.com/psf/black/issues/1458
-        # https://github.com/pallets/click/issues/1567
-        config = {
-            k: str(v) if not isinstance(v, (list, dict)) else v
-            for k, v in config.items()
-        }
+    spellcheck_pyproject_toml_keys(ctx, list(config), value)
 
     target_version = config.get("target_version")
     if target_version is not None and not isinstance(target_version, list):
@@ -193,6 +185,16 @@ def read_pyproject_toml(
         raise click.BadOptionUsage(
             "code", "Cannot use code in the pyproject.toml file."
         )
+
+    if config.get("src") is not None:
+        raise click.BadOptionUsage("src", "Cannot use src in the pyproject.toml file.")
+
+    # Sanitize the values to be Click friendly. For more information please see:
+    # https://github.com/psf/black/issues/1458
+    # https://github.com/pallets/click/issues/1567
+    config = {
+        k: str(v) if not isinstance(v, (list, dict)) else v for k, v in config.items()
+    }
 
     default_map: dict[str, Any] = {}
     if ctx.default_map:
@@ -838,8 +840,16 @@ def main(
             ctx.exit(1)
 
         if show_files:
-            for path in sorted(sources):
-                click.echo(str(path).removeprefix(STDIN_PLACEHOLDER))
+            names = (
+                str(path).removeprefix(STDIN_PLACEHOLDER) for path in sorted(sources)
+            )
+            # Like --diff, write the names in the filesystem encoding. Redirected
+            # output may use one that can't represent them, like cp1252 on Windows.
+            _write_to_stdout(
+                "".join(f"{name}\n" for name in names),
+                encoding=sys.getfilesystemencoding(),
+                newline=os.linesep,
+            )
             ctx.exit(0)
 
         if "-" in src:
@@ -1132,6 +1142,19 @@ def reformat_one(
         report.failed(src, exc, line_offset=int(mode.skip_source_first_line))
 
 
+def _decode_source(
+    src: bytes, mode: Mode
+) -> tuple[bytes, FileContent, Encoding, NewLine]:
+    header = b""
+    # The first line of a notebook is JSON, not source code.
+    if mode.skip_source_first_line and not mode.is_ipynb:
+        # Split before detecting the source encoding. Binary readline() misses bare CR.
+        match = re.search(rb"\r\n|[\r\n]", src)
+        end = match.end() if match else len(src)
+        header, src = src[:end], src[end:]
+    return header, *decode_bytes(src, mode)
+
+
 def format_file_in_place(
     src: Path,
     fast: bool,
@@ -1153,12 +1176,8 @@ def format_file_in_place(
         mode = replace(mode, is_ipynb=True)
 
     then = datetime.fromtimestamp(src.stat().st_mtime, timezone.utc)
-    header = b""
-    with open(src, "rb") as buf:
-        # The first line of a notebook is JSON, not source code.
-        if mode.skip_source_first_line and not mode.is_ipynb:
-            header = buf.readline()
-        src_contents, encoding, newline = decode_bytes(buf.read(), mode)
+    src_bytes = src.read_bytes()
+    header, src_contents, encoding, newline = _decode_source(src_bytes, mode)
     try:
         dst_contents = format_file_contents(
             src_contents, fast=fast, mode=mode, lines=lines
@@ -1169,28 +1188,37 @@ def format_file_in_place(
         raise ValueError(
             f"File '{src}' cannot be parsed as valid Jupyter notebook."
         ) from None
-    header_str = header.decode(encoding)
-    if newline != "\n" and header_str.endswith(newline):
-        # The contents are written with `newline` translation, which would turn the
-        # header's original line ending into e.g. "\r\r\n".
-        header_str = header_str[: -len(newline)] + "\n"
-    src_contents = header_str + src_contents
-    dst_contents = header_str + dst_contents
+    src_contents, dst_contents, newline = _prepend_header(
+        header.decode(encoding), src_contents, dst_contents, newline
+    )
 
     if write_back == WriteBack.YES:
         with open(src, "w", encoding=encoding, newline=newline) as f:
             f.write(dst_contents)
     elif write_back in (WriteBack.DIFF, WriteBack.COLOR_DIFF):
         now = datetime.now(timezone.utc)
-        src_name = f"{src}\t{then}"
-        dst_name = f"{src}\t{now}"
         bom, encoding = _separate_bom(encoding)
+        name = str(src)
+        if (
+            encoding != sys.getfilesystemencoding()
+            and getattr(sys.stdout, "buffer", None) is not None
+        ):
+            # Pass the filename bytes through the source codec unchanged so
+            # patch can find the file even if its name isn't in that encoding.
+            name = os.fsencode(src).decode("ascii", errors="surrogateescape")
+        src_name = f"{name}\t{then}"
+        dst_name = f"{name}\t{now}"
         if mode.is_ipynb:
             diff_contents = ipynb_diff(src_contents, dst_contents, src_name, dst_name)
         else:
-            diff_contents = diff(
-                bom + src_contents, bom + dst_contents, src_name, dst_name
+            src_contents, dst_contents, newline = _diff_line_endings(
+                bom + src_contents,
+                bom + dst_contents,
+                src_bytes,
+                encoding,
+                newline,
             )
+            diff_contents = diff(src_contents, dst_contents, src_name, dst_name)
 
         if write_back == WriteBack.COLOR_DIFF:
             diff_contents = color_diff(diff_contents)
@@ -1223,22 +1251,19 @@ def format_stdin_to_stdout(
     :func:`format_file_contents`.
     """
     then = datetime.now(timezone.utc)
-    # The first line of a notebook is JSON, not source code.
-    skip_first_line = mode.skip_source_first_line and not mode.is_ipynb
+
+    if content is None and getattr(sys.stdin, "buffer", None) is None:
+        content = sys.stdin.read()
 
     header_str = ""
+    src_bytes = None
     if content is None:
-        buf = io.BytesIO(sys.stdin.buffer.read())
-        header = buf.readline() if skip_first_line else b""
-        src, encoding, newline = decode_bytes(buf.read(), mode)
+        src_bytes = sys.stdin.buffer.read()
+        header, src, encoding, newline = _decode_source(src_bytes, mode)
         header_str = header.decode(encoding)
-        if newline != "\n" and header_str.endswith(newline):
-            # The output is written with `newline` translation, which would turn
-            # the header's original line ending into e.g. "\r\r\n".
-            header_str = header_str[: -len(newline)] + "\n"
     else:
         src, encoding, newline = content, "utf-8", "\n"
-        if skip_first_line:
+        if mode.skip_source_first_line and not mode.is_ipynb:
             stream = io.StringIO(content, newline="")
             header_str = stream.readline()
             src = stream.read()
@@ -1252,8 +1277,8 @@ def format_stdin_to_stdout(
         return False
 
     finally:
+        src, dst, newline = _prepend_header(header_str, src, dst, newline)
         if write_back == WriteBack.YES:
-            dst = header_str + dst
             # Make sure there's a newline after the content. `_write_to_stdout()`
             # translates "\n" into `newline` itself, so append a bare "\n" here;
             # appending `newline` would write e.g. "\r\r\n" for CRLF input.
@@ -1265,11 +1290,17 @@ def format_stdin_to_stdout(
             src_name = f"STDIN\t{then}"
             dst_name = f"STDOUT\t{now}"
             bom, encoding = _separate_bom(encoding)
-            header_str = bom + header_str
             if mode.is_ipynb:
                 d = ipynb_diff(src, dst, src_name, dst_name)
             else:
-                d = diff(header_str + src, header_str + dst, src_name, dst_name)
+                src, dst, newline = _diff_line_endings(
+                    bom + src,
+                    bom + dst,
+                    src_bytes,
+                    encoding,
+                    newline,
+                )
+                d = diff(src, dst, src_name, dst_name)
             if write_back == WriteBack.COLOR_DIFF:
                 d = color_diff(d)
             _write_to_stdout(
@@ -1278,6 +1309,35 @@ def format_stdin_to_stdout(
                 newline=newline,
                 wrap_for_windows=write_back == WriteBack.COLOR_DIFF,
             )
+
+
+def _prepend_header(
+    header: str, src: str, dst: str, newline: str
+) -> tuple[str, str, str]:
+    """Keep the skipped line's own terminator when writing the formatted body."""
+    if not header:
+        return src, dst, newline
+    if newline != "\n" and header.endswith(newline):
+        # The writer will restore the original line ending.
+        header = header[: -len(newline)] + "\n"
+    elif newline == "\r\n":
+        # Translate only the body so an LF shebang stays executable on Unix.
+        src = src.replace("\n", newline)
+        dst = dst.replace("\n", newline)
+        newline = "\n"
+    return header + src, header + dst, newline
+
+
+def _diff_line_endings(
+    src: str, dst: str, original: bytes | None, encoding: str, newline: str
+) -> tuple[str, str, str]:
+    """Restore CRLF in the source lines, leaving the patch itself LF-terminated."""
+    # diff() treats a bare CR as a line break but needs LF to mark a complete
+    # line. Keep the existing universal-newline handling for such files.
+    if original is None or b"\r\n" not in original or re.search(rb"\r(?!\n)", original):
+        return src, dst, newline
+    # Translating the whole patch adds a CR to an unterminated final line.
+    return original.decode(encoding), dst.replace("\n", newline), "\n"
 
 
 def _separate_bom(encoding: str) -> tuple[str, str]:
@@ -1309,7 +1369,13 @@ def _write_to_stdout(
         stream.write(content)
         return
 
-    f = io.TextIOWrapper(buffer, encoding=encoding, newline=newline, write_through=True)
+    f = io.TextIOWrapper(
+        buffer,
+        encoding=encoding,
+        errors="surrogateescape",
+        newline=newline,
+        write_through=True,
+    )
     wrapped = wrap_stream_for_windows(f) if wrap_for_windows else f
     wrapped.write(content)
     f.detach()
@@ -1414,7 +1480,15 @@ def format_cell(src: str, *, fast: bool, mode: Mode) -> str:
             remove_trailing_semicolon(src)
         )
         masked_src, replacements = mask_cell(src_without_trailing_semicolon)
-    except (SyntaxError, tokenize.TokenError):
+    except ModuleNotFoundError as exc:
+        if exc.name not in {"tokenize_rt", "IPython"}:
+            raise
+        raise ModuleNotFoundError(
+            'Missing Jupyter dependencies. Run `pip install "black[jupyter]"`.',
+            name=exc.name,
+        ) from None
+    except (SyntaxError, tokenize.TokenError, UnicodeEncodeError):
+        # A lone surrogate in the JSON source cannot be tokenized or parsed as UTF-8.
         raise NothingChanged from None
     # Format the cell like a file, which ends with a newline. Otherwise the first
     # pass always changes the cell, so formatted cells are formatted twice.
@@ -1467,19 +1541,28 @@ def format_ipynb_string(src_contents: str, *, fast: bool, mode: Mode) -> FileCon
     trailing_newline = src_contents[-1] == "\n"
     modified = False
     nb = json.loads(src_contents)
-    validate_metadata(nb)
-    for cell in nb["cells"]:
-        if cell.get("cell_type", None) == "code":
-            try:
-                src = "".join(cell["source"])
-                dst = format_cell(src, fast=fast, mode=mode)
-            except NothingChanged:
-                pass
-            else:
-                cell["source"] = dst.splitlines(keepends=True)
-                modified = True
+    try:
+        validate_metadata(nb)
+        code_cells = [
+            (cell, "".join(cell["source"]))
+            for cell in nb["cells"]
+            if cell.get("cell_type", None) == "code"
+        ]
+    except (AttributeError, KeyError, TypeError):
+        # For example, version 3 notebooks keep their cells in "worksheets".
+        raise ValueError("Not a valid version 4 Jupyter notebook.") from None
+    for cell, src in code_cells:
+        try:
+            dst = format_cell(src, fast=fast, mode=mode)
+        except NothingChanged:
+            pass
+        else:
+            cell["source"] = dst.splitlines(keepends=True)
+            modified = True
     if modified:
-        dst_contents = json.dumps(nb, indent=1, ensure_ascii=False)
+        indent_match = re.search(r"\n([ \t]+)\"", src_contents)
+        indent = indent_match.group(1) if indent_match else 1
+        dst_contents = json.dumps(nb, indent=indent, ensure_ascii=False)
         # A lone surrogate has no UTF-8 encoding, so it must stay escaped.
         dst_contents = dst_contents.encode("utf-8", "backslashreplace").decode("utf-8")
         if trailing_newline:
