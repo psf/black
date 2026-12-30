@@ -2525,6 +2525,77 @@ def _normalize_unpacking_targets(
                 _normalize_unpacking_targets(child, mode=mode, features=features)
 
 
+def _is_unpacking_target(node: LN) -> bool:
+    """Is `node` an unpacking target (an assignment target with several names)?"""
+    if not isinstance(node, Node):
+        return False
+    if node.type == syms.atom:
+        # A parenthesized tuple target, such as `(a, b) = ...`.
+        return is_tuple(node)
+    # A testlist of several targets, such as `a, b = ...`.
+    return any(
+        isinstance(child, Leaf) and child.type == token.COMMA for child in node.children
+    )
+
+
+def _is_split_tuple_target(node: LN) -> bool:
+    """Is `node` a parenthesized tuple target that is already split?
+
+    Such a target spans several lines in the input, or ends in a trailing
+    comma that forces it to split, so the statement it belongs to cannot fit
+    on one line.
+    """
+    if not isinstance(node, Node) or node.type != syms.atom:
+        return False
+    if _is_atom_multiline(node):
+        return True
+    if len(node.children) < 3:
+        return False
+    middle = node.children[1]
+    return (
+        isinstance(middle, Node)
+        and bool(middle.children)
+        and middle.children[-1].type == token.COMMA
+    )
+
+
+def _remove_redundant_tuple_parens(
+    lhs: list[LN],
+    rhs: list[LN],
+    parent: LN,
+    *,
+    mode: Mode,
+    features: Collection[Feature],
+) -> None:
+    """Remove redundant parentheses around a tuple assigned to several targets.
+
+    `a, b = (1, 2)` -> `a, b = 1, 2`: the parentheses around the tuple on
+    the right-hand side of an unpacking assignment are redundant when the
+    statement fits on one line. They reappear if the line has to split.
+
+    The target must not already be split: such a target is already spread
+    across lines, so the statement cannot fit on one line and the
+    parentheses have to stay as written, or the split would explode the
+    tuple instead of keeping it on the closing line.
+    """
+    if (
+        len(rhs) == 1
+        and rhs[0].type == syms.atom
+        and is_tuple(rhs[0])
+        and not _atom_has_inner_comments(rhs[0])
+        and any(_is_unpacking_target(child) for child in lhs)
+        and not any(_is_split_tuple_target(child) for child in lhs)
+    ):
+        maybe_make_parens_invisible_in_atom(
+            rhs[0],
+            parent=parent,
+            mode=mode,
+            features=features,
+            remove_brackets_around_comma=True,
+            allow_star_expr=True,
+        )
+
+
 _DISALLOWED_COMPARISON_INNER_TYPES: Final = {
     syms.comparison,
     syms.not_test,
@@ -2649,6 +2720,37 @@ def normalize_invisible_parens(
                 if child.type == syms.asexpr_test and len(child.children) > 2:
                     _normalize_unpacking_targets(
                         child.children[2], mode=mode, features=features
+                    )
+
+    if Preview.remove_redundant_tuple_parentheses in mode:
+        if node.type == syms.expr_stmt:
+            equal_indices = [
+                i for i, child in enumerate(node.children) if child.type == token.EQUAL
+            ]
+            if equal_indices:
+                lhs = node.children[: equal_indices[-1]]
+                rhs = node.children[equal_indices[-1] + 1 :]
+                _remove_redundant_tuple_parens(
+                    lhs, rhs, node, mode=mode, features=features
+                )
+        elif node.type == syms.return_stmt:
+            if len(node.children) == 2:
+                child = node.children[1]
+                if (
+                    child.type == syms.atom
+                    and is_tuple(child)
+                    and not _atom_has_inner_comments(child)
+                ):
+                    # `return (d, e)` -> `return d, e`: the parentheses around
+                    # the returned tuple are redundant when the statement fits
+                    # on one line. They reappear if the line has to split.
+                    maybe_make_parens_invisible_in_atom(
+                        child,
+                        parent=node,
+                        mode=mode,
+                        features=features,
+                        remove_brackets_around_comma=True,
+                        allow_star_expr=True,
                     )
 
     # The multiple context managers grammar has a different pattern, thus this is
