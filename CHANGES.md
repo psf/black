@@ -46,6 +46,8 @@
 - Fix crash with `--skip-magic-trailing-comma` on long assignments such as
   `a, b = await (c)`, and don't explode the target if splitting after `await` is enough
   (#6009)
+- Fix the closing quotes of docstrings containing `>>>` no longer being aligned, and
+  trailing whitespace on blank lines in them being kept (#6046)
 
 ### Preview style
 
