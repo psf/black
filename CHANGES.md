@@ -162,6 +162,8 @@
 
 <!-- Changes that improve Black's performance. -->
 
+- Reduce memory use in the AST safety check by sharing repeated labels and indentation
+  (#6056)
 - Clean up temporary cache file when `Cache.write` fails with `OSError` (#5970)
 - Speed up splitting long lines, especially deeply nested collections such as large
   dictionary literals (#5859)

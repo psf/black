@@ -6,6 +6,7 @@ import ast
 import sys
 import warnings
 from collections.abc import Collection, Iterator
+from functools import lru_cache
 
 from black.mode import VERSION_TO_FEATURES, Feature, TargetVersion, supports_feature
 from black.nodes import syms
@@ -220,6 +221,21 @@ def _stringify_ast_with_new_parent(
     parent_stack.pop()
 
 
+@lru_cache(maxsize=512)
+def _ast_layout(
+    depth: int, name: str, fields: tuple[str, ...]
+) -> tuple[str, str, list[tuple[str, str]], str]:
+    """Reuse structural lines across nodes without retaining any source values."""
+    indent = "    " * depth
+    field_indent = indent + "    "
+    return (
+        f"{indent}{name}(",
+        field_indent,
+        [(field, f"{field_indent}{field}=") for field in sorted(fields)],
+        f"{indent})  # /{name}",
+    )
+
+
 def _stringify_ast(
     node: ast.AST, parent_stack: list[ast.AST], lines: list[str]
 ) -> None:
@@ -233,11 +249,12 @@ def _stringify_ast(
         # over the kind
         node.kind = None
 
-    indent = "    " * len(parent_stack)
-    field_indent = indent + "    "
-    lines.append(f"{indent}{node.__class__.__name__}(")
+    header, field_indent, fields, footer = _ast_layout(
+        len(parent_stack), node.__class__.__name__, node._fields
+    )
+    lines.append(header)
 
-    for field in sorted(node._fields):
+    for field, label in fields:
         # TypeIgnore has only one field 'lineno' which breaks this comparison
         if isinstance(node, ast.TypeIgnore):
             break
@@ -247,7 +264,7 @@ def _stringify_ast(
         except AttributeError:
             continue
 
-        lines.append(f"{field_indent}{field}=")
+        lines.append(label)
 
         if isinstance(value, list):
             for item in value:
@@ -289,7 +306,7 @@ def _stringify_ast(
                 normalized = value
             lines.append(f"{field_indent}{normalized!r},  # {value.__class__.__name__}")
 
-    lines.append(f"{indent})  # /{node.__class__.__name__}")
+    lines.append(footer)
 
 
 def _unwrap_tuples(node: ast.Tuple) -> Iterator[ast.AST]:
