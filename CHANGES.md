@@ -54,6 +54,8 @@
   (#5996, #6061)
 - Fix crash when consecutive brackets or an operator and its operand are both followed
   by a `# type: ignore` comment (#5951)
+- Fix crash on a long comment inside redundant parentheses around an assignment target,
+  such as `(a  # comment` followed by `) = call(b)` (#6051)
 - Fix crash when removing redundant parentheses would put multiple `# type: ignore`
   comments on the same line before consecutive brackets, such as `f(a)(b)` (#6063)
 
