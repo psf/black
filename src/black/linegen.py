@@ -1519,6 +1519,28 @@ def _maybe_split_omitting_optional_parens(
             yield result
 
 
+def _is_awaited_value_of_tuple_target(rhs: RHSResult) -> bool:
+    """
+    Returns whether the split is at the invisible parens in `a, b = await (c)`.
+
+    Targets with brackets of their own don't count: splitting those can leave no magic
+    trailing comma, so code that is already formatted would change.
+    """
+    head = rhs.head.leaves
+    if rhs.opening_bracket.value or len(head) < 2 or head[-2].type != token.AWAIT:
+        return False
+    equals = [index for index, leaf in enumerate(head) if leaf.type == token.EQUAL]
+    if len(equals) != 1:
+        return False
+    target, value = head[: equals[0]], head[equals[0] + 1 :]
+    return (
+        target[0].type == token.LPAR
+        and not any(leaf.type in BRACKETS and leaf.value for leaf in target)
+        # only the parens around the whole value come before `await`
+        and all(leaf.type in {token.LPAR, token.AWAIT} for leaf in value)
+    )
+
+
 def _prefer_split_rhs_oop_over_rhs(
     rhs_oop: RHSResult, rhs: RHSResult, mode: Mode
 ) -> bool:
@@ -1526,6 +1548,33 @@ def _prefer_split_rhs_oop_over_rhs(
     Returns whether we should prefer the result from a split omitting optional parens
     (rhs_oop) over the original (rhs).
     """
+    # Omitting the optional parens would merge several `type: ignore`s onto one line.
+    # Only the head's last line and the tail's first line count: the rest can still be
+    # split, and so can the tail if these parens are in it.
+    if all(leaf is not rhs.opening_bracket for leaf in rhs_oop.tail.leaves):
+        last_head_line: list[Leaf] = []
+        for leaf in reversed(rhs_oop.head.leaves):
+            last_head_line.append(leaf)
+            # Empty brackets can't be split
+            if (
+                leaf.type in CLOSING_BRACKETS
+                and leaf.prev_sibling is not leaf.opening_bracket
+            ):
+                break
+        first_tail_line: list[Leaf] = []
+        for leaf in rhs_oop.tail.leaves:
+            first_tail_line.append(leaf)
+            if (
+                leaf.type in OPENING_BRACKETS
+                and leaf.next_sibling is not None
+                and leaf.next_sibling.type not in CLOSING_BRACKETS
+            ):
+                break
+        if _hugging_merges_type_ignores(
+            rhs_oop.head, last_head_line
+        ) or _hugging_merges_type_ignores(rhs_oop.tail, first_tail_line):
+            return False
+
     # contains unsplittable type ignore
     if (
         rhs_oop.head.contains_unsplittable_type_ignore()
@@ -1554,6 +1603,12 @@ def _prefer_split_rhs_oop_over_rhs(
 
     # the split is right after `=`
     before_opening_bracket = rhs.head.leaves[:-1]
+    if _is_awaited_value_of_tuple_target(rhs):
+        # Treat the invisible parens left from `a, b = await (c)` like the ones around
+        # the whole right-hand side, so that the invisible parens around the target
+        # aren't used for the split instead.
+        while before_opening_bracket[-1].type != token.EQUAL:
+            before_opening_bracket = before_opening_bracket[:-1]
     if (
         Preview.remove_redundant_list_parentheses in mode
         and rhs.opening_bracket.parent is not None
@@ -2881,13 +2936,23 @@ def remove_await_parens(
             opening_bracket = cast(Leaf, node.children[index].children[0])
             closing_bracket = cast(Leaf, node.children[index].children[-1])
             bracket_contents = node.children[index].children[1]
-            if isinstance(bracket_contents, Node) and (
-                bracket_contents.type != syms.power
-                or bracket_contents.children[0].type == token.AWAIT
-                or any(
-                    isinstance(child, Leaf) and child.type == token.DOUBLESTAR
-                    for child in bracket_contents.children
+            if (
+                isinstance(bracket_contents, Node)
+                and (
+                    bracket_contents.type != syms.power
+                    or bracket_contents.children[0].type == token.AWAIT
+                    or any(
+                        isinstance(child, Leaf) and child.type == token.DOUBLESTAR
+                        for child in bracket_contents.children
+                    )
                 )
+            ) or (
+                # `await (1).real` can't become `await 1.real`, because `1.`
+                # would be read as a float.
+                bracket_contents.type == token.NUMBER
+                and len(node.children) > index + 1
+                and node.children[index + 1].type == syms.trailer
+                and node.children[index + 1].children[0].type == token.DOT
             ):
                 ensure_visible(opening_bracket)
                 ensure_visible(closing_bracket)

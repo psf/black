@@ -23,6 +23,7 @@ import click
 import black
 from _black_version import version as __version__
 from black.concurrency import cap_process_pool_workers, maybe_use_uvloop
+from black.strings import LINE_BREAK_RE
 
 # This is used internally by tests to shut down the server prematurely
 _stop_signal = asyncio.Event()
@@ -186,8 +187,9 @@ async def handle(
 
         header = ""
         if mode.skip_source_first_line:
-            first_line, newline, req_str = req_str.partition("\n")
-            header = first_line + newline
+            match = LINE_BREAK_RE.search(req_str)
+            end = match.end() if match else len(req_str)
+            header, req_str = req_str[:end], req_str[end:]
 
         only_diff = bool(request.headers.get(DIFF_HEADER, False))
         formatted_str = await format_code(
@@ -232,13 +234,16 @@ async def format_code(
     header: str = "",
 ) -> str:
     async with executor_semaphore:
+        # The parser expects decoded source without the leading byte order mark.
+        if not header and req_str.startswith("\ufeff"):
+            header, req_str = req_str[0], req_str[1:]
+
         loop = asyncio.get_event_loop()
         formatted_str = await loop.run_in_executor(
             executor, partial(black.format_file_contents, req_str, fast=fast, mode=mode)
         )
 
-        # Put the skipped first line back. This has to happen before diffing so the
-        # line ends up as part of the patch instead of being glued in front of it.
+        # Restore the skipped line or byte order mark before computing the diff.
         req_str = header + req_str
         formatted_str = header + formatted_str
 
