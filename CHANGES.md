@@ -132,6 +132,8 @@
   when using `--exclude` (#5963)
 - Fix `--skip-source-first-line` and blackd's `X-Skip-Source-First-Line` skipping the
   entire input when lines end in a bare carriage return (#5983)
+- Reject non-string values for `include`, `exclude`, `extend-exclude`, and
+  `force-exclude` in `pyproject.toml` before converting them to strings (#6029)
 
 ### Packaging
 
@@ -180,6 +182,8 @@
   notebook, can't be formatted, instead of only reporting `'cells'` (#5982)
 - Fix `--diff` output that `patch` and `git apply` reject for files that start with a
   UTF-8 byte order mark, also in `blackd-format` (#5981)
+- Fix `--diff --color` showing changed lines starting with `--` or `++` in bold as file
+  headers instead of coloring them as deletions or additions (#6028)
 - Fix a crash when `black -` reads from a text-only stream such as `io.StringIO` (#6030)
 - Allow `--diff --workers 1` to format multiple files when `TMPDIR` is too long for a
   Unix domain socket (#6010)
@@ -216,6 +220,8 @@
   error instead of crashing with a traceback (#5949)
 - Process repeated file paths only once in `blackd-format`, avoiding duplicate diffs and
   concurrent writes to the same file (#5990)
+- Keep `blackd-format` processing other files when an HTTP error response is cut short
+  (#6038)
 
 ### Integrations
 

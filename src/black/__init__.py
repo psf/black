@@ -147,15 +147,7 @@ def read_pyproject_toml(
 
     if not config:
         return None
-    else:
-        spellcheck_pyproject_toml_keys(ctx, list(config), value)
-        # Sanitize the values to be Click friendly. For more information please see:
-        # https://github.com/psf/black/issues/1458
-        # https://github.com/pallets/click/issues/1567
-        config = {
-            k: str(v) if not isinstance(v, (list, dict)) else v
-            for k, v in config.items()
-        }
+    spellcheck_pyproject_toml_keys(ctx, list(config), value)
 
     target_version = config.get("target_version")
     if target_version is not None and not isinstance(target_version, list):
@@ -196,6 +188,13 @@ def read_pyproject_toml(
 
     if config.get("src") is not None:
         raise click.BadOptionUsage("src", "Cannot use src in the pyproject.toml file.")
+
+    # Sanitize the values to be Click friendly. For more information please see:
+    # https://github.com/psf/black/issues/1458
+    # https://github.com/pallets/click/issues/1567
+    config = {
+        k: str(v) if not isinstance(v, (list, dict)) else v for k, v in config.items()
+    }
 
     default_map: dict[str, Any] = {}
     if ctx.default_map:

@@ -461,6 +461,20 @@ class BlackTestCase(BlackBaseTestCase):
         self.assertIn("\033[31m", actual)
         self.assertIn("\033[0m", actual)
 
+    def test_color_diff_distinguishes_source_from_headers(self) -> None:
+        # A notebook can have a separate diff for each changed cell.
+        first = diff("--help  \n", "--help\n", "old", "new")
+        second = diff("-- old\n", "++ new\n", "before", "after")
+        with patch.dict(os.environ, {"NO_COLOR": ""}):
+            colored = color_diff(first + second)
+
+        assert unstyle(colored) == first + second
+        assert "\033[1m--- old\033[0m" in colored
+        assert "\033[1m+++ after\033[0m" in colored
+        assert "\033[31m---help  \033[0m" in colored
+        assert "\033[31m--- old\033[0m" in colored
+        assert "\033[32m+++ new\033[0m" in colored
+
     def test_piping_diff_with_color_respects_no_color(self) -> None:
         source, _ = read_data("cases", "expression.py")
         args = [
@@ -2493,12 +2507,19 @@ class BlackTestCase(BlackBaseTestCase):
                     assert "must be a string" in exc_info.value.message
 
     def test_cli_rejects_non_string_pyproject_regex_configs(self) -> None:
-        for config_key in ["include", "force-exclude"]:
-            with self.subTest(config_key=config_key):
+        for config_key, value in [
+            ("include", '["not", "a", "regex"]'),
+            ("force-exclude", '["not", "a", "regex"]'),
+            ("include", "3"),
+            ("exclude", "false"),
+            ("extend-exclude", "1.5"),
+            ("force-exclude", "true"),
+        ]:
+            with self.subTest(config_key=config_key, value=value):
                 with TemporaryDirectory() as workspace:
                     config = Path(workspace) / "pyproject.toml"
                     config.write_text(
-                        f'[tool.black]\n{config_key} = ["not", "a", "regex"]\n',
+                        f"[tool.black]\n{config_key} = {value}\n",
                         encoding="utf-8",
                     )
 

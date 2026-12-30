@@ -97,7 +97,10 @@ def request_format(
             return formatted
     except urllib.error.HTTPError as e:
         with e:
-            body = e.read().decode("utf-8", "replace").strip()
+            try:
+                body = e.read().decode("utf-8", "replace").strip()
+            except (http.client.HTTPException, OSError) as exc:
+                raise BlackdError(f"blackd returned HTTP {e.code}: {exc!r}") from None
         if e.code == 400:
             raise BlackdError(body) from None
         raise BlackdError(f"blackd returned HTTP {e.code}: {body}") from None
