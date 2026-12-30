@@ -1584,18 +1584,30 @@ def _prefer_split_rhs_oop_over_rhs(
     (rhs_oop) over the original (rhs).
     """
     # Omitting the optional parens would merge several `type: ignore`s onto one line.
-    # Only the head's last line and the tail's first line count: the rest can still be
-    # split, and so can the tail if these parens are in it.
+    # Contents of the head's brackets don't count, they can still be split. Neither does
+    # the tail after its first line, or all of it if these parens are in it.
     if all(leaf is not rhs.opening_bracket for leaf in rhs_oop.tail.leaves):
-        last_head_line: list[Leaf] = []
+        # What's between the head's brackets stays on one line, even if all are split
+        head_lines: list[list[Leaf]] = [[]]
+        skip_until: Leaf | None = None
         for leaf in reversed(rhs_oop.head.leaves):
-            last_head_line.append(leaf)
-            # Empty brackets can't be split
-            if (
-                leaf.type in CLOSING_BRACKETS
-                and leaf.prev_sibling is not leaf.opening_bracket
+            if skip_until is not None:
+                if leaf is not skip_until:
+                    continue
+                skip_until = None
+                head_lines.append([])
+            head_lines[-1].append(leaf)
+            # Empty brackets can't be split, unless there's a comment in them. That
+            # isn't checked for the last brackets, to keep already formatted code as is.
+            if leaf.type in CLOSING_BRACKETS and (
+                leaf.prev_sibling is not leaf.opening_bracket
+                or (
+                    len(head_lines) > 1
+                    and leaf.opening_bracket is not None
+                    and rhs_oop.head.comments_after(leaf.opening_bracket)
+                )
             ):
-                break
+                skip_until = leaf.opening_bracket
         first_tail_line: list[Leaf] = []
         for leaf in rhs_oop.tail.leaves:
             first_tail_line.append(leaf)
@@ -1605,8 +1617,9 @@ def _prefer_split_rhs_oop_over_rhs(
                 and leaf.next_sibling.type not in CLOSING_BRACKETS
             ):
                 break
-        if _hugging_merges_type_ignores(
-            rhs_oop.head, last_head_line
+        if any(
+            _hugging_merges_type_ignores(rhs_oop.head, head_line)
+            for head_line in head_lines
         ) or _hugging_merges_type_ignores(rhs_oop.tail, first_tail_line):
             return False
 
