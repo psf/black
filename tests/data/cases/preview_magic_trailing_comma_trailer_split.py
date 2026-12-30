@@ -88,12 +88,14 @@ if [
     2,
 ] + [3]:  # comment
     pass
+
 with [
     # comment
     1,
     2,
 ] + [3] as j:  # comment
     pass
+
 k = foo(
     1,
     2,

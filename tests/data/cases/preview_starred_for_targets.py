@@ -37,16 +37,22 @@ for x[a * (b + c)] in rows:
 
 for first, *(second, third) in rows:
     pass
+
 for first, *[second, third] in rows:
     pass
+
 for first, *row.rest in rows:
     pass
+
 for *row[0], last in rows:
     pass
+
 for first, *rest in rows:  # comment
     pass
+
 for (first, *(second, third)) in rows:
     pass
+
 for first, *rest in rows:
     pass
 
@@ -63,5 +69,6 @@ c = (first for first, *rest in rows)  # comment
 # Not unpacking
 for x in a * (b, c):
     pass
+
 for x[a * (b + c)] in rows:
     pass
