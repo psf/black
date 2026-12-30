@@ -461,6 +461,20 @@ class BlackTestCase(BlackBaseTestCase):
         self.assertIn("\033[31m", actual)
         self.assertIn("\033[0m", actual)
 
+    def test_color_diff_distinguishes_source_from_headers(self) -> None:
+        # A notebook can have a separate diff for each changed cell.
+        first = diff("--help  \n", "--help\n", "old", "new")
+        second = diff("-- old\n", "++ new\n", "before", "after")
+        with patch.dict(os.environ, {"NO_COLOR": ""}):
+            colored = color_diff(first + second)
+
+        assert unstyle(colored) == first + second
+        assert "\033[1m--- old\033[0m" in colored
+        assert "\033[1m+++ after\033[0m" in colored
+        assert "\033[31m---help  \033[0m" in colored
+        assert "\033[31m--- old\033[0m" in colored
+        assert "\033[32m+++ new\033[0m" in colored
+
     def test_piping_diff_with_color_respects_no_color(self) -> None:
         source, _ = read_data("cases", "expression.py")
         args = [

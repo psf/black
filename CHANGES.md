@@ -181,6 +181,8 @@
   notebook, can't be formatted, instead of only reporting `'cells'` (#5982)
 - Fix `--diff` output that `patch` and `git apply` reject for files that start with a
   UTF-8 byte order mark, also in `blackd-format` (#5981)
+- Fix `--diff --color` showing changed lines starting with `--` or `++` in bold as file
+  headers instead of coloring them as deletions or additions (#6028)
 - Fix a crash when `black -` reads from a text-only stream such as `io.StringIO` (#6030)
 - Allow `--diff --workers 1` to format multiple files when `TMPDIR` is too long for a
   Unix domain socket (#6010)
