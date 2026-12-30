@@ -43,8 +43,8 @@ Currently, the following features are included in the preview style:
   target is too long to fit on one line and the expression fits on the tail line.
   ([see below](labels/fix-unnecessary-parens-indexed-assignment))
 - `fix_unary_power_paren_split`: Keep the parentheses around a long expression when it
-  ends in a power expression under a unary operator (e.g. `+(a ** b)`), so it splits
-  the same way as the same expression with any other operator (e.g. `//`).
+  ends in a power expression under a unary operator (e.g. `+(a ** b)`), so it splits the
+  same way as the same expression with any other operator (e.g. `//`).
   ([see below](labels/fix-unary-power-paren-split))
 - `pyi_blank_line_after_function_docstring`: In `.pyi` stub files, enforce a blank line
   after a function or method body that consists of a docstring.
@@ -616,12 +616,11 @@ in parentheses remains the preferred style there.
 
 ### Splitting lines ending in a unary power expression
 
-A unary operator applied to a power expression is always parenthesized, e.g.
-`+a ** +b` becomes `+(a ** +b)`. When such an expression ends a long line, Black
-previously treated those parentheses as a split point and dropped the parentheses
-around the whole expression, so the line split differently from the same line with
-any other operator. With this feature enabled, the parentheses around the whole
-expression are kept:
+A unary operator applied to a power expression is always parenthesized, e.g. `+a ** +b`
+becomes `+(a ** +b)`. When such an expression ends a long line, Black previously treated
+those parentheses as a split point and dropped the parentheses around the whole
+expression, so the line split differently from the same line with any other operator.
+With this feature enabled, the parentheses around the whole expression are kept:
 
 ```python
 # Before (with --preview off)
