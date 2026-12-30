@@ -1856,16 +1856,17 @@ def _can_add_trailing_comma(leaf: Leaf, features: Collection[Feature]) -> bool:
     return True
 
 
-def _has_unmatched_closing_bracket(line: Line) -> bool:
-    depth = 0
+def _has_unmatched_brackets(line: Line) -> bool:
+    """Return whether a bracket in `line` is opened or closed on another line."""
+    opening: set[int] = set()
     for leaf in line.leaves:
         if leaf.type in OPENING_BRACKETS:
-            depth += 1
+            opening.add(id(leaf))
         elif leaf.type in CLOSING_BRACKETS:
-            if depth == 0:
+            if id(leaf.opening_bracket) not in opening:
                 return True
-            depth -= 1
-    return False
+            opening.remove(id(leaf.opening_bracket))
+    return bool(opening)
 
 
 def _next_leaf(leaf: Leaf) -> Leaf | None:
@@ -2118,7 +2119,7 @@ def delimiter_split(
     # collection and a trailing comma at its end would land outside of it. If the
     # closing bracket is on a later line, the comma could land inside of an element.
     trailing_comma_safe = not (
-        _has_unmatched_closing_bracket(line) or _ends_inside_element(line)
+        _has_unmatched_brackets(line) or _ends_inside_element(line)
     )
 
     def append_to_line(leaf: Leaf) -> None:

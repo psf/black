@@ -68,6 +68,47 @@ for (a, b), c in [
     ]
 ]
 
+# Don't add a trailing comma where a comment splits the loop target.
+[
+    x
+    for (
+        # comment
+        first_value_with_a_rather_long_descriptive_name, second_value_with_a_rather_long_descriptive_name
+        # comment
+        , third
+    ) in y
+]
+
+[
+    x
+    for [
+        # comment
+        first_value_with_a_rather_long_descriptive_name, second_value_with_a_rather_long_descriptive_name
+        # comment
+        ,
+    ] in y
+]
+
+[
+    x
+    for target[
+        # comment
+        first_value_with_a_rather_long_descriptive_name, second_value_with_a_rather_long_descriptive_name
+        # comment
+        + third
+    ] in y
+]
+
+[
+    x
+    for (
+        # comment
+        first_value_with_a_rather_long_descriptive_name_xxxxxxxxxxx, target[[a for (second_value_with_a_rather_long_descriptive_name_yyyy
+        # comment
+        ) in c]]
+    ) in y
+]
+
 # output
 
 # Regression tests for https://github.com/psf/black/issues/4296.
@@ -130,4 +171,46 @@ for (a, b), c in [
     in [  # type: ignore[attr-defined]
     # comment
     "ABC"]]
+]
+
+# Don't add a trailing comma where a comment splits the loop target.
+[
+    x
+    for (
+    # comment
+    first_value_with_a_rather_long_descriptive_name,
+    second_value_with_a_rather_long_descriptive_name
+    # comment
+    , third) in y
+]
+
+[
+    x
+    for [
+    # comment
+    first_value_with_a_rather_long_descriptive_name,
+    second_value_with_a_rather_long_descriptive_name
+    # comment
+    ,
+    ] in y
+]
+
+[
+    x
+    for target[
+    # comment
+    first_value_with_a_rather_long_descriptive_name,
+    second_value_with_a_rather_long_descriptive_name
+    # comment
+    + third] in y
+]
+
+[
+    x
+    for (
+    # comment
+    first_value_with_a_rather_long_descriptive_name_xxxxxxxxxxx,
+    target[[a for (second_value_with_a_rather_long_descriptive_name_yyyy
+    # comment
+    ) in c]]) in y
 ]
