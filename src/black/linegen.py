@@ -1698,6 +1698,11 @@ def _prefer_split_rhs_oop_over_rhs(
     if rhs_head_equal_count > 1 and rhs_head_equal_count > rhs_oop_head_equal_count:
         return False
 
+    oop_head_mode = mode
+    if _is_awaited_value_of_tuple_target(rhs_oop):
+        # leave room for the paren after `await`, which is still invisible
+        oop_head_mode = replace(mode, line_length=mode.line_length - 1)
+
     has_closing_bracket_after_assign = False
     for leaf in reversed(rhs_oop.head.leaves):
         if leaf.type == token.EQUAL:
@@ -1714,7 +1719,7 @@ def _prefer_split_rhs_oop_over_rhs(
             # the first line still contains the `=`)
             any(leaf.type == token.EQUAL for leaf in rhs_oop.head.leaves)
             # the first line is short enough
-            and is_line_short_enough(rhs_oop.head, mode=mode)
+            and is_line_short_enough(rhs_oop.head, mode=oop_head_mode)
         )
     )
 

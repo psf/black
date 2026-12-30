@@ -7,6 +7,8 @@ async def main():
         first_result_from_the_server,
         second_result_from_the_server,
     ), third_result = await (client.fetch_the_first_second_and_third_results_from_the_server)
+    # `await (` is one column too long
+    first_result_from_the_server, second_result_from_the_server, results["xxx"] = await (client.fetch_results(arg))
 
 
 # output
@@ -28,4 +30,8 @@ async def main():
         second_result_from_the_server,
     ), third_result = await (
         client.fetch_the_first_second_and_third_results_from_the_server
+    )
+    # `await (` is one column too long
+    first_result_from_the_server, second_result_from_the_server, results["xxx"] = (
+        await client.fetch_results(arg)
     )
