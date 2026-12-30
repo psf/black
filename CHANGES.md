@@ -49,6 +49,9 @@
   (#6009)
 - Fix crash on comments inside a bracketed comprehension target, or after a `lambda` in
   a collection, caused by adding a trailing comma in the middle of an element (#5977)
+- Fix crash with `--skip-magic-trailing-comma` on a comment before the only item of a
+  list or set, when the item is in redundant parentheses and has a trailing comma
+  (#5996)
 - Fix crash when consecutive brackets or an operator and its operand are both followed
   by a `# type: ignore` comment (#5951)
 
@@ -102,6 +105,8 @@
   (#6007)
 - Fix crash on a dictionary value over several lines whose last line ends with a comma
   and `# fmt: skip` (#5994)
+- Fix crash with `--skip-magic-trailing-comma` on a comment before a long generator in
+  parentheses that is the only argument of a call and has a trailing comma (#5996)
 
 ### Configuration
 
