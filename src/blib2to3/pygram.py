@@ -156,7 +156,6 @@ class _pattern_symbols(Symbols):
 
 
 python_grammar: Grammar
-python_grammar_async_keywords: Grammar
 python_grammar_soft_keywords: Grammar
 pattern_grammar: Grammar
 python_symbols: _python_symbols
@@ -167,7 +166,6 @@ def initialize(
     cache_dir: Union[str, "os.PathLike[str]", None] = None, *, save: bool = True
 ) -> None:
     global python_grammar
-    global python_grammar_async_keywords
     global python_grammar_soft_keywords
     global python_symbols
     global pattern_grammar
@@ -189,16 +187,11 @@ def initialize(
 
     python_symbols = _python_symbols(python_grammar)
 
-    # Python 3.0-3.6
+    # Python 3.0-3.9
     python_grammar.version = (3, 0)
 
-    # Python 3.7+
-    python_grammar_async_keywords = python_grammar.copy()
-    python_grammar_async_keywords.async_keywords = True
-    python_grammar_async_keywords.version = (3, 7)
-
     # Python 3.10+
-    python_grammar_soft_keywords = python_grammar_async_keywords.copy()
+    python_grammar_soft_keywords = python_grammar.copy()
     python_grammar_soft_keywords.soft_keywords = soft_keywords
     python_grammar_soft_keywords.version = (3, 10)
 
