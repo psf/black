@@ -119,7 +119,8 @@ def test_invalid_trailing_semicolon_noop(src: str) -> None:
         format_cell(src, fast=False, mode=JUPYTER_MODE)
 
 
-def test_notebook_with_standalone_semicolon_cell() -> None:
+@pytest.mark.parametrize("source", [";", "x=1  # \ud83d", "x='\udcff'"])
+def test_notebook_skips_unparseable_cell(source: str) -> None:
     nb = {
         "cells": [
             {
@@ -134,7 +135,7 @@ def test_notebook_with_standalone_semicolon_cell() -> None:
                 "execution_count": None,
                 "metadata": {},
                 "outputs": [],
-                "source": [";"],
+                "source": [source],
             },
         ],
         "metadata": {},
@@ -145,7 +146,7 @@ def test_notebook_with_standalone_semicolon_cell() -> None:
         format_file_contents(json.dumps(nb), fast=False, mode=JUPYTER_MODE)
     )
     assert result["cells"][0]["source"] == ["x = 1"]
-    assert result["cells"][1]["source"] == [";"]
+    assert result["cells"][1]["source"] == [source]
 
 
 @pytest.mark.incompatible_with_mypyc
@@ -221,6 +222,11 @@ def test_cell_magic_noop() -> None:
             id="Assignment after non-ASCII characters",
         ),
         pytest.param("env =  %env", "env = %env", id="Assignment to magic"),
+        pytest.param(
+            "%pwd\n" * 17 + "x=1",
+            "%pwd\n" * 17 + "x = 1",
+            id="More than 16 four-character magics",
+        ),
         pytest.param(
             "files: list[str] =!ls",
             "files: list[str] = !ls",
@@ -655,6 +661,25 @@ def test_entire_notebook_trailing_newline() -> None:
     assert result == expected
 
 
+def test_notebook_indentation_is_preserved() -> None:
+    notebook = {
+        "cells": [{
+            "cell_type": "code",
+            "execution_count": None,
+            "metadata": {},
+            "outputs": [],
+            "source": ["x=1\n"],
+        }],
+        "metadata": {},
+        "nbformat": 4,
+        "nbformat_minor": 4,
+    }
+    content = json.dumps(notebook, indent=2) + "\n"
+    result = format_file_contents(content, fast=True, mode=JUPYTER_MODE)
+    assert '\n  "cells": [' in result
+    assert json.loads(result)["cells"][0]["source"] == ["x = 1"]
+
+
 def test_entire_notebook_no_trailing_newline() -> None:
     content = read_jupyter_notebook("jupyter", "notebook_no_trailing_newline")
     result = format_file_contents(content, fast=True, mode=JUPYTER_MODE)
@@ -781,6 +806,23 @@ def test_unparseable_notebook() -> None:
     msg = rf"File '{re.escape(str(path))}' cannot be parsed as valid Jupyter notebook\."
     with pytest.raises(ValueError, match=msg):
         format_file_in_place(path, fast=True, mode=JUPYTER_MODE)
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        pytest.param(
+            '{"metadata": {}, "nbformat": 3, "nbformat_minor": 0, "worksheets": []}',
+            id="version_3",
+        ),
+        pytest.param('{"metadata": {}, "cells": [{"cell_type": "code"}]}', id="source"),
+        pytest.param('{"metadata": null, "cells": []}', id="metadata"),
+        pytest.param("[]", id="list"),
+    ],
+)
+def test_json_which_is_not_a_version_4_notebook(content: str) -> None:
+    with pytest.raises(ValueError, match="Not a valid version 4 Jupyter notebook"):
+        format_file_contents(content, fast=True, mode=JUPYTER_MODE)
 
 
 def test_ipynb_diff_with_change() -> None:
