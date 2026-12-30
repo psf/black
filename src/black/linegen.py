@@ -1550,8 +1550,9 @@ def _is_awaited_value_of_tuple_target(rhs: RHSResult) -> bool:
     """
     Returns whether the split is at the invisible parens in `a, b = await (c)`.
 
-    Targets with brackets of their own don't count: splitting those can leave no magic
-    trailing comma, so code that is already formatted would change.
+    Targets that start or end with a nested one, like `(a, b), c`, don't count: Black
+    can split those inside the nested target, which can leave no magic trailing comma,
+    so code that is already formatted would change.
     """
     head = rhs.head.leaves
     if rhs.opening_bracket.value or len(head) < 2 or head[-2].type != token.AWAIT:
@@ -1559,13 +1560,20 @@ def _is_awaited_value_of_tuple_target(rhs: RHSResult) -> bool:
     equals = [index for index, leaf in enumerate(head) if leaf.type == token.EQUAL]
     if len(equals) != 1:
         return False
-    target, value = head[: equals[0]], head[equals[0] + 1 :]
-    return (
-        target[0].type == token.LPAR
-        and not any(leaf.type in BRACKETS and leaf.value for leaf in target)
-        # only the parens around the whole value come before `await`
-        and all(leaf.type in {token.LPAR, token.AWAIT} for leaf in value)
-    )
+    # only the parens around the whole value come before `await`
+    value = head[equals[0] + 1 :]
+    if any(leaf.type not in {token.LPAR, token.AWAIT} for leaf in value):
+        return False
+    target = head[0].parent
+    if target is None or not is_atom_with_invisible_parens(target):
+        return False
+    elements = target.children[1]
+    if not elements.children:
+        return False
+    first_leaf = first_leaf_of(elements)
+    starts_with_bracket = first_leaf is not None and first_leaf.type in OPENING_BRACKETS
+    ends_with_nested_target = elements.children[-1].type == syms.atom
+    return not starts_with_bracket and not ends_with_nested_target
 
 
 def _prefer_split_rhs_oop_over_rhs(
@@ -1576,18 +1584,30 @@ def _prefer_split_rhs_oop_over_rhs(
     (rhs_oop) over the original (rhs).
     """
     # Omitting the optional parens would merge several `type: ignore`s onto one line.
-    # Only the head's last line and the tail's first line count: the rest can still be
-    # split, and so can the tail if these parens are in it.
+    # Contents of the head's brackets don't count, they can still be split. Neither does
+    # the tail after its first line, or all of it if these parens are in it.
     if all(leaf is not rhs.opening_bracket for leaf in rhs_oop.tail.leaves):
-        last_head_line: list[Leaf] = []
+        # What's between the head's brackets stays on one line, even if all are split
+        head_lines: list[list[Leaf]] = [[]]
+        skip_until: Leaf | None = None
         for leaf in reversed(rhs_oop.head.leaves):
-            last_head_line.append(leaf)
-            # Empty brackets can't be split
-            if (
-                leaf.type in CLOSING_BRACKETS
-                and leaf.prev_sibling is not leaf.opening_bracket
+            if skip_until is not None:
+                if leaf is not skip_until:
+                    continue
+                skip_until = None
+                head_lines.append([])
+            head_lines[-1].append(leaf)
+            # Empty brackets can't be split, unless there's a comment in them. That
+            # isn't checked for the last brackets, to keep already formatted code as is.
+            if leaf.type in CLOSING_BRACKETS and (
+                leaf.prev_sibling is not leaf.opening_bracket
+                or (
+                    len(head_lines) > 1
+                    and leaf.opening_bracket is not None
+                    and rhs_oop.head.comments_after(leaf.opening_bracket)
+                )
             ):
-                break
+                skip_until = leaf.opening_bracket
         first_tail_line: list[Leaf] = []
         for leaf in rhs_oop.tail.leaves:
             first_tail_line.append(leaf)
@@ -1597,8 +1617,9 @@ def _prefer_split_rhs_oop_over_rhs(
                 and leaf.next_sibling.type not in CLOSING_BRACKETS
             ):
                 break
-        if _hugging_merges_type_ignores(
-            rhs_oop.head, last_head_line
+        if any(
+            _hugging_merges_type_ignores(rhs_oop.head, head_line)
+            for head_line in head_lines
         ) or _hugging_merges_type_ignores(rhs_oop.tail, first_tail_line):
             return False
 
@@ -1690,6 +1711,11 @@ def _prefer_split_rhs_oop_over_rhs(
     if rhs_head_equal_count > 1 and rhs_head_equal_count > rhs_oop_head_equal_count:
         return False
 
+    oop_head_mode = mode
+    if _is_awaited_value_of_tuple_target(rhs_oop):
+        # leave room for the paren after `await`, which is still invisible
+        oop_head_mode = replace(mode, line_length=mode.line_length - 1)
+
     has_closing_bracket_after_assign = False
     for leaf in reversed(rhs_oop.head.leaves):
         if leaf.type == token.EQUAL:
@@ -1706,7 +1732,7 @@ def _prefer_split_rhs_oop_over_rhs(
             # the first line still contains the `=`)
             any(leaf.type == token.EQUAL for leaf in rhs_oop.head.leaves)
             # the first line is short enough
-            and is_line_short_enough(rhs_oop.head, mode=mode)
+            and is_line_short_enough(rhs_oop.head, mode=oop_head_mode)
         )
     )
 
@@ -2559,9 +2585,10 @@ def _remove_comma_after_only_item(brackets: LN, mode: Mode) -> None:
         and item.type == syms.atom
         and is_lpar_token(item.children[0])
         # The comma stays if a comment on its own line comes after it
-        and "#" not in comma.prefix
         and "#" not in closing_bracket.prefix.partition("\n")[2]
     ):
+        if "#" in comma.prefix:
+            closing_bracket.prefix = comma.prefix + closing_bracket.prefix
         item.remove()
         items.replace(item)
 

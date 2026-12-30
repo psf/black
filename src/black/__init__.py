@@ -29,7 +29,7 @@ from pathspec.patterns.gitignore import GitIgnorePatternError
 
 import black.cache as cache_module
 from _black_version import version as __version__
-from black.cache import Cache, get_cache_dir
+from black.cache import Cache, FileData, get_cache_dir
 from black.comments import normalize_fmt_off
 from black.const import (
     DEFAULT_EXCLUDES,
@@ -1113,28 +1113,19 @@ def reformat_one(
                 cache = Cache.read(mode)
             else:
                 cache = Cache.read(mode, cache_dir)
-            if cache is not None:
-                if not cache.is_changed(src):
-                    changed = Changed.CACHED
-            if changed is not Changed.CACHED and format_file_in_place(
-                src, fast=fast, write_back=write_back, mode=mode, lines=lines
-            ):
-                changed = Changed.YES
-            can_cache_unmodified = (
-                write_back in (WriteBack.CHECK, WriteBack.DIFF, WriteBack.COLOR_DIFF)
-                and changed is Changed.NO
-            )
-            # Formatting only some lines doesn't make the whole file formatted, and
-            # the cache key doesn't include the line ranges, so don't record it.
-            if (
-                cache is not None
-                and not lines
-                and (
-                    (write_back is WriteBack.YES and changed is not Changed.CACHED)
-                    or can_cache_unmodified
+            if cache is not None and not cache.is_changed(src):
+                changed = Changed.CACHED
+            else:
+                was_changed, file_data = _format_file_in_place(
+                    src, fast=fast, write_back=write_back, mode=mode, lines=lines
                 )
-            ):
-                cache.write([src])
+                if was_changed:
+                    changed = Changed.YES
+                # Formatting only some lines doesn't make the whole file formatted, and
+                # the cache key doesn't include the line ranges, so don't record it.
+                if cache is not None and file_data is not None and not lines:
+                    cache.record(src, file_data)
+                    cache.write()
         report.done(src, changed)
     except Exception as exc:
         if report.verbose:
@@ -1170,12 +1161,31 @@ def format_file_in_place(
     code to the file.
     `mode` and `fast` options are passed to :func:`format_file_contents`.
     """
+    changed, _ = _format_file_in_place(src, fast, mode, write_back, lock, lines=lines)
+    return changed
+
+
+def _format_file_in_place(
+    src: Path,
+    fast: bool,
+    mode: Mode,
+    write_back: WriteBack = WriteBack.NO,
+    lock: Any = None,
+    *,
+    lines: Collection[tuple[int, int]] = (),
+) -> tuple[bool, FileData | None]:
+    """Implement :func:`format_file_in_place`, also returning data for the cache.
+
+    The data describes the bytes that were read or written here, since the file on disk
+    can change at any time. It is None if the file still needs formatting.
+    """
     if src.suffix == ".pyi":
         mode = replace(mode, is_pyi=True)
     elif src.suffix == ".ipynb":
         mode = replace(mode, is_ipynb=True)
 
-    then = datetime.fromtimestamp(src.stat().st_mtime, timezone.utc)
+    # Get this before reading, so that a later edit has a different mtime.
+    src_mtime = src.stat().st_mtime
     src_bytes = src.read_bytes()
     header, src_contents, encoding, newline = _decode_source(src_bytes, mode)
     try:
@@ -1183,7 +1193,7 @@ def format_file_in_place(
             src_contents, fast=fast, mode=mode, lines=lines
         )
     except NothingChanged:
-        return False
+        return False, Cache.get_file_data(src_mtime, src_bytes)
     except JSONDecodeError:
         raise ValueError(
             f"File '{src}' cannot be parsed as valid Jupyter notebook."
@@ -1193,9 +1203,15 @@ def format_file_in_place(
     )
 
     if write_back == WriteBack.YES:
-        with open(src, "w", encoding=encoding, newline=newline) as f:
-            f.write(dst_contents)
-    elif write_back in (WriteBack.DIFF, WriteBack.COLOR_DIFF):
+        dst_bytes = dst_contents.replace("\n", newline).encode(encoding)
+        with open(src, "wb") as f:
+            f.write(dst_bytes)
+            f.flush()
+            dst_mtime = os.fstat(f.fileno()).st_mtime
+        return True, Cache.get_file_data(dst_mtime, dst_bytes)
+
+    if write_back in (WriteBack.DIFF, WriteBack.COLOR_DIFF):
+        then = datetime.fromtimestamp(src_mtime, timezone.utc)
         now = datetime.now(timezone.utc)
         bom, encoding = _separate_bom(encoding)
         name = str(src)
@@ -1231,7 +1247,7 @@ def format_file_in_place(
                 wrap_for_windows=True,
             )
 
-    return True
+    return True, None
 
 
 def format_stdin_to_stdout(

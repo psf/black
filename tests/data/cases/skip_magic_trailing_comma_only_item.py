@@ -34,6 +34,22 @@ items = [
     first | second,
     # comment
 ]
+# The comment before the comma is kept
+items = [
+    (first | second)
+    # comment
+    ,
+]
+items = {
+    (first | second)  # comment
+    ,
+}
+items = [
+    # before
+    (first | second)
+    # comment
+    ,  # trailing comment
+]
 
 # output
 items = [
@@ -75,4 +91,18 @@ items = [
 items = [
     first | second,
     # comment
+]
+# The comment before the comma is kept
+items = [
+    first
+    | second
+    # comment
+]
+items = {first | second}  # comment
+items = [
+    # before
+    first
+    | second
+    # comment
+    # trailing comment
 ]
