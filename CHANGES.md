@@ -100,6 +100,8 @@
   (#6007)
 - Fix crash on a dictionary value over several lines whose last line ends with a comma
   and `# fmt: skip` (#5994)
+- Fix crash when several comparison operands in redundant parentheses are split over
+  lines (#6055)
 
 ### Configuration
 
