@@ -1550,8 +1550,9 @@ def _is_awaited_value_of_tuple_target(rhs: RHSResult) -> bool:
     """
     Returns whether the split is at the invisible parens in `a, b = await (c)`.
 
-    Targets with brackets of their own don't count: splitting those can leave no magic
-    trailing comma, so code that is already formatted would change.
+    Targets that start or end with a nested one, like `(a, b), c`, don't count: Black
+    can split those inside the nested target, which can leave no magic trailing comma,
+    so code that is already formatted would change.
     """
     head = rhs.head.leaves
     if rhs.opening_bracket.value or len(head) < 2 or head[-2].type != token.AWAIT:
@@ -1559,13 +1560,20 @@ def _is_awaited_value_of_tuple_target(rhs: RHSResult) -> bool:
     equals = [index for index, leaf in enumerate(head) if leaf.type == token.EQUAL]
     if len(equals) != 1:
         return False
-    target, value = head[: equals[0]], head[equals[0] + 1 :]
-    return (
-        target[0].type == token.LPAR
-        and not any(leaf.type in BRACKETS and leaf.value for leaf in target)
-        # only the parens around the whole value come before `await`
-        and all(leaf.type in {token.LPAR, token.AWAIT} for leaf in value)
-    )
+    # only the parens around the whole value come before `await`
+    value = head[equals[0] + 1 :]
+    if any(leaf.type not in {token.LPAR, token.AWAIT} for leaf in value):
+        return False
+    target = head[0].parent
+    if target is None or not is_atom_with_invisible_parens(target):
+        return False
+    elements = target.children[1]
+    if not elements.children:
+        return False
+    first_leaf = first_leaf_of(elements)
+    starts_with_bracket = first_leaf is not None and first_leaf.type in OPENING_BRACKETS
+    ends_with_nested_target = elements.children[-1].type == syms.atom
+    return not starts_with_bracket and not ends_with_nested_target
 
 
 def _prefer_split_rhs_oop_over_rhs(
