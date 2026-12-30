@@ -99,7 +99,8 @@
 
 - Fix stale notebook cache results when switching from a comma-separated cell magic name
   to separate `--python-cell-magics` options (#6020)
-
+- Reject the `src` key in `pyproject.toml`, which could otherwise select files to
+  format, including files outside the project (#6021)
 - Remove preview features from the `--enable-unstable-feature` help text and JSON
   schema, while still silently allowing them as no-ops on the CLI (#5818)
 - Add `--show-files` to print the files Black would format, after applying the inclusion

@@ -186,6 +186,9 @@ def read_pyproject_toml(
             "code", "Cannot use code in the pyproject.toml file."
         )
 
+    if config.get("src") is not None:
+        raise click.BadOptionUsage("src", "Cannot use src in the pyproject.toml file.")
+
     # Sanitize the values to be Click friendly. For more information please see:
     # https://github.com/psf/black/issues/1458
     # https://github.com/pallets/click/issues/1567

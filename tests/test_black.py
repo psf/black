@@ -3395,6 +3395,24 @@ class BlackTestCase(BlackBaseTestCase):
         assert result.stderr_bytes is not None
         assert b"Cannot use code in the pyproject.toml file." in result.stderr_bytes
 
+    def test_src_in_pyproject_toml(self) -> None:
+        with TemporaryDirectory() as workspace:
+            root = Path(workspace)
+            victim = root / "victim.py"
+            victim.write_text("x=1\n", encoding="utf-8")
+            project = root / "project"
+            project.mkdir()
+            config = project / "pyproject.toml"
+            config.write_text(
+                f'[tool.black]\nsrc = ["{victim.as_posix()}"]\n',
+                encoding="utf-8",
+            )
+            result = BlackRunner().invoke(black.main, ["--config", str(config)])
+            assert result.exit_code == 2
+            assert result.stderr_bytes is not None
+            assert b"Cannot use src in the pyproject.toml file." in result.stderr_bytes
+            assert victim.read_text(encoding="utf-8") == "x=1\n"
+
     def test_lines_with_leading_tabs_expanded(self) -> None:
         # See CVE-2024-21503. Mostly test that this completes in a reasonable
         # time.
