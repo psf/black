@@ -223,7 +223,7 @@ class CustomSplitMapMixin:
             A unique identifier that is used internally to map @string to a
             group of custom splits.
         """
-        return (id(string), string)
+        return id(string), string
 
     def add_custom_splits(
         self, string: str, custom_splits: Iterable[CustomSplit]
