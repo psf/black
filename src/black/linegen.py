@@ -1048,6 +1048,13 @@ def transform_line(
             else:
                 transformers = [right_hand_split_with_omits]
 
+    if (
+        Preview.split_long_global_statements in mode
+        and line.leaves
+        and line.leaves[0].value in {"global", "nonlocal"}
+    ):
+        transformers.insert(0, split_long_global_statement)
+
     for transform in transformers:
         # We are accumulating lines in `result` because we might want to abort
         # mission and return the original line in the end, or attempt a different
@@ -1068,6 +1075,57 @@ def transform_line(
             yield from _force_standalone_comment_split(line)
         else:
             yield line
+
+
+def split_long_global_statement(
+    line: Line, features: Collection[Feature], mode: Mode
+) -> Iterator[Line]:
+    """Split a long `global`/`nonlocal` statement with backslash continuations.
+
+    These statements cannot be parenthesized, so an explicit line
+    continuation is the only way to keep them within the line length.
+    One name goes on each continuation line.
+    """
+    if not line.leaves or line.leaves[0].value not in {"global", "nonlocal"}:
+        raise CannotSplit("Not a global/nonlocal statement")
+    if is_line_short_enough(line, mode=mode):
+        raise CannotSplit("Line is short enough")
+    names = [leaf for leaf in line.leaves[1:] if leaf.type == token.NAME]
+    if len(names) < 2:
+        raise CannotSplit("Nothing to split")
+    if line.comments and set(line.comments) - {id(line.leaves[-1])}:
+        raise CannotSplit("Cannot split a global statement with inline comments")
+
+    def backslash_leaf() -> Leaf:
+        leaf = Leaf(token.NAME, "\\")
+        leaf.prefix = " "
+        return leaf
+
+    head = Line(mode=mode, depth=line.depth)
+    head.append(line.leaves[0], preformatted=True)
+    for comment in line.comments_after(line.leaves[0]):
+        head.append(comment, preformatted=True)
+    head.append(backslash_leaf(), preformatted=True)
+    yield head
+
+    # Group the remaining leaves into one name (plus its comma) per line.
+    groups: list[list[Leaf]] = [[]]
+    for leaf in line.leaves[1:]:
+        groups[-1].append(leaf)
+        if leaf.type == token.COMMA:
+            groups.append([])
+    if not groups[-1]:
+        groups.pop()
+    for group in groups:
+        body = Line(mode=mode, depth=line.depth + 1)
+        for leaf in group:
+            body.append(leaf, preformatted=True)
+            for comment in line.comments_after(leaf):
+                body.append(comment, preformatted=True)
+        body.leaves[0].prefix = ""
+        if group is not groups[-1]:
+            body.append(backslash_leaf(), preformatted=True)
+        yield body
 
 
 def _is_implicit_concatenation_value(line: Line) -> bool:
