@@ -48,7 +48,7 @@
 
 <!-- Changes to how Black is packaged, such as dependency requirements -->
 
-- Build and publish mypyc-compiled manylinux wheels for Linux riscv64 (#1)
+- Build and publish mypyc-compiled manylinux wheels for Linux riscv64 (#6003)
 
 ### Parser
 
