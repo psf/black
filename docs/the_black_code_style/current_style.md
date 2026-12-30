@@ -281,11 +281,11 @@ _Black_ also processes docstrings. It corrects the indentation of the quotes and
 while preserving relative indentation between the lines after the opening line.
 Superfluous trailing whitespace on each line and unnecessary new lines at the end of the
 docstring are removed. In multiline docstrings containing `>>>`, trailing whitespace is
-preserved because it can be significant in both doctest source and expected output. If
-such a docstring contains literal tabs, its indentation is also preserved, since
-reindentation changes how doctest expands tabs. Otherwise, leading tabs are converted to
-spaces, but tabs inside text are preserved. Whitespace leading and trailing one-line
-docstrings is removed.
+preserved, except on blank lines, because it can be significant in both doctest source
+and expected output. If such a docstring contains literal tabs, its indentation is also
+preserved, since reindentation changes how doctest expands tabs. Otherwise, leading tabs
+are converted to spaces, but tabs inside text are preserved. Whitespace leading and
+trailing one-line docstrings is removed.
 
 Following [PEP 257](https://peps.python.org/pep-0257/#handling-docstring-indentation),
 _Black_ handles text on the opening line separately when calculating indentation. To

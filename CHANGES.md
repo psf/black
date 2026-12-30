@@ -33,6 +33,8 @@ The following changes were not in any previous stable release:
   `# fmt: on` blocks contain form feeds or other non-newline separators (#5917)
 - Fix crash on a docstring line that ends with a form feed, a vertical tab or a Unicode
   line separator (#5840)
+- Fix the closing quotes of docstrings containing `>>>` no longer being aligned, and
+  trailing whitespace on blank lines in them being kept (#6046)
 - Skip Jupyter notebooks whose `kernelspec` declares a non-Python language when the
   optional `language_info` metadata is missing (#5832)
 - Fix quote normalization escaping quotes inside f-string and t-string replacement
