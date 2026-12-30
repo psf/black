@@ -1369,6 +1369,15 @@ class BaseStringSplitter(StringTransformer, CustomSplitMapMixin):
             next_arg = after.next_sibling if after is not None else None
             for arg in (previous_arg, next_arg):
                 if arg is not None:
+                    # An earlier split may have put the first piece in
+                    # parentheses and left more pieces after the RPAR.
+                    if (
+                        arg.type == syms.atom
+                        and len(arg.children) > 1
+                        and arg.children[0].type == token.LPAR
+                        and arg.children[1].type != syms.testlist_gexp
+                    ):
+                        arg = arg.children[1]
                     first = first_leaf_of(arg)
                     if first is not None and first.type == token.STRING:
                         return 0
