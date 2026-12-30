@@ -55,7 +55,7 @@
 <!-- Changes that affect Black's preview style -->
 
 - Insert a blank line before an indentation decrease, except before lines that
-  continue the logical block (`else`, `elif`, `except`, `finally`, `case`) (#3406)
+  continue the logical block (`else`, `elif`, `except`, `finally`, `case`) (#6036)
 - Keep parentheses around single-operator expressions in comprehension `in` clauses
   under `wrap_comprehension_in` instead of exploding an operand (#5856)
 - Fix comments being removed from a dict value in redundant parentheses when the key
