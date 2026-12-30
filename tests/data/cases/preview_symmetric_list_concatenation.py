@@ -55,6 +55,11 @@ values = [first_value, second_value, third_value] + [fourth_value, fifth_value, 
 # Chained concatenations already use the normal delimiter split.
 chained = ["first_long_value", "second_long_value"] + ["third_long_value", "fourth_long_value"] + ["fifth_long_value", "sixth_long_value"]
 
+# Two-operand concatenations whose operands need internal splits format like
+# chained ones instead of exploding one operand (#2327).
+two_huge_comps = [Spec(models["wr"], Logistic, alpha=alpha, lambda1=lambda1, memory=(0.90, span(days=1)), label="wr") for alpha in [0.05, 0.1] for lambda1 in [0.5, 1]] + [Spec(models["cost"], Poisson, alpha=alpha, lambda1=lambda1, memory=(0.90, span(days=1)), regression_params=dict(continuous=True), label="cost") for alpha in [0.005, 0.01] for lambda1 in [2, 5]]
+three_huge_comps = [Spec(models["ctr"], Logistic, alpha=alpha, lambda1=lambda1, memory=(0.90, span(days=1)), regression_params=dict(offset=-6), label="ctr") for alpha in [0.01, 0.02] for lambda1 in [0.2, 0.5]] + [Spec(models["iti"], Logistic, alpha=alpha, lambda1=lambda1, memory=(0.90, span(days=1)), regression_params=dict(offset=-11), label="iti") for alpha in [0.005, 0.01] for lambda1 in [0.01, 0.02]] + [Spec(models["ite_ua"], Poisson, alpha=alpha, lambda1=lambda1, memory=(0.90, span(days=1)), regression_params=dict(offset=-11), label="ite_ua") for alpha in [0.005, 0.01] for lambda1 in [0.02, 0.05]]
+
 # Mixed operands are not symmetric list concatenations.
 mixed_left = ["first_long_value", "second_long_value", "third_long_value"] + tuple_with_a_very_long_name
 mixed_right = list_with_a_very_long_name + ["first_long_value", "second_long_value", "third_long_value"]
@@ -200,6 +205,77 @@ chained = (
     ["first_long_value", "second_long_value"]
     + ["third_long_value", "fourth_long_value"]
     + ["fifth_long_value", "sixth_long_value"]
+)
+
+# Two-operand concatenations whose operands need internal splits format like
+# chained ones instead of exploding one operand (#2327).
+two_huge_comps = (
+    [
+        Spec(
+            models["wr"],
+            Logistic,
+            alpha=alpha,
+            lambda1=lambda1,
+            memory=(0.90, span(days=1)),
+            label="wr",
+        )
+        for alpha in [0.05, 0.1]
+        for lambda1 in [0.5, 1]
+    ]
+    + [
+        Spec(
+            models["cost"],
+            Poisson,
+            alpha=alpha,
+            lambda1=lambda1,
+            memory=(0.90, span(days=1)),
+            regression_params=dict(continuous=True),
+            label="cost",
+        )
+        for alpha in [0.005, 0.01]
+        for lambda1 in [2, 5]
+    ]
+)
+three_huge_comps = (
+    [
+        Spec(
+            models["ctr"],
+            Logistic,
+            alpha=alpha,
+            lambda1=lambda1,
+            memory=(0.90, span(days=1)),
+            regression_params=dict(offset=-6),
+            label="ctr",
+        )
+        for alpha in [0.01, 0.02]
+        for lambda1 in [0.2, 0.5]
+    ]
+    + [
+        Spec(
+            models["iti"],
+            Logistic,
+            alpha=alpha,
+            lambda1=lambda1,
+            memory=(0.90, span(days=1)),
+            regression_params=dict(offset=-11),
+            label="iti",
+        )
+        for alpha in [0.005, 0.01]
+        for lambda1 in [0.01, 0.02]
+    ]
+    + [
+        Spec(
+            models["ite_ua"],
+            Poisson,
+            alpha=alpha,
+            lambda1=lambda1,
+            memory=(0.90, span(days=1)),
+            regression_params=dict(offset=-11),
+            label="ite_ua",
+        )
+        for alpha in [0.005, 0.01]
+        for lambda1 in [0.02, 0.05]
+    ]
 )
 
 # Mixed operands are not symmetric list concatenations.

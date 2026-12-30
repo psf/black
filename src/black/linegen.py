@@ -1445,7 +1445,7 @@ def _maybe_split_omitting_optional_parens(
         and not rhs.opening_bracket.value
         and rhs.closing_bracket.type == token.RPAR
         and not rhs.closing_bracket.value
-        and is_symmetric_collection_binop(rhs.body, mode.line_length)
+        and is_symmetric_collection_binop(rhs.body)
     )
     if (
         Feature.FORCE_OPTIONAL_PARENTHESES not in features

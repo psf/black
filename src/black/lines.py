@@ -1622,8 +1622,15 @@ def _is_annotated_assignment(head: Line) -> bool:
     return False
 
 
-def is_symmetric_collection_binop(line: Line, line_length: int) -> bool:
-    """Is `line` a binary operation between single-line collection displays?"""
+def is_symmetric_collection_binop(line: Line) -> bool:
+    """Is `line` a binary operation between collection displays?
+
+    The operands do not need to fit on their own delimiter-split line: when
+    they need internal splits, keeping the optional parentheses still splits
+    them symmetrically, one operand per line, instead of exploding one operand
+    while the other stays on the head line (#2327). Operands containing
+    newlines (e.g. multiline strings) are excluded, as before.
+    """
     if len(line.bracket_tracker.delimiters) != 1:
         return False
 
@@ -1680,23 +1687,17 @@ def is_symmetric_collection_binop(line: Line, line_length: int) -> bool:
     ):
         return False
 
-    def rendered_width(start: int, end: int) -> int | None:
+    def operand_contains_newline(start: int, end: int) -> bool:
         leaves = line.leaves[start:end]
         rendered = "    " * line.depth
         # End-of-line comments do not determine whether the operand itself fits.
         for index, leaf in enumerate(leaves):
             rendered += leaf.value if index == 0 else str(leaf)
-        if "\n" in rendered:
-            return None
-        return str_width(rendered)
+        return "\n" in rendered
 
-    left_width = rendered_width(0, delimiter_index)
-    right_width = rendered_width(delimiter_index, len(line.leaves))
-    return (
-        left_width is not None
-        and right_width is not None
-        and left_width <= line_length
-        and right_width <= line_length
+    return not (
+        operand_contains_newline(0, delimiter_index)
+        or operand_contains_newline(delimiter_index, len(line.leaves))
     )
 
 
@@ -1846,7 +1847,7 @@ def can_omit_invisible_parens(
             return False
         if (
             Preview.symmetric_collection_operations in mode
-            and is_symmetric_collection_binop(line, line_length)
+            and is_symmetric_collection_binop(line)
         ):
             # Retaining the optional parentheses lets the delimiter splitter put
             # each display operand on its own line instead of exploding just one.
