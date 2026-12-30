@@ -261,6 +261,8 @@ Store Black's cache in the specified directory. This option takes precedence ove
 
 Show (or do not show) colored diff. Only applies when `--diff` is given.
 
+(labels/line-ranges)=
+
 #### `--line-ranges`
 
 When specified, _Black_ will try its best to only format these lines.
