@@ -62,8 +62,8 @@ Currently, the following features are included in the preview style:
 - `remove_redundant_unpacking_parentheses`: Remove redundant parentheses around
   individual variables in unpacking targets.
   ([see below](labels/remove-redundant-unpacking-parentheses))
-- `remove_redundant_tuple_parentheses`: Remove redundant parentheses around tuples
-  in unpacking assignments and `return` statements.
+- `remove_redundant_tuple_parentheses`: Remove redundant parentheses around tuples in
+  unpacking assignments and `return` statements.
   ([see below](labels/remove-redundant-tuple-parentheses))
 - `split_commented_method_chains`: Split long method chains consistently when a
   standalone comment separates two calls.
@@ -384,9 +384,9 @@ def f():
     return d, e, f
 ```
 
-The parentheses reappear if the statement has to split. When the left-hand side of
-an assignment is too long to fit, it is exploded and the tuple on the right-hand side
-stays on the closing line:
+The parentheses reappear if the statement has to split. When the left-hand side of an
+assignment is too long to fit, it is exploded and the tuple on the right-hand side stays
+on the closing line:
 
 ```python
 # Before
@@ -399,9 +399,9 @@ some_really_really_really_long_variable_name_1, some_really_really_really_long_v
 ) = (1, 2)
 ```
 
-The parentheses are kept when the target is a single name, when the right-hand side
-has more than one top-level element, for one-tuples, and when the tuple contains a
-walrus operator:
+The parentheses are kept when the target is a single name, when the right-hand side has
+more than one top-level element, for one-tuples, and when the tuple contains a walrus
+operator:
 
 ```python
 x = (1, 2, 3)
