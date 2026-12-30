@@ -49,6 +49,8 @@
   (#6009)
 - Fix crash on comments inside a bracketed comprehension target, or after a `lambda` in
   a collection, caused by adding a trailing comma in the middle of an element (#5977)
+- Fix crash on a long comment inside redundant parentheses around an assignment target,
+  such as `(a  # comment` followed by `) = call(b)` (#6051)
 
 ### Preview style
 

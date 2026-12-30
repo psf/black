@@ -8,6 +8,7 @@ from black.brackets import COMMA_PRIORITY, DOT_PRIORITY, BracketTracker
 from black.comments import FMT_ON, contains_fmt_directive
 from black.mode import Mode, Preview
 from black.nodes import (
+    ASSIGNMENTS,
     BRACKETS,
     CLOSING_BRACKETS,
     COMPARATORS,
@@ -1739,6 +1740,17 @@ def can_omit_invisible_parens(
     # issues #3701, #3706, and #4384.
     if rhs.opening_bracket.type == token.LPAR and not rhs.opening_bracket.value:
         if rhs.head.comments.get(id(rhs.opening_bracket)):
+            return False
+        # The same goes for a comment inside parens around the assignment target that
+        # were made invisible, like the ones in `(a  # comment\n) = call(b)`.
+        if (
+            len(rhs.head.leaves) > 3
+            and rhs.head.leaves[-2].value in ASSIGNMENTS
+            and rhs.head.leaves[-3].type == token.RPAR
+            and not rhs.head.leaves[-3].value
+            and rhs.head.comments.get(id(rhs.head.leaves[-4]))
+            and not line.contains_magic_trailing_comma()
+        ):
             return False
 
     # We can't omit parens if doing so would result in a type: ignore comment
