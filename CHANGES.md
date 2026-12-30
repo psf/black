@@ -13,6 +13,10 @@
 
 <!-- Changes that affect Black's stable style -->
 
+- Stabilize `keep_commented_expressions_together`: do not split short expressions
+  on delimiters (such as binary operators, comparisons, or comprehensions) inside
+  brackets when a standalone comment sits inside the brackets, such as a comment
+  on its own line in a list comprehension (#1337)
 - Fix a crash that emptied a Jupyter notebook containing a lone surrogate, such as half
   of an emoji in a cell output (#5918)
 - Fix crashes and misformatting when docstrings or comment-only `# fmt: off` /

@@ -21,7 +21,6 @@ def test():
 
 # output
 
-
 # Single fmt: skip in multi-part if-clause
 class ClassWithALongName:
     Constant1 = 1
@@ -31,8 +30,7 @@ class ClassWithALongName:
 
 def test():
     if (
-        "cond1" == "cond1"
-        and "cond2" == "cond2"
+        "cond1" == "cond1" and "cond2" == "cond2"
         and 1 in (  # fmt: skip
             ClassWithALongName.Constant1,
             ClassWithALongName.Constant2,

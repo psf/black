@@ -85,8 +85,7 @@ if (
 if (
     # a long comment about
     # the condition below
-    a
-    or b
+    a or b
 ):
     pass
 

@@ -2002,11 +2002,7 @@ def delimiter_split(
         raise CannotSplit("Splitting a single attribute from its owner looks wrong")
 
     leaves = list(line.leaves)
-    if (
-        Preview.keep_commented_expressions_together in mode
-        and line.contains_standalone_comments()
-        and delimiter_priority != COMMA_PRIORITY
-    ):
+    if line.contains_standalone_comments() and delimiter_priority != COMMA_PRIORITY:
         comment_indices = [
             i for i, leaf in enumerate(leaves) if leaf.type == STANDALONE_COMMENT
         ]

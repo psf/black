@@ -74,9 +74,8 @@ for (a, b), c in [
 
 [
     x
-    for
     # comment
-    x, y in [
+    for x, y in [
         "AB",
     ]
 ]
@@ -101,9 +100,8 @@ for (a, b), c in [
 async def f():
     return [
         x
-        async for
         # comment
-        x, y in [
+        async for x, y in [
             "AB",
         ]
     ]

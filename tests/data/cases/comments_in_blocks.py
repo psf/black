@@ -27,9 +27,8 @@
 [
     x
     # Let's do this
-    for
     # OK?
-    x
+    for x
     # Some comment
     # And another
     in
@@ -99,9 +98,8 @@ if (
             b
         )
         # comment5
-        and
         # comment6
-        c
+        and c
         or (
             # comment7
             d
