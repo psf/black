@@ -13,6 +13,8 @@
 
 <!-- Changes that affect Black's stable style -->
 
+- Skip Jupyter code cells containing a lone surrogate instead of failing to format the
+  rest of the notebook (#6045)
 - Fix a crash that emptied a Jupyter notebook containing a lone surrogate, such as half
   of an emoji in a cell output (#5918)
 - Fix crashes and misformatting when docstrings or comment-only `# fmt: off` /
