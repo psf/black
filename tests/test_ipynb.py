@@ -663,15 +663,13 @@ def test_entire_notebook_trailing_newline() -> None:
 
 def test_notebook_indentation_is_preserved() -> None:
     notebook = {
-        "cells": [
-            {
-                "cell_type": "code",
-                "execution_count": None,
-                "metadata": {},
-                "outputs": [],
-                "source": ["x=1\n"],
-            }
-        ],
+        "cells": [{
+            "cell_type": "code",
+            "execution_count": None,
+            "metadata": {},
+            "outputs": [],
+            "source": ["x=1\n"],
+        }],
         "metadata": {},
         "nbformat": 4,
         "nbformat_minor": 4,
