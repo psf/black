@@ -50,8 +50,8 @@
 <!-- Changes that affect Black's preview style -->
 
 - Split long `global` and `nonlocal` statements across lines with backslash
-  continuations, one name per line, instead of collapsing them into a single line
-  that exceeds the line length (#6039)
+  continuations, one name per line, instead of collapsing them into a single line that
+  exceeds the line length (#6039)
 - Keep parentheses around single-operator expressions in comprehension `in` clauses
   under `wrap_comprehension_in` instead of exploding an operand (#5856)
 - Fix comments being removed from a dict value in redundant parentheses when the key
