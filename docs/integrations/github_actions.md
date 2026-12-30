@@ -44,7 +44,8 @@ _Black_ is installed from the action's own source instead.
 
 `version` can be any
 [valid version specifier](https://packaging.python.org/en/latest/glossary/#term-Version-Specifier)
-or just the version number if you want an exact version.
+or just the version number if you want an exact version. A major version alone, such as
+`26`, is treated as `~=26.0`.
 
 If you want to match versions covered by Black's
 [stability policy](labels/stability-policy), you can use the compatible release operator

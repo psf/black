@@ -222,6 +222,11 @@ def test_cell_magic_noop() -> None:
         ),
         pytest.param("env =  %env", "env = %env", id="Assignment to magic"),
         pytest.param(
+            "%pwd\n" * 17 + "x=1",
+            "%pwd\n" * 17 + "x = 1",
+            id="More than 16 four-character magics",
+        ),
+        pytest.param(
             "files: list[str] =!ls",
             "files: list[str] = !ls",
             id="Annotated system assignment",
@@ -781,6 +786,23 @@ def test_unparseable_notebook() -> None:
     msg = rf"File '{re.escape(str(path))}' cannot be parsed as valid Jupyter notebook\."
     with pytest.raises(ValueError, match=msg):
         format_file_in_place(path, fast=True, mode=JUPYTER_MODE)
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        pytest.param(
+            '{"metadata": {}, "nbformat": 3, "nbformat_minor": 0, "worksheets": []}',
+            id="version_3",
+        ),
+        pytest.param('{"metadata": {}, "cells": [{"cell_type": "code"}]}', id="source"),
+        pytest.param('{"metadata": null, "cells": []}', id="metadata"),
+        pytest.param("[]", id="list"),
+    ],
+)
+def test_json_which_is_not_a_version_4_notebook(content: str) -> None:
+    with pytest.raises(ValueError, match="Not a valid version 4 Jupyter notebook"):
+        format_file_contents(content, fast=True, mode=JUPYTER_MODE)
 
 
 def test_ipynb_diff_with_change() -> None:

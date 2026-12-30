@@ -35,7 +35,7 @@ def get_cache_dir(cache_dir: Path | None = None) -> Path:
     # NOTE: Function mostly exists as a clean way to test getting the cache directory.
     default_cache_dir = user_cache_dir("black")
     if cache_dir is None:
-        cache_dir = Path(os.environ.get("BLACK_CACHE_DIR", default_cache_dir))
+        cache_dir = Path(os.environ.get("BLACK_CACHE_DIR") or default_cache_dir)
     cache_dir = cache_dir / __version__
     return cache_dir
 
@@ -45,6 +45,14 @@ CACHE_DIR = get_cache_dir()
 
 def get_cache_file(mode: Mode, cache_dir: Path) -> Path:
     return cache_dir / f"cache.{mode.get_cache_key()}.pickle"
+
+
+def _cache_key(src: Path, resolved: Path) -> str:
+    # Black infers stub and notebook mode from the supplied path. A symlink
+    # with a different suffix needs its own entry. NUL cannot occur in a path.
+    if src.suffix != resolved.suffix:
+        return f"{resolved}\0{src.suffix}"
+    return str(resolved)
 
 
 @dataclass
@@ -103,7 +111,7 @@ class Cache:
     def is_changed(self, source: Path) -> bool:
         """Check if source has changed compared to cached version."""
         res_src = source.resolve()
-        old = self.file_data.get(str(res_src))
+        old = self.file_data.get(_cache_key(source, res_src))
         if old is None:
             return True
 
@@ -133,14 +141,16 @@ class Cache:
 
     def write(self, sources: Iterable[Path]) -> None:
         """Update the cache file data and write a new cache file."""
-        self.file_data.update(
-            **{str(src.resolve()): Cache.get_file_data(src) for src in sources}
-        )
+        self.file_data.update(**{
+            _cache_key(src, src.resolve()): Cache.get_file_data(src) for src in sources
+        })
+        tmp_name: str | None = None
         try:
             self.cache_file.parent.mkdir(parents=True, exist_ok=True)
             with tempfile.NamedTemporaryFile(
                 dir=str(self.cache_file.parent), delete=False
             ) as f:
+                tmp_name = f.name
                 # We store raw tuples in the cache because it's faster.
                 data: dict[str, tuple[float, int, str]] = {
                     k: (*v,) for k, v in self.file_data.items()
@@ -148,4 +158,8 @@ class Cache:
                 pickle.dump(data, f, protocol=4)
             os.replace(f.name, self.cache_file)
         except OSError:
-            pass
+            if tmp_name is not None:
+                try:
+                    Path(tmp_name).unlink(missing_ok=True)
+                except OSError:
+                    pass

@@ -44,7 +44,7 @@ def determine_version_specifier() -> str:
     if USE_PYPROJECT:
         return read_version_specifier_from_pyproject()
     elif VERSION and VERSION[0] in "0123456789":
-        return f"=={VERSION}"
+        return f"~={VERSION}.0" if "." not in VERSION else f"=={VERSION}"
     else:
         return VERSION
 

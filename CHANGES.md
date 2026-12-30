@@ -31,10 +31,19 @@
   parenthesized target, such as `((obj).attr): int = 5` and `((obj)[0]): int` (#5813)
 - Skip Jupyter notebook cells with a non-Python cell magic below a Python one, such as
   `%%bash` below `%%time`, instead of formatting their body as Python (#5930)
+- Fix crash when removing redundant parentheses would put multiple `# type: ignore`
+  comments on the same line (#5943)
 - Fix crash on a starred tuple target in nested parentheses that are split over lines,
   such as `((first,` ... `*rest)) = a` (#5971)
 - Fix crash on an awaited expression with several redundant parentheses, such as
   `await (((a).b)())` (#5972)
+- Fix a crash when a Jupyter cell contains more than 16 four-character IPython magics
+  such as `%pwd` (#5992)
+- Fix crash on `await (1).real`, where removing the parentheses produced invalid code
+  (#5849)
+- Fix crash with `--skip-magic-trailing-comma` on long assignments such as
+  `a, b = await (c)`, and don't explode the target if splitting after `await` is enough
+  (#6009)
 
 ### Preview style
 
@@ -42,6 +51,8 @@
 
 - Wrap a split positional string argument in parentheses when a neighboring argument
   starts with a string literal in the unstable `string_processing` style (#5719)
+- Keep parentheses around single-operator expressions in comprehension `in` clauses
+  under `wrap_comprehension_in` instead of exploding an operand (#5856)
 - Fix comments being removed from a dict value in redundant parentheses when the key
   contains an operator, such as `a + b:  # comment` followed by `(c),` (#5870)
 - Keep hugging parentheses around a collection argument consistently when the collection
@@ -54,41 +65,74 @@
   ends with `# fmt: skip` (#5907)
 - Fix crash on a comparison operand whose opening parenthesis is followed by a comment
   (#5910)
+- Recognize strings starting with `\n` in
+  `split_implicit_string_concatenations_at_newlines` and ignore triple-quoted strings
+  (#5950)
 - Fix crash and extra parentheses on a comparison operand with a comment on its own line
   before the closing parenthesis (#5916)
 - Fix crash on a chained assignment whose value is a list in redundant parentheses
   followed by a trailer, when a comment makes the first line too long (#5939)
+- Keep trailers on the closing line of brackets with a magic trailing comma when the
+  line ends with a comment, such as `)[0]  # comment` (#5976)
+- Keep parentheses around tuples as-written (#5946, #5980)
 - Fix an unstable formatting error when splitting a raw string argument in a long call
   when using the unstable `string_processing` feature (#5922)
+- Don't unwrap names that could trigger automagics or autocalls in Jupyter notebooks
+  (#5961)
+- Don't hug comparators if they already fit on one line (#5839)
 - Fix crash and extra spaces inside f-strings in a `case` guard, such as
   `case x if f"{x + 1}" in y:` (#5956)
+- Keep commented expressions expanded if the comment is between operands, and move
+  trailing operators to after the comment (#5962)
+- Fix crash when splitting a long raw string that contains `\N`, such as
+  `r"C:\New folder"`, when using the unstable `string_processing` feature (#5959)
+- Keep parentheses around an implicitly concatenated string that is the only element of
+  a collection when hugging brackets (#5926)
+- Retain spaces within split power operator chains, making the need for the
+  `simplify_power_operator_hugging` feature obsolete (#5945)
+- Don't explode a dictionary next to an operator, such as in `text % {...}`, if it
+  already fits on one line (#5978)
 
 ### Configuration
 
 <!-- Changes to how Black can be configured -->
 
+- Fix stale notebook cache results when switching from a comma-separated cell magic name
+  to separate `--python-cell-magics` options (#6020)
+
 - Remove preview features from the `--enable-unstable-feature` help text and JSON
   schema, while still silently allowing them as no-ops on the CLI (#5818)
 - Add `--show-files` to print the files Black would format, after applying the inclusion
-  and exclusion rules, without formatting them (#5714)
+  and exclusion rules, without formatting them (#5714, #6035)
 - Fix `--force-exclude` not excluding a directory passed explicitly on the command line
   when the pattern matches only the directory, like `^/generated/$` (#5833)
-- Add `--ignore-fmt-comments` option (#5822)
+- Add `--ignore-fmt-comments` option (#5822, #5938)
 - Fix a `PermissionError` crash when formatting files on Windows network drives where
   path resolution is denied (#5886)
 - Skip subdirectories that cannot be read during file discovery instead of crashing with
   a `PermissionError` (#5897)
+- Ignore an empty `NO_COLOR` environment variable (#5974)
 - Fall back to `~/.config/black` when `XDG_CONFIG_HOME` is set to an empty string
   (#5903)
-- Honor `--skip-source-first-line` when formatting a string with `--code` (#5914)
+- Fall back to the default cache directory when `BLACK_CACHE_DIR` is set to an empty
+  string (#5936)
+- Ignore an empty `BLACK_NUM_WORKERS` environment variable and fall back to the default
+  worker count (#6011)
+- Preserve an LF first line with `--skip-source-first-line` when the rest of the file
+  uses CRLF (#6002)
+- Honor `--skip-source-first-line` when formatting a string with `--code` (#5914, #5937)
 - Fix `--skip-source-first-line` making Jupyter notebooks fail to parse, by ignoring the
   option for notebooks (#5954)
 - Show an error that names the file instead of crashing when a `.gitignore` is not UTF-8
   (#5929)
 - Read `pyproject.toml` on each `parse_pyproject_toml` call, so that a long-running
   process such as the Vim plugin sees edits (#5935)
+- Fix `--check` skipping a Python file after caching it through a symlink with a
+  different suffix, such as `.pyi` (#5998)
 - Skip invalid `.gitignore` files when formatting explicit files or standard input, or
   when using `--exclude` (#5963)
+- Fix `--skip-source-first-line` and blackd's `X-Skip-Source-First-Line` skipping the
+  entire input when lines end in a bare carriage return (#5983)
 
 ### Packaging
 
@@ -107,6 +151,7 @@
 
 <!-- Changes that improve Black's performance. -->
 
+- Clean up temporary cache file when `Cache.write` fails with `OSError` (#5970)
 - Speed up splitting long lines, especially deeply nested collections such as large
   dictionary literals (#5859)
 - Make the AST safety check faster: collect its lines in one list (#5892)
@@ -117,6 +162,8 @@
 
 <!-- Changes to Black's terminal output and error messages -->
 
+- Show how to install `black[jupyter]` when `--ipynb` needs a missing dependency while
+  formatting a code cell (#6006)
 - Report the original line number in parse errors with `--skip-source-first-line`
   (#5895)
 - Show only changed code cells in `--diff` when reading a Jupyter notebook from standard
@@ -130,11 +177,25 @@
 - Report a configuration error if `project.requires-python` is not a string (#5820)
 - Don't print `SyntaxWarning`s, such as for invalid escape sequences, when formatting
   Jupyter notebooks (#5915)
+- Explain why a JSON file that isn't a version 4 Jupyter notebook, such as a version 3
+  notebook, can't be formatted, instead of only reporting `'cells'` (#5982)
+- Fix `--diff` output that `patch` and `git apply` reject for files that start with a
+  UTF-8 byte order mark, also in `blackd-format` (#5981)
+- Fix a crash when `black -` reads from a text-only stream such as `io.StringIO` (#6030)
+- Allow `--diff --workers 1` to format multiple files when `TMPDIR` is too long for a
+  Unix domain socket (#6010)
+- Point the caret in parse errors at the unexpected token instead of one character
+  before it (#5988)
+- Preserve non-ASCII file names in `--diff` headers for files with a different encoding,
+  also in `blackd-format` (#5995)
+- Fix `--diff` patches for CRLF files without a final newline and files with mixed LF
+  and CRLF line endings (#6027)
 
 ### _Blackd_
 
 <!-- Changes to Blackd -->
 
+- Fix `blackd` returning HTTP 400 for valid UTF-8 source with a byte order mark (#5999)
 - Reject non-positive `blackd-format --line-length` values before sending requests
   (#5900)
 - Reject invalid `X-Fast-Or-Safe` header values with HTTP 400 instead of silently
@@ -154,6 +215,8 @@
   invalid JSON (#5934)
 - Report an invalid `blackd-format --url` value, such as a malformed IPv6 literal, as an
   error instead of crashing with a traceback (#5949)
+- Process repeated file paths only once in `blackd-format`, avoiding duplicate diffs and
+  concurrent writes to the same file (#5990)
 
 ### Integrations
 
@@ -161,6 +224,10 @@
 
 - Fix the GitHub Action's `use_pyproject` option not finding Black when its version is
   in parentheses, as written by Poetry, such as `black (>=26.1.0,<27.0.0)` (#5953)
+- Treat a major-only `version` input in the GitHub Action, such as `26`, as `~=26.0`
+  instead of `==26`, matching `required-version` in `pyproject.toml` (#5959)
+- Vim plugin: use `g:black_target_version` when `:Black` is run without a
+  `target_version` argument (#5991)
 
 ### Documentation
 
