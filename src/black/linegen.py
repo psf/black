@@ -2729,14 +2729,39 @@ def _is_disallowed_comparison_operand(node: LN) -> bool:
     )
 
 
+def _is_comparison_implicit_concat(operand: Node) -> bool:
+    """Return True if parenthesized operand wraps an implicitly concatenated string."""
+    if _is_implicitly_concatenated_string(operand):
+        return True
+    if len(operand.children) < 3:
+        return False
+    middle = operand.children[1]
+    if isinstance(middle, Node) and middle.type == syms.power and middle.children:
+        first = middle.children[0]
+        if (
+            isinstance(first, Node)
+            and first.type == syms.atom
+            and len(first.children) >= 2
+        ):
+            head = first.children[0]
+            return (
+                head.type == token.STRING or getattr(head, "type", None) == syms.fstring
+            )
+    return False
+
+
 def _normalize_comparison_operands(
     node: Node, mode: Mode, features: Collection[Feature]
 ) -> None:
     """Remove redundant parentheses around operands in a comparison expression."""
     for i in range(0, len(node.children), 2):
         operand = node.children[i]
-        if operand.type == syms.atom and not _is_atom_multiline(
-            operand, ignore_trailing_comments=True
+        if operand.type == syms.atom and not (
+            _is_atom_multiline(operand, ignore_trailing_comments=True)
+            and (
+                any("#" in leaf.prefix for leaf in operand.leaves())
+                or _is_comparison_implicit_concat(operand)
+            )
         ):
             maybe_make_parens_invisible_in_atom(
                 operand, parent=node, mode=mode, features=features

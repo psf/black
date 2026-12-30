@@ -117,6 +117,19 @@ is_missing = offloadable_content_blocks(result=tool_result, store=FileSystemStor
     None
 )
 
+# Regression test for https://github.com/psf/black/issues/5987
+if self.exception_formatter is (
+    default_exception_formatter
+) or self.exception_formatter is (
+    default_monochrome_exception_formatter
+):
+    pass
+assert (
+    very_long_first_operand_identifier_foo_bar_baz
+) == (
+    very_long_second_operand_identifier_qux_quux_corge
+)
+
 # output
 
 # Issue #2581 exact repro
@@ -237,4 +250,15 @@ if (
 is_missing = (
     offloadable_content_blocks(result=tool_result, store=FileSystemStore(root=tmp))
     is None
+)
+
+# Regression test for https://github.com/psf/black/issues/5987
+if (
+    self.exception_formatter is default_exception_formatter
+    or self.exception_formatter is default_monochrome_exception_formatter
+):
+    pass
+assert (
+    very_long_first_operand_identifier_foo_bar_baz
+    == very_long_second_operand_identifier_qux_quux_corge
 )
