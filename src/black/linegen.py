@@ -1550,8 +1550,9 @@ def _is_awaited_value_of_tuple_target(rhs: RHSResult) -> bool:
     """
     Returns whether the split is at the invisible parens in `a, b = await (c)`.
 
-    Targets with brackets of their own don't count: splitting those can leave no magic
-    trailing comma, so code that is already formatted would change.
+    Targets that start or end with a nested one, like `(a, b), c`, don't count: Black
+    can split those inside the nested target, which can leave no magic trailing comma,
+    so code that is already formatted would change.
     """
     head = rhs.head.leaves
     if rhs.opening_bracket.value or len(head) < 2 or head[-2].type != token.AWAIT:
@@ -1562,7 +1563,15 @@ def _is_awaited_value_of_tuple_target(rhs: RHSResult) -> bool:
     target, value = head[: equals[0]], head[equals[0] + 1 :]
     return (
         target[0].type == token.LPAR
-        and not any(leaf.type in BRACKETS and leaf.value for leaf in target)
+        and not target[0].value
+        and target[1].type not in OPENING_BRACKETS
+        and (
+            target[-2].type not in CLOSING_BRACKETS
+            # `a[0]` isn't a nested target
+            or (
+                target[-2].parent is not None and target[-2].parent.type == syms.trailer
+            )
+        )
         # only the parens around the whole value come before `await`
         and all(leaf.type in {token.LPAR, token.AWAIT} for leaf in value)
     )

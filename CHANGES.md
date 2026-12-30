@@ -47,6 +47,7 @@
 - Fix crash with `--skip-magic-trailing-comma` on long assignments such as
   `a, b = await (c)`, and don't explode the target if splitting after `await` is enough
   (#6009)
+- Fix the same crash for targets with subscripts, such as `a[0], b = await (c)` (#6058)
 - Fix crash on comments inside a bracketed comprehension target, or after a `lambda` in
   a collection, caused by adding a trailing comma in the middle of an element (#5977)
 - Fix crash with `--skip-magic-trailing-comma` on a comment before the only item of a
