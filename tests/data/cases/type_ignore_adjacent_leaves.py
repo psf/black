@@ -2,17 +2,9 @@ super(  # type: ignore[misc]
 ).setUp(  # type: ignore[safe-super]
 )
 
-return_value = super(  # type: ignore[misc]
-).__new__(  # type: ignore[call-overload]
-cls)
-
 super(  # type: ignore[misc]
 ).__init__(  # type: ignore[call-arg]
 **kwargs)
-
-path = globals(  # type: ignore[no-untyped-call]
-)[  # type: ignore[index]
-"__file__"]
 
 self.assertTrue(first  # type: ignore[has-type]
 >  # type: ignore[operator]
@@ -45,20 +37,10 @@ super(  # type: ignore[misc]
 ).setUp(  # type: ignore[safe-super]
 )
 
-return_value = super(  # type: ignore[misc]
-).__new__(  # type: ignore[call-overload]
-    cls
-)
-
 super(  # type: ignore[misc]
 ).__init__(  # type: ignore[call-arg]
     **kwargs
 )
-
-path = globals(  # type: ignore[no-untyped-call]
-)[  # type: ignore[index]
-    "__file__"
-]
 
 self.assertTrue(
     first  # type: ignore[has-type]
