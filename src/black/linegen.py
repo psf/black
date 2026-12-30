@@ -2559,9 +2559,10 @@ def _remove_comma_after_only_item(brackets: LN, mode: Mode) -> None:
         and item.type == syms.atom
         and is_lpar_token(item.children[0])
         # The comma stays if a comment on its own line comes after it
-        and "#" not in comma.prefix
         and "#" not in closing_bracket.prefix.partition("\n")[2]
     ):
+        if "#" in comma.prefix:
+            closing_bracket.prefix = comma.prefix + closing_bracket.prefix
         item.remove()
         items.replace(item)
 

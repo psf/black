@@ -51,7 +51,7 @@
   a collection, caused by adding a trailing comma in the middle of an element (#5977)
 - Fix crash with `--skip-magic-trailing-comma` on a comment before the only item of a
   list or set, when the item is in redundant parentheses and has a trailing comma
-  (#5996)
+  (#5996, #6061)
 - Fix crash when consecutive brackets or an operator and its operand are both followed
   by a `# type: ignore` comment (#5951)
 
