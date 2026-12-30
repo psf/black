@@ -156,7 +156,8 @@ def parse_pyproject_toml(path_config: str) -> dict[str, Any]:
 
     If parsing fails or the Black configuration is not a table, raises ValueError.
     """
-    pyproject_toml = _load_toml(path_config)
+    with open(path_config, "rb") as f:
+        pyproject_toml = tomllib.load(f)
     tool = pyproject_toml.get("tool", {})
     if not isinstance(tool, dict):
         raise ValueError("Config key tool must be a table")

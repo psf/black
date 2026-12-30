@@ -12,9 +12,11 @@ import os
 import signal
 import sys
 import tempfile
+import threading
 import traceback
 from collections.abc import Iterable
 from concurrent.futures import Executor, ProcessPoolExecutor, ThreadPoolExecutor
+from contextlib import AbstractContextManager
 from multiprocessing import Manager
 from pathlib import Path
 from typing import Any
@@ -22,7 +24,7 @@ from typing import Any
 import click
 from mypy_extensions import mypyc_attr
 
-from black import WriteBack, format_file_in_place
+from black import WriteBack, _format_file_in_place
 from black.cache import Cache
 from black.mode import Mode
 from black.output import err
@@ -100,7 +102,7 @@ def reformat_many(
 
     if workers is None:
         workers_value = os.environ.get("BLACK_NUM_WORKERS")
-        if workers_value is not None:
+        if workers_value:
             try:
                 workers = int(workers_value)
             except ValueError:
@@ -208,35 +210,38 @@ async def schedule_formatting(
         return
 
     cancelled = []
-    sources_to_cache = []
-    lock = None
+    update_cache = False
+    lock: AbstractContextManager[object] | None = None
     manager = None
     if write_back in (WriteBack.DIFF, WriteBack.COLOR_DIFF):
-        # For diff output, we need locks to ensure we don't interleave output
-        # from different processes.
-        if _is_tempdir_too_long_for_unix_sockets():
-            err(
-                "Cannot start multiprocessing manager for --diff because the temporary"
-                " directory path is too long for Unix domain sockets (AF_UNIX path"
-                " limit). Please set TMPDIR to a shorter path."
-            )
-            sys.exit(1)
+        # Serialize diff output. Threads can share a lock without starting an
+        # extra process or binding a Unix domain socket.
+        if isinstance(executor, ThreadPoolExecutor):
+            lock = threading.Lock()
+        else:
+            if _is_tempdir_too_long_for_unix_sockets():
+                err(
+                    "Cannot start multiprocessing manager for --diff because the"
+                    " temporary directory path is too long for Unix domain sockets"
+                    " (AF_UNIX path limit). Please set TMPDIR to a shorter path."
+                )
+                sys.exit(1)
 
-        try:
-            manager = Manager()
-            lock = manager.Lock()
-        except (OSError, EOFError) as e:
-            err(
-                f"Cannot start multiprocessing manager for --diff: {e}. "
-                "Please set TMPDIR to a shorter path."
-            )
-            sys.exit(1)
+            try:
+                manager = Manager()
+                lock = manager.Lock()
+            except (OSError, EOFError) as e:
+                err(
+                    f"Cannot start multiprocessing manager for --diff: {e}. "
+                    "Please set TMPDIR to a shorter path."
+                )
+                sys.exit(1)
 
     try:
         tasks = {
             asyncio.ensure_future(
                 loop.run_in_executor(
-                    executor, format_file_in_place, src, fast, mode, write_back, lock
+                    executor, _format_file_in_place, src, fast, mode, write_back, lock
                 )
             ): src
             for src in sorted(sources)
@@ -268,20 +273,14 @@ async def schedule_formatting(
                     traceback.print_exception(type(exc), exc, exc.__traceback__)
                 report.failed(src, exc, line_offset=int(mode.skip_source_first_line))
             else:
-                changed = Changed.YES if task.result() else Changed.NO
-                can_cache_unmodified = (
-                    write_back in (
-                        WriteBack.CHECK,
-                        WriteBack.DIFF,
-                        WriteBack.COLOR_DIFF,
-                    )
-                    and changed is Changed.NO
-                )
-                if write_back is WriteBack.YES or can_cache_unmodified:
-                    sources_to_cache.append(src)
+                was_changed, file_data = task.result()
+                changed = Changed.YES if was_changed else Changed.NO
+                if cache is not None and file_data is not None:
+                    cache.record(src, file_data)
+                    update_cache = True
                 report.done(src, changed)
-        if sources_to_cache and not no_cache and cache is not None:
-            cache.write(sources_to_cache)
+        if cache is not None and update_cache:
+            cache.write()
         if cancelled:
             await asyncio.gather(*cancelled, return_exceptions=True)
             # Some files were never formatted, so don't report the run as a success.

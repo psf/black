@@ -1220,15 +1220,27 @@ class EmptyLineTracker:
 
         if (
             Preview.fmt_off_class_blank_lines in self.mode
-            and self.previous_line.is_import
-            and self.previous_line.depth == 0
             and current_line.depth == 0
             and current_line.is_fmt_pass_converted(
                 first_leaf_matches=lambda leaf: leaf.value == "class"
             )
             and current_line.leaves[0].line_ranges_selected is None
         ):
-            return 2, 0
+            if self.previous_line.is_import and self.previous_line.depth == 0:
+                return 2, 0
+            # Comments right before the class belong to it, as they do for a
+            # class Black formats, so the empty lines go before the comments.
+            slc = self.semantic_leading_comment
+            if (
+                self.previous_line.is_comment
+                and before == 0
+                and slc is not None
+                and slc.previous_block is not None
+                and slc.previous_block.original_line.is_import
+                and slc.previous_block.original_line.depth == 0
+            ):
+                slc.before = max(slc.before, 2) - slc.previous_block.after
+                return 0, 0
 
         if (
             self.previous_line.is_import
@@ -1838,6 +1850,22 @@ def can_omit_invisible_parens(
         ):
             # Retaining the optional parentheses lets the delimiter splitter put
             # each display operand on its own line instead of exploding just one.
+            return False
+        if (
+            Preview.wrap_comprehension_in in mode
+            and max_priority > DOT_PRIORITY
+            and rhs.opening_bracket.parent
+            and rhs.opening_bracket.parent.parent
+            and rhs.opening_bracket.parent.parent.type in {
+                syms.comp_for,
+                syms.old_comp_for,
+            }
+            and len(rhs.head.leaves) >= 2
+            and rhs.head.leaves[-2].type == token.NAME
+            and rhs.head.leaves[-2].value == "in"
+        ):
+            # Retaining the optional parentheses lets delimiter_split break at
+            # the operator instead of exploding one operand.
             return False
         # Otherwise it may also read better, but we don't do it today and requires
         # careful considerations for all possible cases. See
