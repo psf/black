@@ -131,6 +131,8 @@
   when using `--exclude` (#5963)
 - Fix `--skip-source-first-line` and blackd's `X-Skip-Source-First-Line` skipping the
   entire input when lines end in a bare carriage return (#5983)
+- Reject non-string values for `include`, `exclude`, `extend-exclude`, and
+  `force-exclude` in `pyproject.toml` before converting them to strings (#6029)
 
 ### Packaging
 

@@ -2493,12 +2493,19 @@ class BlackTestCase(BlackBaseTestCase):
                     assert "must be a string" in exc_info.value.message
 
     def test_cli_rejects_non_string_pyproject_regex_configs(self) -> None:
-        for config_key in ["include", "force-exclude"]:
-            with self.subTest(config_key=config_key):
+        for config_key, value in [
+            ("include", '["not", "a", "regex"]'),
+            ("force-exclude", '["not", "a", "regex"]'),
+            ("include", "3"),
+            ("exclude", "false"),
+            ("extend-exclude", "1.5"),
+            ("force-exclude", "true"),
+        ]:
+            with self.subTest(config_key=config_key, value=value):
                 with TemporaryDirectory() as workspace:
                     config = Path(workspace) / "pyproject.toml"
                     config.write_text(
-                        f'[tool.black]\n{config_key} = ["not", "a", "regex"]\n',
+                        f"[tool.black]\n{config_key} = {value}\n",
                         encoding="utf-8",
                     )
 
