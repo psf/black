@@ -1249,6 +1249,10 @@ def format_stdin_to_stdout(
     :func:`format_file_contents`.
     """
     then = datetime.now(timezone.utc)
+
+    if content is None and getattr(sys.stdin, "buffer", None) is None:
+        content = sys.stdin.read()
+
     header_str = ""
     src_bytes = None
     if content is None:
