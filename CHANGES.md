@@ -49,6 +49,8 @@
   (#6009)
 - Fix crash on comments inside a bracketed comprehension target, or after a `lambda` in
   a collection, caused by adding a trailing comma in the middle of an element (#5977)
+- Fix crash when consecutive brackets or an operator and its operand are both followed
+  by a `# type: ignore` comment (#5951)
 
 ### Preview style
 
