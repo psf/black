@@ -49,8 +49,8 @@
 
 <!-- Changes that affect Black's preview style -->
 
-- Omit the invisible parentheses around a single-operator expression whose left side
-  is a call or subscript, so it splits on the leading trailer's brackets instead of
+- Omit the invisible parentheses around a single-operator expression whose left side is
+  a call or subscript, so it splits on the leading trailer's brackets instead of
   wrapping the whole expression in parentheses (#6044)
 - Keep parentheses around single-operator expressions in comprehension `in` clauses
   under `wrap_comprehension_in` instead of exploding an operand (#5856)
