@@ -661,6 +661,25 @@ def test_entire_notebook_trailing_newline() -> None:
     assert result == expected
 
 
+def test_notebook_indentation_is_preserved() -> None:
+    notebook = {
+        "cells": [{
+            "cell_type": "code",
+            "execution_count": None,
+            "metadata": {},
+            "outputs": [],
+            "source": ["x=1\n"],
+        }],
+        "metadata": {},
+        "nbformat": 4,
+        "nbformat_minor": 4,
+    }
+    content = json.dumps(notebook, indent=2) + "\n"
+    result = format_file_contents(content, fast=True, mode=JUPYTER_MODE)
+    assert '\n  "cells": [' in result
+    assert json.loads(result)["cells"][0]["source"] == ["x = 1"]
+
+
 def test_entire_notebook_no_trailing_newline() -> None:
     content = read_jupyter_notebook("jupyter", "notebook_no_trailing_newline")
     result = format_file_contents(content, fast=True, mode=JUPYTER_MODE)

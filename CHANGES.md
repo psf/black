@@ -13,6 +13,7 @@
 
 <!-- Changes that affect Black's stable style -->
 
+- Preserve the JSON indentation of Jupyter notebooks when formatting a cell (#6026)
 - Skip Jupyter code cells containing a lone surrogate instead of failing to format the
   rest of the notebook (#6045)
 - Fix a crash that emptied a Jupyter notebook containing a lone surrogate, such as half
