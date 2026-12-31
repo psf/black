@@ -246,7 +246,11 @@ def strip_specifier_set(specifier_set: SpecifierSet) -> SpecifierSet:
         if "*" in str(s):
             specifiers.append(s)
         elif s.operator in ["~=", "==", ">=", "==="]:
-            version = Version(s.version)
+            try:
+                version = Version(s.version)
+            except InvalidVersion:
+                specifiers.append(s)
+                continue
             stripped = Specifier(f"{s.operator}{version.major}.{version.minor}")
             specifiers.append(stripped)
         elif s.operator == ">":
