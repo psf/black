@@ -95,7 +95,13 @@ def diff(a: str, b: str, a_name: str, b_name: str) -> str:
 
 
 def color_diff(contents: str) -> str:
-    """Inject the ANSI color codes to the diff."""
+    """Inject the ANSI color codes to the diff.
+
+    Trailing whitespace on added and removed lines is highlighted with a red
+    background, so that e.g. a removed line ending in a space is visibly
+    different from the added line without one. The diff text itself is left
+    untouched: stripping the ANSI codes restores the original diff exactly.
+    """
     if not _color_enabled():
         return contents
     lines = contents.split("\n")
@@ -120,11 +126,24 @@ def color_diff(contents: str) -> str:
         elif line.startswith("@@"):
             line = "\033[36m" + line + "\033[0m"  # cyan, reset
         elif line.startswith("+"):
-            line = "\033[32m" + line + "\033[0m"  # green, reset
+            line = _color_line(line, "\033[32m")  # green
         elif line.startswith("-"):
-            line = "\033[31m" + line + "\033[0m"  # red, reset
+            line = _color_line(line, "\033[31m")  # red
         lines[i] = line + cr
     return "\n".join(lines)
+
+
+def _color_line(line: str, color: str) -> str:
+    """Color an added or removed diff line, highlighting trailing whitespace.
+
+    Any trailing spaces or tabs are shown with a red background on top of the
+    line color, so they stand out from the surrounding text.
+    """
+    match = re.search(r"[ \t]+$", line)
+    if match is None:
+        return color + line + "\033[0m"  # color, reset
+    # color, red background, reset
+    return color + line[: match.start()] + "\033[41m" + match[0] + "\033[0m"
 
 
 def style_output(message: str, **styles: Any) -> str:

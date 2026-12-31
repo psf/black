@@ -479,9 +479,34 @@ class BlackTestCase(BlackBaseTestCase):
         assert unstyle(colored) == first + second
         assert "\033[1m--- old\033[0m" in colored
         assert "\033[1m+++ after\033[0m" in colored
-        assert "\033[31m---help  \033[0m" in colored
+        assert "\033[31m---help\033[41m  \033[0m" in colored
         assert "\033[31m--- old\033[0m" in colored
         assert "\033[32m+++ new\033[0m" in colored
+
+    def test_color_diff_highlights_trailing_whitespace(self) -> None:
+        # See https://github.com/psf/black/issues/3085: a removed line ending
+        # in a space and the added line without it look identical in a plain
+        # diff. With --color the trailing whitespace gets a red background.
+        contents = diff(")  \n", ")\n", "old", "new")
+        with patch.dict(os.environ, {"NO_COLOR": ""}):
+            colored = color_diff(contents)
+
+        assert unstyle(colored) == contents
+        assert "\033[31m-)\033[41m  \033[0m" in colored
+        assert "\033[32m+)\033[0m" in colored
+        # Trailing whitespace on added lines is highlighted too.
+        contents = diff("x = 1\n", "x = 1  \n", "old", "new")
+        with patch.dict(os.environ, {"NO_COLOR": ""}):
+            colored = color_diff(contents)
+        assert unstyle(colored) == contents
+        assert "\033[32m+x = 1\033[41m  \033[0m" in colored
+        # Context lines and lines without trailing whitespace are unchanged.
+        contents = diff("a = 1\nb = 2\n", "a = 1\nb = 3\n", "old", "new")
+        with patch.dict(os.environ, {"NO_COLOR": ""}):
+            colored = color_diff(contents)
+        assert unstyle(colored) == contents
+        assert "\033[32m+b = 3\033[0m" in colored
+        assert "\033[31m-b = 2\033[0m" in colored
 
     def test_piping_diff_with_color_respects_no_color(self) -> None:
         source, _ = read_data("cases", "expression.py")
