@@ -339,6 +339,8 @@ class LineGenerator(Visitor[Line]):
                         Preview.wrap_long_string_return_type not in self.mode
                         and len(child.children) == 3
                         and child.children[1].type == token.STRING
+                        # A comment before the string already keeps it on its own line
+                        and not child.children[1].prefix.strip()
                     ):
                         inner = (
                             child.children[0].prefix + str(child.children[1]).strip()

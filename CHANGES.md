@@ -60,6 +60,8 @@
   comments on the same line before consecutive brackets, such as `f(a)(b)` (#6063)
 - Fix crash on a multiline string in a dictionary or slice in a return annotation, such
   as `-> Annotated[Item, Body({}, example={"a": """` ... `"""})]` (#6075)
+- Fix crash on a long comment before a string return annotation, such as
+  `def f(  # comment` followed by `) -> "SomeClass":` (#6074)
 
 ### Preview style
 
