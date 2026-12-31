@@ -4930,6 +4930,77 @@ class TestFileCollection:
         outside_root_symlink.resolve.assert_called_once()
         ignored_symlink.resolve.assert_not_called()
 
+    @pytest.mark.incompatible_with_mypyc
+    @pytest.mark.skipif(sys.platform == "win32", reason="always resolved on Windows")
+    def test_get_sources_resolves_a_directory_once(self) -> None:
+        # Resolving looks up each component of the path on disk, which adds up when
+        # it's done for every file. It's only needed for directories and symlinks.
+        real_resolve = Path.resolve
+        with TemporaryDirectory() as tempdir:
+            root = Path(tempdir).resolve()
+            directories = [root / "a", root / "a" / "b"]
+            files = [d / f"{n}.py" for d in directories for n in range(20)]
+            for directory in directories:
+                directory.mkdir()
+            for file in files:
+                file.touch()
+            with patch.object(
+                Path, "resolve", autospec=True, side_effect=real_resolve
+            ) as mock_resolve:
+                assert_collected_sources([root], files, root=root)
+                cache = black.Cache(DEFAULT_MODE, root / "cache")
+                cache_files(cache, *files)
+                assert cache.filtered_cached(files) == (set(), set(files))
+            assert mock_resolve.call_count < len(files)
+
+    @pytest.mark.parametrize("cwd_is_link", [False, True])
+    def test_resolve_directory_entry(self, tmp_path: Path, cwd_is_link: bool) -> None:
+        directory = tmp_path / "dir"
+        (directory / "sub").mkdir(parents=True)
+        (directory / "file.py").touch()
+        symlink_or_skip(tmp_path / "dir_link", directory)
+        symlink_or_skip(directory / "file_link.py", tmp_path / "elsewhere.py")
+        symlink_or_skip(directory / "sub_link", directory / "sub")
+        names = ["", ".", "..", "file.py", "file_link.py", "sub", "sub_link", "missing"]
+        names += ["sub/..", "sub_link/..", "../dir_link/file.py", "sub_link/../file.py"]
+        with change_directory(tmp_path / ("dir_link" if cwd_is_link else "dir")):
+            for parent in (Path(), directory, tmp_path / "dir_link", Path("/")):
+                for name in names:
+                    path = parent / name
+                    assert black.files.resolve_directory_entry(path) == path.resolve()
+
+    def test_nested_gitignore_below_directory_without_one(self) -> None:
+        with TemporaryDirectory() as tempdir:
+            root = Path(tempdir).resolve()
+            directory = root / "none" / "empty" / "ignores"
+            directory.mkdir(parents=True)
+            (root / ".gitignore").write_text("from_root.py\n", encoding="utf-8")
+            (directory.parent / ".gitignore").touch()
+            (directory / ".gitignore").write_text("/from_nested.py", encoding="utf-8")
+            (directory / "sub").mkdir()
+            for name in ("from_root.py", "from_nested.py", "kept.py"):
+                (directory / name).touch()
+                (directory / "sub" / name).touch()
+            expected = [
+                directory / "kept.py",
+                directory / "sub" / "from_nested.py",
+                directory / "sub" / "kept.py",
+            ]
+            assert_collected_sources([root], expected, root=root)
+            assert_collected_sources([directory.parent], expected, root=root)
+
+    def test_get_sources_symlink_to_directory_sharing_root_prefix(self) -> None:
+        with TemporaryDirectory() as tempdir:
+            tmp = Path(tempdir).resolve()
+            root = tmp / "project"
+            sibling = tmp / "project-old"
+            for directory in (root, sibling):
+                directory.mkdir()
+                (directory / "a.py").touch()
+            symlink_or_skip(root / "link.py", sibling / "a.py")
+            symlink_or_skip(root / "link_dir", sibling)
+            assert_collected_sources([root], [root / "a.py"], root=root)
+
     def test_get_sources_symlink_and_force_exclude(self) -> None:
         with TemporaryDirectory() as tempdir:
             tmp = Path(tempdir).resolve()

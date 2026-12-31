@@ -33,6 +33,28 @@ def _cached_resolve(path: Path) -> Path:
     return path.resolve()
 
 
+@lru_cache(maxsize=None)  # The files of many directories can come in any order.
+def _cached_resolve_directory(directory: str) -> str:
+    return str(resolve_directory_entry(Path(directory)))
+
+
+def resolve_directory_entry(path: Path) -> Path:
+    """Return `path.resolve()`, but resolve a directory once for all its entries.
+
+    `Path.resolve()` looks up every component of the path on disk. For an entry that
+    isn't a symlink, those are the same as for the other entries of its directory.
+    """
+    directory, name = os.path.split(path)
+    if (
+        sys.platform != "win32"  # `is_symlink()` doesn't detect junctions.
+        and os.path.isabs(directory)
+        and name not in {"", ".."}
+        and not path.is_symlink()
+    ):
+        return Path(os.path.join(_cached_resolve_directory(directory), name))
+    return path.resolve()
+
+
 @lru_cache
 def _resolve_or_absolute(path: Path) -> Path:
     """Resolve `path`, falling back to a lexical absolute path on failure.
@@ -309,7 +331,7 @@ def resolves_outside_root_or_cannot_stat(
     root directory. Also returns True if the path cannot be stat'ed.
     """
     try:
-        resolved_path = _cached_resolve(path)
+        resolved_path = resolve_directory_entry(path)
     except (OSError, RuntimeError) as e:
         # `Path.resolve()` can raise PermissionError for readable files on
         # Windows network drives (#2048), so a failed resolve does not by
@@ -330,7 +352,7 @@ def resolves_outside_root_or_cannot_stat(
             return True
         return False
     try:
-        resolved_path.relative_to(root)
+        _relative_posix_path(resolved_path, root)
     except ValueError:
         if report:
             report.path_ignored(path, f"is a symbolic link that points outside {root}")
@@ -371,22 +393,43 @@ def best_effort_relative_path(path: Path, root: Path) -> Path:
     return _cached_resolve(path).relative_to(root)
 
 
+def _relative_posix_path(path: Path, parent: Path) -> str:
+    """Return `path.relative_to(parent).as_posix()`.
+
+    `Path.relative_to()` builds every parent of `path`. That adds up when it's called
+    for each file in a large tree, so compare the strings when that's enough.
+    """
+    prefix = str(parent)
+    if not prefix.endswith(os.sep):
+        prefix += os.sep
+    path_str = str(path)
+    if path_str.startswith(prefix):
+        relative_path = path_str[len(prefix) :]
+        if relative_path and relative_path[0] != os.sep:
+            return relative_path.replace(os.sep, "/")
+    return path.relative_to(parent).as_posix()
+
+
 def _path_is_ignored(
     root_relative_path: str,
     root: Path,
     gitignore_dict: dict[Path, GitIgnoreSpec],
     is_dir: bool,
 ) -> bool:
-    path = root / root_relative_path
     # Note that this logic is sensitive to the ordering of gitignore_dict. Callers must
     # ensure that gitignore_dict is ordered from least specific to most specific.
     for gitignore_path, pattern in gitignore_dict.items():
-        try:
-            relative_path = path.relative_to(gitignore_path).as_posix()
-            if is_dir:
-                relative_path = relative_path + "/"
-        except ValueError:
-            break
+        if gitignore_path == root:
+            relative_path = root_relative_path
+        else:
+            try:
+                relative_path = _relative_posix_path(
+                    root / root_relative_path, gitignore_path
+                )
+            except ValueError:
+                break
+        if is_dir:
+            relative_path = relative_path + "/"
         if pattern.match_file(relative_path):
             return True
     return False
@@ -425,7 +468,7 @@ def gen_python_files(
     assert root.is_absolute(), f"INTERNAL ERROR: `root` must be absolute but is {root}"
     for child in paths:
         assert child.is_absolute()
-        root_relative_path = child.relative_to(root).as_posix()
+        root_relative_path = _relative_posix_path(child, root)
         is_dir = child.is_dir()
 
         # First ignore files matching .gitignore, if passed
@@ -462,10 +505,14 @@ def gen_python_files(
                 # If gitignore is None, gitignore usage is disabled, while a Falsey
                 # gitignore is when the directory doesn't have a .gitignore file.
                 if gitignore_dict is not None:
-                    new_gitignore_dict = {
-                        **gitignore_dict,
-                        root / child: get_gitignore(child),
-                    }
+                    new_gitignore_dict = gitignore_dict
+                    # Most directories have no .gitignore. Every one in the dict is
+                    # matched against each path below it, so leave out empty ones.
+                    if child_gitignore := get_gitignore(child):
+                        new_gitignore_dict = {
+                            **gitignore_dict,
+                            root / child: child_gitignore,
+                        }
                 else:
                     new_gitignore_dict = None
                 children = list(child.iterdir())
