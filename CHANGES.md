@@ -58,6 +58,8 @@
   such as `(a  # comment` followed by `) = call(b)` (#6051)
 - Fix crash when removing redundant parentheses would put multiple `# type: ignore`
   comments on the same line before consecutive brackets, such as `f(a)(b)` (#6063)
+- Fix crash on a multiline string in a dictionary or slice in a return annotation, such
+  as `-> Annotated[Item, Body({}, example={"a": """` ... `"""})]` (#6075)
 
 ### Preview style
 
