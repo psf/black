@@ -541,12 +541,12 @@ command line. If it's not there, it looks in parent directories. It stops lookin
 it finds the file, or a `.git` directory, or a `.hg` directory, or the root of the file
 system, whichever comes first.
 
-A `.git` _file_ rather than a directory marks a git submodule or a linked worktree,
-and does not stop the search: _Black_ keeps looking further up for a `.git` directory
-or a `pyproject.toml` with a `[tool.black]` section, so a super-project's
-configuration (including its `force-exclude` patterns) applies to files inside a
-submodule. If no such marker is found above it, the submodule or worktree directory
-is used as the project root, as before.
+A `.git` _file_ rather than a directory marks a git submodule or a linked worktree, and
+does not stop the search: _Black_ keeps looking further up for a `.git` directory or a
+`pyproject.toml` with a `[tool.black]` section, so a super-project's configuration
+(including its `force-exclude` patterns) applies to files inside a submodule. If no such
+marker is found above it, the submodule or worktree directory is used as the project
+root, as before.
 
 If you're formatting only standard input, _Black_ will look for configuration starting
 from the current working directory. If you pass `--stdin-filename`, it starts from that
