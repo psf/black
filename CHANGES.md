@@ -13,9 +13,9 @@
 
 <!-- Changes that affect Black's stable style -->
 
-- Fix `--line-ranges` producing invalid code when a one-line decorated item has
-  stacked decorators outside the selected lines, and preserve unselected decorated
-  one-liners after earlier selected lines (#6072)
+- Fix `--line-ranges` producing invalid code when a one-line decorated item has stacked
+  decorators outside the selected lines, and preserve unselected decorated one-liners
+  after earlier selected lines (#6072)
 - Preserve the JSON indentation of Jupyter notebooks when formatting a cell (#6026)
 - Skip Jupyter code cells containing a lone surrogate instead of failing to format the
   rest of the notebook (#6045)
