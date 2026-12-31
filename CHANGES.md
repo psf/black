@@ -111,6 +111,9 @@
   and `# fmt: skip` (#5994)
 - Fix crash with `--skip-magic-trailing-comma` on a comment before a long generator in
   parentheses that is the only argument of a call and has a trailing comma (#5996)
+- Keep a trailing comment, such as `# pyright: ignore[...]`, on the same line as its
+  string in the unstable `string_processing` feature when only the comment makes the
+  line too long, instead of wrapping the string in parentheses (#5705)
 
 ### Configuration
 
