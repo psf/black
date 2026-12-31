@@ -155,9 +155,22 @@ def test_invalid_url_is_an_error_not_a_traceback(
     assert src.read_bytes().decode() == UNFORMATTED
 
 
-@pytest.mark.parametrize("status", [201, 202, 206])
-def test_unexpected_success_status_preserves_file(
-    status: int, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+@pytest.mark.parametrize(
+    ("status", "truncated", "error"),
+    [
+        (201, False, "unexpected HTTP 201"),
+        (202, False, "unexpected HTTP 202"),
+        (206, False, "unexpected HTTP 206"),
+        (400, True, "HTTP 400: IncompleteRead"),
+        (503, True, "HTTP 503: IncompleteRead"),
+    ],
+)
+def test_bad_response_preserves_file(
+    status: int,
+    truncated: bool,
+    error: str,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     class Handler(BaseHTTPRequestHandler):
         def do_POST(self) -> None:
@@ -166,7 +179,7 @@ def test_unexpected_success_status_preserves_file(
             self.send_response(status)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
-            self.wfile.write(body)
+            self.wfile.write(body[:-1] if truncated else body)
 
     src = tmp_path / "a.py"
     src.write_bytes(UNFORMATTED.encode())
@@ -183,7 +196,7 @@ def test_unexpected_success_status_preserves_file(
 
     assert src.read_bytes().decode() == UNFORMATTED
     assert code == 123
-    assert f"blackd returned unexpected HTTP {status}" in capsys.readouterr().err
+    assert f"blackd returned {error}" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize(

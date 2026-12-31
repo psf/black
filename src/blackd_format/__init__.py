@@ -8,6 +8,7 @@ from a small thread pool, one request per file.
 import argparse
 import difflib
 import http.client
+import io
 import math
 import os
 import re
@@ -96,7 +97,10 @@ def request_format(
             return formatted
     except urllib.error.HTTPError as e:
         with e:
-            body = e.read().decode("utf-8", "replace").strip()
+            try:
+                body = e.read().decode("utf-8", "replace").strip()
+            except (http.client.HTTPException, OSError) as exc:
+                raise BlackdError(f"blackd returned HTTP {e.code}: {exc!r}") from None
         if e.code == 400:
             raise BlackdError(body) from None
         raise BlackdError(f"blackd returned HTTP {e.code}: {body}") from None
@@ -152,7 +156,7 @@ def format_one(src: str, args: argparse.Namespace, headers: dict[str, str]) -> R
             with open(src, "rb") as f:
                 data = f.read()
         # Match black's handling of LF, CRLF and bare CR before decoding.
-        lines = (m[0] for m in re.finditer(rb"[^\r\n]*(?:\r\n?|\n|$)", data))
+        lines = (part for line in io.BytesIO(data) for part in line.splitlines(True))
         if args.skip_source_first_line:
             next(lines, None)
         encoding = tokenize.detect_encoding(lines.__next__)[0]

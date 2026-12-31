@@ -29,7 +29,7 @@ from pathspec.patterns.gitignore import GitIgnorePatternError
 
 import black.cache as cache_module
 from _black_version import version as __version__
-from black.cache import Cache, get_cache_dir
+from black.cache import Cache, FileData, get_cache_dir
 from black.comments import normalize_fmt_off
 from black.const import (
     DEFAULT_EXCLUDES,
@@ -147,15 +147,7 @@ def read_pyproject_toml(
 
     if not config:
         return None
-    else:
-        spellcheck_pyproject_toml_keys(ctx, list(config), value)
-        # Sanitize the values to be Click friendly. For more information please see:
-        # https://github.com/psf/black/issues/1458
-        # https://github.com/pallets/click/issues/1567
-        config = {
-            k: str(v) if not isinstance(v, (list, dict)) else v
-            for k, v in config.items()
-        }
+    spellcheck_pyproject_toml_keys(ctx, list(config), value)
 
     target_version = config.get("target_version")
     if target_version is not None and not isinstance(target_version, list):
@@ -193,6 +185,16 @@ def read_pyproject_toml(
         raise click.BadOptionUsage(
             "code", "Cannot use code in the pyproject.toml file."
         )
+
+    if config.get("src") is not None:
+        raise click.BadOptionUsage("src", "Cannot use src in the pyproject.toml file.")
+
+    # Sanitize the values to be Click friendly. For more information please see:
+    # https://github.com/psf/black/issues/1458
+    # https://github.com/pallets/click/issues/1567
+    config = {
+        k: str(v) if not isinstance(v, (list, dict)) else v for k, v in config.items()
+    }
 
     default_map: dict[str, Any] = {}
     if ctx.default_map:
@@ -838,8 +840,16 @@ def main(
             ctx.exit(1)
 
         if show_files:
-            for path in sorted(sources):
-                click.echo(str(path).removeprefix(STDIN_PLACEHOLDER))
+            names = (
+                str(path).removeprefix(STDIN_PLACEHOLDER) for path in sorted(sources)
+            )
+            # Like --diff, write the names in the filesystem encoding. Redirected
+            # output may use one that can't represent them, like cp1252 on Windows.
+            _write_to_stdout(
+                "".join(f"{name}\n" for name in names),
+                encoding=sys.getfilesystemencoding(),
+                newline=os.linesep,
+            )
             ctx.exit(0)
 
         if "-" in src:
@@ -1103,28 +1113,19 @@ def reformat_one(
                 cache = Cache.read(mode)
             else:
                 cache = Cache.read(mode, cache_dir)
-            if cache is not None:
-                if not cache.is_changed(src):
-                    changed = Changed.CACHED
-            if changed is not Changed.CACHED and format_file_in_place(
-                src, fast=fast, write_back=write_back, mode=mode, lines=lines
-            ):
-                changed = Changed.YES
-            can_cache_unmodified = (
-                write_back in (WriteBack.CHECK, WriteBack.DIFF, WriteBack.COLOR_DIFF)
-                and changed is Changed.NO
-            )
-            # Formatting only some lines doesn't make the whole file formatted, and
-            # the cache key doesn't include the line ranges, so don't record it.
-            if (
-                cache is not None
-                and not lines
-                and (
-                    (write_back is WriteBack.YES and changed is not Changed.CACHED)
-                    or can_cache_unmodified
+            if cache is not None and not cache.is_changed(src):
+                changed = Changed.CACHED
+            else:
+                was_changed, file_data = _format_file_in_place(
+                    src, fast=fast, write_back=write_back, mode=mode, lines=lines
                 )
-            ):
-                cache.write([src])
+                if was_changed:
+                    changed = Changed.YES
+                # Formatting only some lines doesn't make the whole file formatted, and
+                # the cache key doesn't include the line ranges, so don't record it.
+                if cache is not None and file_data is not None and not lines:
+                    cache.record(src, file_data)
+                    cache.write()
         report.done(src, changed)
     except Exception as exc:
         if report.verbose:
@@ -1160,12 +1161,31 @@ def format_file_in_place(
     code to the file.
     `mode` and `fast` options are passed to :func:`format_file_contents`.
     """
+    changed, _ = _format_file_in_place(src, fast, mode, write_back, lock, lines=lines)
+    return changed
+
+
+def _format_file_in_place(
+    src: Path,
+    fast: bool,
+    mode: Mode,
+    write_back: WriteBack = WriteBack.NO,
+    lock: Any = None,
+    *,
+    lines: Collection[tuple[int, int]] = (),
+) -> tuple[bool, FileData | None]:
+    """Implement :func:`format_file_in_place`, also returning data for the cache.
+
+    The data describes the bytes that were read or written here, since the file on disk
+    can change at any time. It is None if the file still needs formatting.
+    """
     if src.suffix == ".pyi":
         mode = replace(mode, is_pyi=True)
     elif src.suffix == ".ipynb":
         mode = replace(mode, is_ipynb=True)
 
-    then = datetime.fromtimestamp(src.stat().st_mtime, timezone.utc)
+    # Get this before reading, so that a later edit has a different mtime.
+    src_mtime = src.stat().st_mtime
     src_bytes = src.read_bytes()
     header, src_contents, encoding, newline = _decode_source(src_bytes, mode)
     try:
@@ -1173,7 +1193,7 @@ def format_file_in_place(
             src_contents, fast=fast, mode=mode, lines=lines
         )
     except NothingChanged:
-        return False
+        return False, Cache.get_file_data(src_mtime, src_bytes)
     except JSONDecodeError:
         raise ValueError(
             f"File '{src}' cannot be parsed as valid Jupyter notebook."
@@ -1183,9 +1203,15 @@ def format_file_in_place(
     )
 
     if write_back == WriteBack.YES:
-        with open(src, "w", encoding=encoding, newline=newline) as f:
-            f.write(dst_contents)
-    elif write_back in (WriteBack.DIFF, WriteBack.COLOR_DIFF):
+        dst_bytes = dst_contents.replace("\n", newline).encode(encoding)
+        with open(src, "wb") as f:
+            f.write(dst_bytes)
+            f.flush()
+            dst_mtime = os.fstat(f.fileno()).st_mtime
+        return True, Cache.get_file_data(dst_mtime, dst_bytes)
+
+    if write_back in (WriteBack.DIFF, WriteBack.COLOR_DIFF):
+        then = datetime.fromtimestamp(src_mtime, timezone.utc)
         now = datetime.now(timezone.utc)
         bom, encoding = _separate_bom(encoding)
         name = str(src)
@@ -1221,7 +1247,7 @@ def format_file_in_place(
                 wrap_for_windows=True,
             )
 
-    return True
+    return True, None
 
 
 def format_stdin_to_stdout(
@@ -1241,6 +1267,10 @@ def format_stdin_to_stdout(
     :func:`format_file_contents`.
     """
     then = datetime.now(timezone.utc)
+
+    if content is None and getattr(sys.stdin, "buffer", None) is None:
+        content = sys.stdin.read()
+
     header_str = ""
     src_bytes = None
     if content is None:
@@ -1473,7 +1503,8 @@ def format_cell(src: str, *, fast: bool, mode: Mode) -> str:
             'Missing Jupyter dependencies. Run `pip install "black[jupyter]"`.',
             name=exc.name,
         ) from None
-    except (SyntaxError, tokenize.TokenError):
+    except (SyntaxError, tokenize.TokenError, UnicodeEncodeError):
+        # A lone surrogate in the JSON source cannot be tokenized or parsed as UTF-8.
         raise NothingChanged from None
     # Format the cell like a file, which ends with a newline. Otherwise the first
     # pass always changes the cell, so formatted cells are formatted twice.
@@ -1545,7 +1576,9 @@ def format_ipynb_string(src_contents: str, *, fast: bool, mode: Mode) -> FileCon
             cell["source"] = dst.splitlines(keepends=True)
             modified = True
     if modified:
-        dst_contents = json.dumps(nb, indent=1, ensure_ascii=False)
+        indent_match = re.search(r"\n([ \t]+)\"", src_contents)
+        indent = indent_match.group(1) if indent_match else 1
+        dst_contents = json.dumps(nb, indent=indent, ensure_ascii=False)
         # A lone surrogate has no UTF-8 encoding, so it must stay escaped.
         dst_contents = dst_contents.encode("utf-8", "backslashreplace").decode("utf-8")
         if trailing_newline:
@@ -1787,7 +1820,7 @@ def decode_bytes(
     """
     # Binary readline() would include the rest of a CR-only file in the
     # encoding declaration. Only scan the lines detect_encoding requests.
-    lines = (m[0] for m in re.finditer(rb"[^\r\n]*(?:\r\n?|\n|$)", src))
+    lines = (part for line in io.BytesIO(src) for part in line.splitlines(True))
     encoding, read_lines = tokenize.detect_encoding(lines.__next__)
     if encoding_overwrite is not None:
         encoding = encoding_overwrite
@@ -1821,7 +1854,12 @@ _UNPACKING_COMP_NODES: Final = {
     syms.argument,
 }
 _COMP_FOR_NODES: Final = {syms.comp_for, syms.old_comp_for}
-_STAR_FIRST_CHILD_NODES: Final = {syms.star_expr, token.STAR, token.DOUBLESTAR}
+_STAR_FIRST_CHILD_NODES: Final = {
+    syms.star_expr,
+    syms.gexp_star,
+    token.STAR,
+    token.DOUBLESTAR,
+}
 _FEATURE_NODE_TYPES: Final = {
     token.FSTRING_START,
     token.TSTRING_START,

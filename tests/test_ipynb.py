@@ -119,7 +119,8 @@ def test_invalid_trailing_semicolon_noop(src: str) -> None:
         format_cell(src, fast=False, mode=JUPYTER_MODE)
 
 
-def test_notebook_with_standalone_semicolon_cell() -> None:
+@pytest.mark.parametrize("source", [";", "x=1  # \ud83d", "x='\udcff'"])
+def test_notebook_skips_unparseable_cell(source: str) -> None:
     nb = {
         "cells": [
             {
@@ -134,7 +135,7 @@ def test_notebook_with_standalone_semicolon_cell() -> None:
                 "execution_count": None,
                 "metadata": {},
                 "outputs": [],
-                "source": [";"],
+                "source": [source],
             },
         ],
         "metadata": {},
@@ -145,7 +146,7 @@ def test_notebook_with_standalone_semicolon_cell() -> None:
         format_file_contents(json.dumps(nb), fast=False, mode=JUPYTER_MODE)
     )
     assert result["cells"][0]["source"] == ["x = 1"]
-    assert result["cells"][1]["source"] == [";"]
+    assert result["cells"][1]["source"] == [source]
 
 
 @pytest.mark.incompatible_with_mypyc
@@ -658,6 +659,25 @@ def test_entire_notebook_trailing_newline() -> None:
         "}\n"
     )
     assert result == expected
+
+
+def test_notebook_indentation_is_preserved() -> None:
+    notebook = {
+        "cells": [{
+            "cell_type": "code",
+            "execution_count": None,
+            "metadata": {},
+            "outputs": [],
+            "source": ["x=1\n"],
+        }],
+        "metadata": {},
+        "nbformat": 4,
+        "nbformat_minor": 4,
+    }
+    content = json.dumps(notebook, indent=2) + "\n"
+    result = format_file_contents(content, fast=True, mode=JUPYTER_MODE)
+    assert '\n  "cells": [' in result
+    assert json.loads(result)["cells"][0]["source"] == ["x = 1"]
 
 
 def test_entire_notebook_no_trailing_newline() -> None:

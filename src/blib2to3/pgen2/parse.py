@@ -10,8 +10,7 @@ how this parsing engine works.
 
 """
 
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Final, cast
 
 from blib2to3.pgen2.grammar import Grammar
@@ -131,42 +130,25 @@ class Recorder:
     def ilabels(self) -> set[int]:
         return self._dead_ilabels.symmetric_difference(self._ilabels)
 
-    @contextmanager
-    def switch_to(self, ilabel: int) -> Iterator[None]:
-        with self.backtrack():
-            self.parser.stack = self._points[ilabel]
-            try:
-                yield
-            except ParseError:
-                self._dead_ilabels.add(ilabel)
-            finally:
-                self.parser.stack = self._start_point
-
-    @contextmanager
-    def backtrack(self) -> Iterator[None]:
-        """
-        Use the node-level invariant ones for basic parsing operations (push/pop/shift).
-        These still will operate on the stack; but they won't create any new nodes, or
-        modify the contents of any other existing nodes.
-
-        This saves us a ton of time when we are backtracking, since we
-        want to restore to the initial state as quick as possible, which
-        can only be done by having as little mutations as possible.
-        """
-        is_backtracking = self.parser.is_backtracking
-        try:
-            self.parser.is_backtracking = True
-            yield
-        finally:
-            self.parser.is_backtracking = is_backtracking
-
     def add_token(self, tok_type: int, tok_val: str, raw: bool = False) -> None:
-        for ilabel in self.ilabels:
-            with self.switch_to(ilabel):
-                if raw:
-                    self.parser._addtoken(ilabel, tok_type, tok_val, self.context)
-                else:
-                    self.parser.addtoken(tok_type, tok_val, self.context)
+        # All routes run without building nodes. A soft keyword can trigger
+        # another lookahead, so restore the enclosing parser state on exit.
+        parser = self.parser
+        is_backtracking = parser.is_backtracking
+        try:
+            parser.is_backtracking = True
+            for ilabel in self.ilabels:
+                parser.stack = self._points[ilabel]
+                try:
+                    if raw:
+                        parser._addtoken(ilabel, tok_type, tok_val, self.context)
+                    else:
+                        parser.addtoken(tok_type, tok_val, self.context)
+                except ParseError:
+                    self._dead_ilabels.add(ilabel)
+        finally:
+            parser.stack = self._start_point
+            parser.is_backtracking = is_backtracking
 
     def determine_route(
         self, value: str | None = None, force: bool = False
