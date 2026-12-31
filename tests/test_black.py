@@ -3631,6 +3631,16 @@ class BlackTestCase(BlackBaseTestCase):
                 "Failed to properly detect encoding on second line",
             )
 
+    def test_encoding_declaration_with_cr_newlines(self) -> None:
+        with TemporaryDirectory() as workspace:
+            path = Path(workspace) / "encoding.py"
+            for prefix in (b"", b"#!/usr/bin/env python3\r"):
+                path.write_bytes(prefix + b"# coding: latin-1\rx = '\xe9'\r")
+                self.assertTrue(ff(path, write_back=black.WriteBack.YES))
+                self.assertEqual(
+                    path.read_bytes(), prefix + b'# coding: latin-1\rx = "\xe9"\r'
+                )
+
     def test_ignored_encoding_declaration_stays_ignored(self) -> None:
         # Python ignores an encoding declaration below the second line. Removing
         # all the blank lines before it would move it onto the first two lines

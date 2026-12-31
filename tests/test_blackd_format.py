@@ -585,17 +585,17 @@ def test_keeps_source_encoding(blackd_url: str, tmp_path: Path) -> None:
 
 
 @pytest.mark.blackd
+@pytest.mark.parametrize("newline", ["\n", "\r\n", "\r"])
 def test_skip_source_first_line_reads_encoding_after_it(
-    blackd_url: str, tmp_path: Path
+    blackd_url: str, tmp_path: Path, newline: str
 ) -> None:
     src = tmp_path / "a.py"
-    src.write_bytes("header line\n# coding: latin-1\nx = 'é'\n".encode("latin-1"))
+    header = f"header line{newline}# coding: latin-1{newline}"
+    src.write_bytes(f"{header}x = 'é'{newline}".encode("latin-1"))
 
     code = blackd_format.main(
         [f"--url={blackd_url}", "-q", "--skip-source-first-line", str(src)]
     )
 
     assert code == 0
-    assert src.read_bytes() == 'header line\n# coding: latin-1\nx = "é"\n'.encode(
-        "latin-1"
-    )
+    assert src.read_bytes() == f'{header}x = "é"{newline}'.encode("latin-1")

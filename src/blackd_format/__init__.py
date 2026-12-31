@@ -155,13 +155,11 @@ def format_one(src: str, args: argparse.Namespace, headers: dict[str, str]) -> R
         else:
             with open(src, "rb") as f:
                 data = f.read()
-        body = data
+        # Match black's handling of LF, CRLF and bare CR before decoding.
+        lines = (part for line in io.BytesIO(data) for part in line.splitlines(True))
         if args.skip_source_first_line:
-            # Like black, look for the encoding cookie after the skipped line.
-            _, newline, body = data.partition(b"\n")
-            if not newline:
-                body = b""
-        encoding = tokenize.detect_encoding(io.BytesIO(body).readline)[0]
+            next(lines, None)
+        encoding = tokenize.detect_encoding(lines.__next__)[0]
         if not args.pyi and not args.target_versions and src.endswith(".pyi"):
             headers = {**headers, "X-Python-Variant": "pyi"}
         then = datetime.now(timezone.utc)
