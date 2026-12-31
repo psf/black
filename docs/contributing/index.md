@@ -22,7 +22,10 @@ In terms of inspiration, _Black_ is about as configurable as _gofmt_ (which is t
 not very). This is deliberate. _Black_ aims to provide a consistent style and take away
 opportunities for arguing about style.
 
-Bug reports and fixes are always welcome! Please follow the
+If you suspect a security vulnerability, please
+[report it privately on GitHub](https://github.com/psf/black/security/advisories/new).
+
+For other bugs, please follow the
 [issue templates on GitHub](https://github.com/psf/black/issues/new/choose) for best
 results.
 
