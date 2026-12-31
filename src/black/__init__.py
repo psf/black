@@ -1559,11 +1559,15 @@ def format_ipynb_string(src_contents: str, *, fast: bool, mode: Mode) -> FileCon
     nb = json.loads(src_contents)
     try:
         validate_metadata(nb)
-        code_cells = [
-            (cell, "".join(cell["source"]))
-            for cell in nb["cells"]
-            if cell.get("cell_type", None) == "code"
-        ]
+        code_cells = []
+        for cell in nb["cells"]:
+            if cell.get("cell_type") != "code":
+                continue
+            source = cell["source"]
+            # Joining a JSON object would silently discard its values.
+            if not isinstance(source, (str, list)):
+                raise TypeError
+            code_cells.append((cell, "".join(source)))
     except (AttributeError, KeyError, TypeError):
         # For example, version 3 notebooks keep their cells in "worksheets".
         raise ValueError("Not a valid version 4 Jupyter notebook.") from None

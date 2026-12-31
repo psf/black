@@ -816,6 +816,10 @@ def test_unparseable_notebook() -> None:
             id="version_3",
         ),
         pytest.param('{"metadata": {}, "cells": [{"cell_type": "code"}]}', id="source"),
+        pytest.param(
+            '{"cells": [{"cell_type": "code", "source": {"x=1": "keep me"}}]}',
+            id="object_source",
+        ),
         pytest.param('{"metadata": null, "cells": []}', id="metadata"),
         pytest.param("[]", id="list"),
     ],
@@ -823,6 +827,12 @@ def test_unparseable_notebook() -> None:
 def test_json_which_is_not_a_version_4_notebook(content: str) -> None:
     with pytest.raises(ValueError, match="Not a valid version 4 Jupyter notebook"):
         format_file_contents(content, fast=True, mode=JUPYTER_MODE)
+
+
+def test_notebook_with_string_source() -> None:
+    content = '{"cells": [{"cell_type": "code", "source": "x=1"}]}'
+    result = format_file_contents(content, fast=True, mode=JUPYTER_MODE)
+    assert json.loads(result)["cells"][0]["source"] == ["x = 1"]
 
 
 def test_ipynb_diff_with_change() -> None:
