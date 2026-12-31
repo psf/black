@@ -2713,8 +2713,10 @@ class BlackTestCase(BlackBaseTestCase):
             # Exit code 1 because top.py would be reformatted; the submodule
             # file is ignored rather than reformatted.
             self.assertEqual(result.exit_code, 1, result.output)
+            # The message prints the path with the OS separator, so build it
+            # from the Path instead of hardcoding forward slashes.
             self.assertIn(
-                "subproject/file.py ignored: matches the --force-exclude",
+                f"{sub_file.relative_to(root)} ignored: matches the --force-exclude",
                 result.stderr,
             )
             # The file inside the submodule is untouched, the other one is not.
