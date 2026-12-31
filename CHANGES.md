@@ -58,6 +58,8 @@
   such as `(a  # comment` followed by `) = call(b)` (#6051)
 - Fix crash when removing redundant parentheses would put multiple `# type: ignore`
   comments on the same line before consecutive brackets, such as `f(a)(b)` (#6063)
+- Fix crash on `# fmt: off` before a bracketed expression inside the parentheses of a
+  `with` statement, such as `(open(path))` (#6000)
 
 ### Preview style
 
