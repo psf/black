@@ -58,6 +58,8 @@
   such as `(a  # comment` followed by `) = call(b)` (#6051)
 - Fix crash when removing redundant parentheses would put multiple `# type: ignore`
   comments on the same line before consecutive brackets, such as `f(a)(b)` (#6063)
+- Keep the blank lines between a selected statement and an unselected one as written
+  with `--line-ranges`, for example between stubs or before `else:` (#6070)
 
 ### Preview style
 

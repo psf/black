@@ -254,6 +254,11 @@ class Line:
             leaf.fmt_pass_converted_first_leaf
         )
 
+    @property
+    def is_outside_line_ranges(self) -> bool:
+        """Is this line, or comment, kept as written because of --line-ranges?"""
+        return bool(self.leaves) and self.leaves[0].line_ranges_selected is not None
+
     def contains_standalone_comments(self) -> bool:
         """If so, needs to be split before emitting."""
         for leaf in self.leaves:
@@ -970,7 +975,10 @@ class EmptyLineTracker:
         before = max(0, before - previous_after)
 
         # Always have one empty line after a module docstring
-        if self._line_is_module_docstring(current_line):
+        if (
+            self._line_is_module_docstring(current_line)
+            and not current_line.is_outside_line_ranges
+        ):
             before = 1
 
         block = LinesBlock(
@@ -1107,6 +1115,13 @@ class EmptyLineTracker:
         if self.previous_line is None:
             # Don't insert empty lines before the first line in the file.
             return 0, 0
+
+        if current_line.is_outside_line_ranges and (
+            user_had_newline
+            # One-line functions and classes don't need an empty line after them.
+            or (previous_def is not None and previous_def is self.previous_line)
+        ):
+            return before, 0
 
         if current_line.is_docstring:
             if self.previous_line.is_class:
