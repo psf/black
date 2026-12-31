@@ -108,9 +108,21 @@ def _find_project_root_cached(srcs: tuple[str, ...]) -> tuple[Path | None, str |
         return None, None
     common_base = max(common_parents, key=lambda path: path.parts)
 
+    # A `.git` file (rather than a directory) marks a git submodule or a
+    # linked worktree. It is a weaker project root marker than a real
+    # repository or a Black configuration further up the tree, so remember
+    # the innermost such directory and keep looking: a super-project's
+    # `pyproject.toml` with a `[tool.black]` section above a submodule must
+    # win, so that its `exclude` patterns apply to files inside the
+    # submodule (see #3040). If no stronger marker is found, fall back to
+    # the remembered directory, as before.
+    submodule_root: Path | None = None
     for directory in (common_base, *common_base.parents):
-        if (directory / ".git").exists():
+        if (directory / ".git").is_dir():
             return directory, ".git directory"
+
+        if submodule_root is None and (directory / ".git").is_file():
+            submodule_root = directory
 
         if (directory / ".hg").is_dir():
             return directory, ".hg directory"
@@ -123,6 +135,9 @@ def _find_project_root_cached(srcs: tuple[str, ...]) -> tuple[Path | None, str |
             tool = pyproject_toml.get("tool", {})
             if isinstance(tool, dict) and "black" in tool:
                 return directory, "pyproject.toml"
+
+    if submodule_root is not None:
+        return submodule_root, ".git directory"
 
     return directory, "file system root"
 

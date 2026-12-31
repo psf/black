@@ -2613,6 +2613,114 @@ class BlackTestCase(BlackBaseTestCase):
                 (src_dir.resolve(), "pyproject.toml"),
             )
 
+    def test_find_project_root_skips_git_submodule(self) -> None:
+        # See https://github.com/psf/black/issues/3040: a git submodule has a
+        # `.git` file (rather than a directory), which must not stop the
+        # search for the project root when a stronger marker -- a `.git`
+        # directory or a `pyproject.toml` with a `[tool.black]` section --
+        # exists further up, so the super-project's configuration applies to
+        # files inside the submodule.
+        with TemporaryDirectory() as workspace:
+            root = Path(workspace)
+            super_dir = root / "super"
+            sub = super_dir / "subproject"
+            sub.mkdir(parents=True)
+            (sub / ".git").write_text(
+                "gitdir: ../.git/modules/subproject\n", encoding="utf-8"
+            )
+            sub_file = sub / "file.py"
+            sub_file.touch()
+
+            # The super-project's configuration wins over the submodule marker.
+            (super_dir / "pyproject.toml").write_text(
+                '[tool.black]\nforce-exclude = "subproject"\n', encoding="utf-8"
+            )
+            black.files._find_project_root_cached.cache_clear()
+            self.assertEqual(
+                black.find_project_root((str(sub_file),)),
+                (super_dir.resolve(), "pyproject.toml"),
+            )
+
+            # ... and so does the super-project's `.git` directory.
+            (super_dir / "pyproject.toml").unlink()
+            (super_dir / ".git").mkdir()
+            black.files._find_project_root_cached.cache_clear()
+            self.assertEqual(
+                black.find_project_root((str(sub_file),)),
+                (super_dir.resolve(), ".git directory"),
+            )
+
+            # A submodule with its own `[tool.black]` section is its own root.
+            (super_dir / ".git").rmdir()
+            (sub / "pyproject.toml").write_text("[tool.black]\n", encoding="utf-8")
+            black.files._find_project_root_cached.cache_clear()
+            self.assertEqual(
+                black.find_project_root((str(sub_file),)),
+                (sub.resolve(), "pyproject.toml"),
+            )
+
+            # With no stronger marker above it, the submodule is still the
+            # root, as before (this also covers linked worktrees, whose
+            # `.git` is a file too).
+            (sub / "pyproject.toml").unlink()
+            black.files._find_project_root_cached.cache_clear()
+            self.assertEqual(
+                black.find_project_root((str(sub_file),)),
+                (sub.resolve(), ".git directory"),
+            )
+
+            # Nested submodules resolve to the super-project as well.
+            inner = sub / "inner"
+            inner.mkdir()
+            (inner / ".git").write_text(
+                "gitdir: ../../.git/modules/subproject/modules/inner\n",
+                encoding="utf-8",
+            )
+            inner_file = inner / "file.py"
+            inner_file.touch()
+            (super_dir / "pyproject.toml").write_text(
+                '[tool.black]\nforce-exclude = "subproject"\n', encoding="utf-8"
+            )
+            black.files._find_project_root_cached.cache_clear()
+            self.assertEqual(
+                black.find_project_root((str(inner_file),)),
+                (super_dir.resolve(), "pyproject.toml"),
+            )
+
+    def test_cli_force_exclude_applies_inside_git_submodule(self) -> None:
+        # See https://github.com/psf/black/issues/3040: with a `force-exclude`
+        # for the submodule in the super-project's configuration, passing the
+        # file inside the submodule explicitly must leave it alone.
+        with TemporaryDirectory() as workspace, change_directory(Path(workspace)):
+            root = Path(workspace)
+            (root / ".git" / "modules" / "subproject").mkdir(parents=True)
+            sub = root / "subproject"
+            sub.mkdir()
+            (sub / ".git").write_text(
+                "gitdir: ../.git/modules/subproject\n", encoding="utf-8"
+            )
+            (root / "pyproject.toml").write_text(
+                '[tool.black]\nforce-exclude = "subproject"\n', encoding="utf-8"
+            )
+            sub_file = sub / "file.py"
+            sub_file.write_text("x=1\n", encoding="utf-8")
+            top_file = root / "top.py"
+            top_file.write_text("y=2\n", encoding="utf-8")
+
+            result = BlackRunner().invoke(
+                black.main, ["--check", "--verbose", "subproject/file.py", "top.py"]
+            )
+            # Exit code 1 because top.py would be reformatted; the submodule
+            # file is ignored rather than reformatted.
+            self.assertEqual(result.exit_code, 1, result.output)
+            self.assertIn(
+                "subproject/file.py ignored: matches the --force-exclude",
+                result.stderr,
+            )
+            # The file inside the submodule is untouched, the other one is not.
+            self.assertEqual(sub_file.read_text(encoding="utf-8"), "x=1\n")
+            self.assertIn("would reformat top.py", result.stderr)
+
     @pytest.mark.incompatible_with_mypyc
     def test_find_project_root_no_common_parent(self) -> None:
         # Absolute vs relative paths share no parents on any platform. That is
