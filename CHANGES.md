@@ -58,6 +58,8 @@
   such as `(a  # comment` followed by `) = call(b)` (#6051)
 - Fix crash when removing redundant parentheses would put multiple `# type: ignore`
   comments on the same line before consecutive brackets, such as `f(a)(b)` (#6063)
+- Keep comments outside `--line-ranges` as written when they are at the end of a block
+  or of the file (#6069)
 
 ### Preview style
 

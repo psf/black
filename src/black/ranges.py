@@ -17,7 +17,7 @@ from black.nodes import (
     last_leaf,
     syms,
 )
-from blib2to3.pgen2.token import ASYNC, NEWLINE
+from blib2to3.pgen2.token import ASYNC, DEDENT, ENDMARKER, INDENT, NEWLINE
 
 
 def parse_line_ranges(line_ranges: Sequence[str]) -> list[tuple[int, int]]:
@@ -211,11 +211,51 @@ def convert_unchanged_lines(
     incorrect indentations are used. So we defer this to future optimizations.
     """
     lines_set = frozenset(n for start, end in lines for n in range(start, end + 1))
+    # This has to be called while the leaves still have their original prefixes.
+    _keep_unchanged_trailing_comments(src_node, lines_set)
     replacements = _NodeReplacements()
     visitor = _TopLevelStatementsVisitor(lines_set, replacements, mode)
     _ = list(visitor.visit(src_node))  # Consume all results.
     replacements.apply()
     _convert_unchanged_line_by_line(src_node, lines_set, mode)
+
+
+def _keep_unchanged_trailing_comments(
+    src_node: Node, lines_set: frozenset[int]
+) -> None:
+    """Keep unchanged comments at the end of a block or of the file as written.
+
+    Other comments are in the prefix of a statement, and are kept when the statement is
+    converted to a STANDALONE_COMMENT. These ones are in the prefix of a DEDENT or of
+    the ENDMARKER, which aren't part of any statement.
+    """
+    # The source column of each block that `leaf` is in.
+    block_columns: list[int] = []
+    # The line that the prefix of a DEDENT starts on, if known. `DEDENT.lineno` can't be
+    # used, since it's the line of the next statement.
+    prefix_lineno: int | None = None
+    previous: Leaf | None = None
+    for leaf in src_node.leaves():
+        if previous is not None and previous.type == INDENT:
+            block_columns.append(leaf.column)
+        if leaf.type == ENDMARKER:
+            if "#" in leaf.prefix:
+                leaf.line_ranges_first_lineno = leaf.lineno
+                leaf.line_ranges_selected = lines_set
+        elif leaf.type == DEDENT:
+            if prefix_lineno is not None:
+                prefix_lineno += leaf.prefix.count("\n")
+                # When the block is going to be reindented, its comments have to be too.
+                if "#" in leaf.prefix and block_columns[-1:] == [
+                    4 * len(block_columns)
+                ]:
+                    leaf.line_ranges_first_lineno = prefix_lineno
+                    leaf.line_ranges_selected = lines_set
+            if block_columns:
+                block_columns.pop()
+        else:
+            prefix_lineno = leaf.lineno + 1 if leaf.type == NEWLINE else None
+        previous = leaf
 
 
 class _NodeReplacements:
