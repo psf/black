@@ -262,6 +262,8 @@
   instead of `==26`, matching `required-version` in `pyproject.toml` (#5959)
 - Vim plugin: use `g:black_target_version` when `:Black` is run without a
   `target_version` argument (#5991)
+- Vim plugin: support ranges in `:Black`, such as `:'<,'>Black`, to only format the
+  selected lines (#6064)
 
 ### Documentation
 
