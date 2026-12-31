@@ -40,6 +40,8 @@
   such as `((first,` ... `*rest)) = a` (#5971)
 - Fix crash on an awaited expression with several redundant parentheses, such as
   `await (((a).b)())` (#5972)
+- Fix crash on `# fmt: skip` after a one-line compound statement whose header is split
+  with a backslash (#5948)
 - Fix a crash when a Jupyter cell contains more than 16 four-character IPython magics
   such as `%pwd` (#5992)
 - Fix crash on `await (1).real`, where removing the parentheses produced invalid code
