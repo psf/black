@@ -204,6 +204,9 @@
   also in `blackd-format` (#5995)
 - Fix `--diff` patches for CRLF files without a final newline and files with mixed LF
   and CRLF line endings (#6027)
+- Highlight trailing whitespace on added and removed lines with a red background in
+  `--diff --color` output, so a removed line ending in a space is visibly different
+  from the added line without it (#6066)
 
 ### _Blackd_
 
