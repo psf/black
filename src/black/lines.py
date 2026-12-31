@@ -8,6 +8,7 @@ from black.brackets import COMMA_PRIORITY, DOT_PRIORITY, BracketTracker
 from black.comments import FMT_ON, contains_fmt_directive
 from black.mode import Mode, Preview
 from black.nodes import (
+    ASSIGNMENTS,
     BRACKETS,
     CLOSING_BRACKETS,
     COMPARATORS,
@@ -1524,6 +1525,10 @@ def is_line_short_enough(line: Line, *, mode: Mode, line_str: str = "") -> bool:
             if (line.inside_brackets or leaf.bracket_depth > 0) and (
                 i != len(line.leaves) - 1 or leaf.prev_sibling not in ignore_ctxs
             ):
+                # In a return type with a colon inside brackets, the depth can grow
+                # by more than one from a leaf to the next
+                while leaf.bracket_depth >= len(commas):
+                    commas.append(0)
                 commas[leaf.bracket_depth] += 1
         if max_level_to_update != math.inf:
             max_level_to_update = min(max_level_to_update, leaf.bracket_depth)
@@ -1702,6 +1707,23 @@ def is_symmetric_collection_binop(line: Line, line_length: int) -> bool:
     )
 
 
+def _has_comment_in_invisible_target_parens(head: Line) -> bool:
+    """Is there a comment before the closing one of the parens around a target?
+
+    Only parens that were made invisible count, for example the ones around `a` in
+    `(a  # comment\\n) = call(b)`.
+    """
+    return any(
+        operator.value in ASSIGNMENTS
+        and closing_paren.type == token.RPAR
+        and not closing_paren.value
+        and bool(head.comments.get(id(last_leaf)))
+        for last_leaf, closing_paren, operator in zip(
+            head.leaves, head.leaves[1:], head.leaves[2:], strict=False
+        )
+    )
+
+
 def can_omit_invisible_parens(
     rhs: RHSResult,
     line_length: int,
@@ -1741,6 +1763,12 @@ def can_omit_invisible_parens(
     # issues #3701, #3706, and #4384.
     if rhs.opening_bracket.type == token.LPAR and not rhs.opening_bracket.value:
         if rhs.head.comments.get(id(rhs.opening_bracket)):
+            return False
+        # The same goes for a comment inside parens around the assignment target.
+        if (
+            _has_comment_in_invisible_target_parens(rhs.head)
+            and not line.contains_magic_trailing_comma()
+        ):
             return False
 
     # We can't omit parens if doing so would result in a type: ignore comment

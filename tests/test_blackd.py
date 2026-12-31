@@ -83,6 +83,30 @@ class BlackDTestCase(AioHTTPTestCase):
             msg=f"Expected error to start with 'cannot parse', got {repr(content)}",
         )
 
+    async def test_blackd_request_utf8_bom(self) -> None:
+        source = b"\xef\xbb\xbfx=1\r\n"
+        expected = b"\xef\xbb\xbfx = 1\r\n"
+        response = await self.client.post("/", data=source)
+        self.assertEqual(response.status, 200)
+        self.assertEqual(await response.read(), expected)
+
+        response = await self.client.post("/", data=expected)
+        self.assertEqual(response.status, 204)
+
+    async def test_blackd_diff_utf8_bom(self) -> None:
+        response = await self.client.post(
+            "/",
+            data=b"\xef\xbb\xbfx=1\n",
+            headers={
+                "Content-Type": "text/plain; charset=utf-8",
+                blackd.DIFF_HEADER: "yes",
+            },
+        )
+        self.assertEqual(response.status, 200)
+        diff = await response.read()
+        self.assertTrue(diff.startswith(b"--- In\t"))
+        self.assertIn(b"\n-\xef\xbb\xbfx=1\n+\xef\xbb\xbfx = 1\n", diff)
+
     async def test_blackd_request_invalid_encoding(self) -> None:
         response = await self.client.post("/", data=b"name = '\xff'")
         self.assertEqual(response.status, 400)
@@ -281,6 +305,17 @@ class BlackDTestCase(AioHTTPTestCase):
         )
         self.assertEqual(response.status, 200)
         self.assertEqual(await response.read(), expected_result)
+
+    async def test_blackd_skip_first_source_line_with_cr(self) -> None:
+        response = await self.client.post(
+            "/",
+            data=b"Header will be skipped\rx=1\ry=2\r",
+            headers={blackd.SKIP_SOURCE_FIRST_LINE: "true"},
+        )
+        self.assertEqual(response.status, 200)
+        self.assertEqual(
+            await response.read(), b"Header will be skipped\rx = 1\ry = 2\r"
+        )
 
     async def test_blackd_skip_first_source_line_without_newline(self) -> None:
         for source in (b"Header will be skipped", b"x=1", b""):
