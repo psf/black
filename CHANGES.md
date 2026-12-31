@@ -155,6 +155,8 @@
   running, and fix a crash if a file was deleted in the meantime (#6054)
 - Skip invalid `.gitignore` files when formatting explicit files or standard input, or
   when using `--exclude` (#5963)
+- Format a file only once when it is passed by relative path as well as through a
+  directory, as in `black . example.py` (#6016)
 - Fix `--skip-source-first-line` and blackd's `X-Skip-Source-First-Line` skipping the
   entire input when lines end in a bare carriage return (#5983)
 - Fix Black and `blackd-format` failing to read an encoding declaration in files that
