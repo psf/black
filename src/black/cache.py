@@ -47,6 +47,14 @@ def get_cache_file(mode: Mode, cache_dir: Path) -> Path:
     return cache_dir / f"cache.{mode.get_cache_key()}.pickle"
 
 
+def _cache_key(src: Path, resolved: Path) -> str:
+    # Black infers stub and notebook mode from the supplied path. A symlink
+    # with a different suffix needs its own entry. NUL cannot occur in a path.
+    if src.suffix != resolved.suffix:
+        return f"{resolved}\0{src.suffix}"
+    return str(resolved)
+
+
 @dataclass
 class Cache:
     mode: Mode
@@ -103,7 +111,7 @@ class Cache:
     def is_changed(self, source: Path) -> bool:
         """Check if source has changed compared to cached version."""
         res_src = source.resolve()
-        old = self.file_data.get(str(res_src))
+        old = self.file_data.get(_cache_key(source, res_src))
         if old is None:
             return True
 
@@ -133,9 +141,9 @@ class Cache:
 
     def write(self, sources: Iterable[Path]) -> None:
         """Update the cache file data and write a new cache file."""
-        self.file_data.update(
-            **{str(src.resolve()): Cache.get_file_data(src) for src in sources}
-        )
+        self.file_data.update(**{
+            _cache_key(src, src.resolve()): Cache.get_file_data(src) for src in sources
+        })
         tmp_name: str | None = None
         try:
             self.cache_file.parent.mkdir(parents=True, exist_ok=True)
