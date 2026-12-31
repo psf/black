@@ -452,8 +452,9 @@ class Leaf(Base):
     # Use read-only
     fmt_pass_converted_first_leaf: Optional["Leaf"]
 
-    # Metadata for STANDALONE_COMMENT leaves converted from unchanged code for --line-ranges.
-    # The converted block's first physical line
+    # Metadata for STANDALONE_COMMENT leaves converted from unchanged code for --line-ranges,
+    # and for DEDENT and ENDMARKER leaves with comments in their prefix.
+    # The converted block's first physical line, or the line that the prefix ends on
     line_ranges_first_lineno: int
     # The requested physical source lines; can be before `first_lineno`
     line_ranges_selected: Optional[frozenset[int]]
