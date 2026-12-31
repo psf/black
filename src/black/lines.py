@@ -1523,6 +1523,10 @@ def is_line_short_enough(line: Line, *, mode: Mode, line_str: str = "") -> bool:
             if (line.inside_brackets or leaf.bracket_depth > 0) and (
                 i != len(line.leaves) - 1 or leaf.prev_sibling not in ignore_ctxs
             ):
+                # In a return type with a colon inside brackets, the depth can grow
+                # by more than one from a leaf to the next
+                while leaf.bracket_depth >= len(commas):
+                    commas.append(0)
                 commas[leaf.bracket_depth] += 1
         if max_level_to_update != math.inf:
             max_level_to_update = min(max_level_to_update, leaf.bracket_depth)
