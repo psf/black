@@ -3013,7 +3013,9 @@ def _normalize_import_from(parent: Node, child: LN, index: int) -> None:
     # "import from" nodes store parentheses directly as part of
     # the statement
     if is_lpar_token(child):
-        assert is_rpar_token(parent.children[-1])
+        if not is_rpar_token(parent.children[-1]):
+            # `# fmt: off` hid the closing parenthesis in a standalone comment.
+            return
         # make parentheses invisible
         child.value = ""
         parent.children[-1].value = ""
