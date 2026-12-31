@@ -126,9 +126,9 @@ def color_diff(contents: str) -> str:
         elif line.startswith("@@"):
             line = "\033[36m" + line + "\033[0m"  # cyan, reset
         elif line.startswith("+"):
-            line = _color_line(line, "\033[32m")  # green, reset
+            line = _color_line(line, "\033[32m")  # green
         elif line.startswith("-"):
-            line = _color_line(line, "\033[31m")  # red, reset
+            line = _color_line(line, "\033[31m")  # red
         lines[i] = line + cr
     return "\n".join(lines)
 
@@ -141,7 +141,8 @@ def _color_line(line: str, color: str) -> str:
     """
     match = re.search(r"[ \t]+$", line)
     if match is None:
-        return color + line + "\033[0m"
+        return color + line + "\033[0m"  # color, reset
+    # color, red background, reset
     return color + line[: match.start()] + "\033[41m" + match[0] + "\033[0m"
 
 
