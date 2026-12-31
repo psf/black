@@ -130,6 +130,44 @@ assert (
     very_long_second_operand_identifier_qux_quux_corge
 )
 
+# Concatenated strings in comparisons (short and long)
+assert (
+    "foo"
+    "bar"
+) == x
+if (
+    "aaaaaaaaaaaaaaaaaaaaaaa"
+    "bbbbbbbbbbbbbbbbbbbbbbb"
+) == x or (
+    "ccccccccccccccccccccccc"
+    "ddddddddddddddddddddddd"
+) == y:
+    pass
+assert (
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+) == x
+
+# Preserve multiline parens that would split unsplit calls or introduce short lines
+def _keep_parens_to_avoid_splits() -> None:
+    assert (node.copy(with_value=new_value) == node) is (
+        choice_equal(new_value, node.value)
+    )
+    if base is object:
+        if True:
+            assert Foo not in (
+                instrumentation._instrumentation_factory._state_finders
+            )
+            assert Foo not in (
+                long_instrumentation_prefix._instrumentation_factory._state_finders
+            )
+    assert resp.status == (
+        "400 Start filename for {!r} with {!r}.".format(
+            project.name,
+            project.normalized_name.replace("-", "_"),
+        )
+    )
+
 # output
 
 # Issue #2581 exact repro
@@ -258,7 +296,35 @@ if (
     or self.exception_formatter is default_monochrome_exception_formatter
 ):
     pass
-assert (
-    very_long_first_operand_identifier_foo_bar_baz
-    == very_long_second_operand_identifier_qux_quux_corge
+assert very_long_first_operand_identifier_foo_bar_baz == (
+    very_long_second_operand_identifier_qux_quux_corge
 )
+
+# Concatenated strings in comparisons (short and long)
+assert "foo" "bar" == x
+if (
+    "aaaaaaaaaaaaaaaaaaaaaaa" "bbbbbbbbbbbbbbbbbbbbbbb" == x
+    or "ccccccccccccccccccccccc" "ddddddddddddddddddddddd" == y
+):
+    pass
+assert (
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+) == x
+
+
+# Preserve multiline parens that would split unsplit calls or introduce short lines
+def _keep_parens_to_avoid_splits() -> None:
+    assert (node.copy(with_value=new_value) == node) is (
+        choice_equal(new_value, node.value)
+    )
+    if base is object:
+        if True:
+            assert Foo not in instrumentation._instrumentation_factory._state_finders
+            assert Foo not in (
+                long_instrumentation_prefix._instrumentation_factory._state_finders
+            )
+    assert resp.status == "400 Start filename for {!r} with {!r}.".format(
+        project.name,
+        project.normalized_name.replace("-", "_"),
+    )

@@ -231,7 +231,12 @@ class LineGenerator(Visitor[Line]):
 
     def visit_comparison(self, node: Node) -> Iterator[Line]:
         if Preview.remove_redundant_comparison_parentheses in self.mode:
-            _normalize_comparison_operands(node, mode=self.mode, features=self.features)
+            _normalize_comparison_operands(
+                node,
+                mode=self.mode,
+                features=self.features,
+                depth=self.current_line.depth,
+            )
         yield from self.visit_default(node)
 
     def visit_INDENT(self, node: Leaf) -> Iterator[Line]:
@@ -2729,53 +2734,128 @@ def _is_disallowed_comparison_operand(node: LN) -> bool:
     )
 
 
-def _is_comparison_implicit_concat(operand: LN) -> bool:
-    """Return True if parenthesized operand wraps an implicitly concatenated string."""
-    if _is_implicitly_concatenated_string(operand):
-        return True
+def _node_has_inner_newline(node: LN) -> bool:
+    if isinstance(node, Leaf):
+        return "\n" in node.prefix
+    return any(_node_has_inner_newline(child) for child in node.children)
+
+
+def _operand_body_is_multiline(operand: LN) -> bool:
+    """Return True if an enclosed operand spans multiple lines inside its inner body."""
     if not isinstance(operand, Node) or len(operand.children) < 3:
         return False
     middle = operand.children[1]
-    if isinstance(middle, Node) and middle.type == syms.power and middle.children:
-        first = middle.children[0]
+    if isinstance(middle, Leaf):
+        return False
+    return any(_node_has_inner_newline(child) for child in middle.children[1:])
+
+
+def _comparison_fits_single_line(
+    node: Node,
+    stripped_indices: set[int],
+    depth: int,
+    line_overhead: int,
+    line_length: int,
+) -> bool:
+    """Return True if stripping parens from `stripped_indices` fits on a single line."""
+    parts = []
+    for idx, child in enumerate(node.children):
         if (
-            isinstance(first, Node)
-            and first.type == syms.atom
-            and len(first.children) >= 2
+            idx in stripped_indices
+            and isinstance(child, Node)
+            and len(child.children) >= 3
         ):
-            head = first.children[0]
-            return (
-                head.type == token.STRING or getattr(head, "type", None) == syms.fstring
+            text = str(child.children[1])
+        else:
+            text = str(child)
+        parts.append(" ".join(text.split()))
+    return (depth * 4 + line_overhead + len(" ".join(parts))) <= line_length
+
+
+def _estimate_comparison_line_overhead(node: Node) -> tuple[int, int]:
+    """Estimate surrounding statement width and extra indent for a comparison."""
+    parent = node.parent
+    while parent is not None:
+        if parent.type in (syms.or_test, syms.and_test):
+            # Inside a boolean chain, each split branch is indented by +1 with `or `/`:`
+            return 4, 1
+        if parent.type == syms.assert_stmt:
+            trailing = sum(len(" ".join(str(c).split())) for c in parent.children[2:])
+            return len("assert ") + (trailing + 1 if trailing else 0), 0
+        if parent.type == syms.return_stmt:
+            return len("return "), 0
+        if parent.type == syms.if_stmt:
+            return len("elif "), 0
+        if parent.type == syms.while_stmt:
+            return len("while "), 0
+        if parent.type == syms.expr_stmt:
+            eq_idx = next(
+                (
+                    i
+                    for i, child in enumerate(parent.children)
+                    if isinstance(child, Leaf) and child.type == token.EQUAL
+                ),
+                -1,
             )
-    return False
+            if eq_idx >= 0:
+                lhs = " ".join(str(c) for c in parent.children[: eq_idx + 1])
+                return len(" ".join(lhs.split())) + 1, 0
+            return 0, 0
+        parent = parent.parent
+    return 0, 0
+
+
+def _unwrap_comparison_operand(
+    operand: LN, node: Node, mode: Mode, features: Collection[Feature]
+) -> None:
+    maybe_make_parens_invisible_in_atom(
+        operand, parent=node, mode=mode, features=features
+    )
+    if (
+        isinstance(operand, Node)
+        and is_atom_with_invisible_parens(operand)
+        and not any("#" in leaf.prefix for leaf in operand.leaves())
+    ):
+        # Drop the now invisible parens so the operand splits the same way
+        # as one written without parentheses.
+        middle = operand.children[1]
+        middle.prefix = operand.prefix
+        operand.replace(middle)
 
 
 def _normalize_comparison_operands(
-    node: Node, mode: Mode, features: Collection[Feature]
+    node: Node, mode: Mode, features: Collection[Feature], depth: int = 0
 ) -> None:
     """Remove redundant parentheses around operands in a comparison expression."""
+    deferred_single_line_multi: list[int] = []
     for i in range(0, len(node.children), 2):
         operand = node.children[i]
-        if operand.type == syms.atom and not (
-            _is_atom_multiline(operand, ignore_trailing_comments=True)
-            and (
-                any("#" in leaf.prefix for leaf in operand.leaves())
-                or _is_comparison_implicit_concat(operand)
-            )
+        if operand.type != syms.atom:
+            continue
+        if not _is_atom_multiline(operand, ignore_trailing_comments=True):
+            _unwrap_comparison_operand(operand, node, mode, features)
+            continue
+        if any("#" in leaf.prefix for leaf in operand.leaves()):
+            continue
+        if (
+            _operand_body_is_multiline(operand)
+            and max_delimiter_priority_in_atom(operand) != STRING_PRIORITY
         ):
-            maybe_make_parens_invisible_in_atom(
-                operand, parent=node, mode=mode, features=features
-            )
-            if is_atom_with_invisible_parens(operand) and not any(
-                "#" in leaf.prefix for leaf in operand.leaves()
-            ):
-                # Drop the now invisible parens so the operand splits the same way
-                # as one written without parentheses. Otherwise the next pass, which
-                # no longer sees them, can split it differently: parens kept for
-                # being multiline are joined onto one line and only removed then.
-                middle = operand.children[1]
-                middle.prefix = operand.prefix
-                operand.replace(middle)
+            _unwrap_comparison_operand(operand, node, mode, features)
+        else:
+            deferred_single_line_multi.append(i)
+
+    if deferred_single_line_multi:
+        overhead, extra_depth = _estimate_comparison_line_overhead(node)
+        if _comparison_fits_single_line(
+            node,
+            set(deferred_single_line_multi),
+            depth + extra_depth,
+            overhead,
+            mode.line_length,
+        ):
+            for i in deferred_single_line_multi:
+                _unwrap_comparison_operand(node.children[i], node, mode, features)
 
 
 def normalize_invisible_parens(
