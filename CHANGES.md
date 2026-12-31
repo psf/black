@@ -46,9 +46,18 @@
   (#5849)
 - Fix crash with `--skip-magic-trailing-comma` on long assignments such as
   `a, b = await (c)`, and don't explode the target if splitting after `await` is enough
-  (#6009)
+  (#6009, #6058, #6062)
 - Fix crash on comments inside a bracketed comprehension target, or after a `lambda` in
   a collection, caused by adding a trailing comma in the middle of an element (#5977)
+- Fix crash with `--skip-magic-trailing-comma` on a comment before the only item of a
+  list or set, when the item is in redundant parentheses and has a trailing comma
+  (#5996, #6061)
+- Fix crash when consecutive brackets or an operator and its operand are both followed
+  by a `# type: ignore` comment (#5951)
+- Fix crash on a long comment inside redundant parentheses around an assignment target,
+  such as `(a  # comment` followed by `) = call(b)` (#6051)
+- Fix crash when removing redundant parentheses would put multiple `# type: ignore`
+  comments on the same line before consecutive brackets, such as `f(a)(b)` (#6063)
 
 ### Preview style
 
@@ -102,6 +111,8 @@
   and `# fmt: skip` (#5994)
 - Fix crashes on a comment on its own line next to a string's parentheses or after the
   `.` of its method call, when using the unstable `string_processing` feature (#5993)
+- Fix crash with `--skip-magic-trailing-comma` on a comment before a long generator in
+  parentheses that is the only argument of a call and has a trailing comma (#5996)
 
 ### Configuration
 
@@ -140,6 +151,8 @@
   process such as the Vim plugin sees edits (#5935)
 - Fix `--check` skipping a Python file after caching it through a symlink with a
   different suffix, such as `.pyi` (#5998)
+- Fix later runs, also with `--check`, skipping a file that was edited while Black was
+  running, and fix a crash if a file was deleted in the meantime (#6054)
 - Skip invalid `.gitignore` files when formatting explicit files or standard input, or
   when using `--exclude` (#5963)
 - Fix `--skip-source-first-line` and blackd's `X-Skip-Source-First-Line` skipping the
@@ -159,11 +172,16 @@
   `x += *a, b` (#5844)
 - Fix parsing of `match` and `case` lines that use another soft keyword as a name after
   a colon, such as `match (a, {"kind": type(a)}):` (#5957)
+- Fix parsing of unpacking in generator expressions and dict comprehensions when the
+  unpacked expression uses `or`, `and`, `not`, `if`, comparisons or `lambda`, such as
+  `(*a or b for a in c)` and `{**a or b for a in c}` (PEP 798) (#6049)
 
 ### Performance
 
 <!-- Changes that improve Black's performance. -->
 
+- Reduce memory use in the AST safety check by sharing repeated labels and indentation
+  (#6056)
 - Clean up temporary cache file when `Cache.write` fails with `OSError` (#5970)
 - Speed up splitting long lines, especially deeply nested collections such as large
   dictionary literals (#5859)
@@ -193,6 +211,8 @@
   Jupyter notebooks (#5915)
 - Explain why a JSON file that isn't a version 4 Jupyter notebook, such as a version 3
   notebook, can't be formatted, instead of only reporting `'cells'` (#5982)
+- Reject notebook code cells with a JSON object as their source instead of formatting
+  only its keys and losing its values (#6068)
 - Fix `--diff` output that `patch` and `git apply` reject for files that start with a
   UTF-8 byte order mark, also in `blackd-format` (#5981)
 - Fix `--diff --color` showing changed lines starting with `--` or `++` in bold as file
@@ -251,6 +271,10 @@
 
 <!-- Major changes to documentation and policies.
      Small docs changes don't need a changelog entry. -->
+
+- Report security vulnerabilities privately through
+  [GitHub Security Advisories](https://github.com/psf/black/security/advisories/new)
+  instead of Tidelift. (#6032)
 
 ## Version 26.12.0
 

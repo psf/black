@@ -69,6 +69,7 @@ class _python_symbols(Symbols):
     fstring_middle: int
     fstring_replacement_field: int
     funcdef: int
+    gexp_star: int
     global_stmt: int
     guard: int
     if_stmt: int

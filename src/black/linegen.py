@@ -502,6 +502,13 @@ class LineGenerator(Visitor[Line]):
                     if (
                         remove_generator_parens
                         and is_lpar_token(child.children[0])
+                        and child.children[1].type == syms.arglist
+                        and is_generator(child.children[1].children[0])
+                    ):
+                        _remove_comma_after_only_item(child, self.mode)
+                    if (
+                        remove_generator_parens
+                        and is_lpar_token(child.children[0])
                         and (
                             is_generator(child.children[1])
                             or _has_redundant_generator_parentheses(child.children[1])
@@ -776,6 +783,7 @@ class LineGenerator(Visitor[Line]):
                 first.type == token.LBRACE and last.type == token.RBRACE
             ):
                 # Lists or sets of one item
+                _remove_comma_after_only_item(node, self.mode)
                 maybe_make_parens_invisible_in_atom(
                     node.children[1],
                     parent=node,
@@ -1081,6 +1089,10 @@ def transform_line(
         # output is at least valid Python.
         if line.contains_standalone_comments():
             yield from _force_standalone_comment_split(line)
+        # Python only recognizes the first `# type: ignore` on a physical line, so
+        # rendering the line as is would drop the others.
+        elif _hugging_merges_type_ignores(line, line.leaves):
+            yield from _split_after_comments(line)
         else:
             yield line
 
@@ -1538,8 +1550,9 @@ def _is_awaited_value_of_tuple_target(rhs: RHSResult) -> bool:
     """
     Returns whether the split is at the invisible parens in `a, b = await (c)`.
 
-    Targets with brackets of their own don't count: splitting those can leave no magic
-    trailing comma, so code that is already formatted would change.
+    Targets that start or end with a nested one, like `(a, b), c`, don't count: Black
+    can split those inside the nested target, which can leave no magic trailing comma,
+    so code that is already formatted would change.
     """
     head = rhs.head.leaves
     if rhs.opening_bracket.value or len(head) < 2 or head[-2].type != token.AWAIT:
@@ -1547,13 +1560,20 @@ def _is_awaited_value_of_tuple_target(rhs: RHSResult) -> bool:
     equals = [index for index, leaf in enumerate(head) if leaf.type == token.EQUAL]
     if len(equals) != 1:
         return False
-    target, value = head[: equals[0]], head[equals[0] + 1 :]
-    return (
-        target[0].type == token.LPAR
-        and not any(leaf.type in BRACKETS and leaf.value for leaf in target)
-        # only the parens around the whole value come before `await`
-        and all(leaf.type in {token.LPAR, token.AWAIT} for leaf in value)
-    )
+    # only the parens around the whole value come before `await`
+    value = head[equals[0] + 1 :]
+    if any(leaf.type not in {token.LPAR, token.AWAIT} for leaf in value):
+        return False
+    target = head[0].parent
+    if target is None or not is_atom_with_invisible_parens(target):
+        return False
+    elements = target.children[1]
+    if not elements.children:
+        return False
+    first_leaf = first_leaf_of(elements)
+    starts_with_bracket = first_leaf is not None and first_leaf.type in OPENING_BRACKETS
+    ends_with_nested_target = elements.children[-1].type == syms.atom
+    return not starts_with_bracket and not ends_with_nested_target
 
 
 def _prefer_split_rhs_oop_over_rhs(
@@ -1564,18 +1584,30 @@ def _prefer_split_rhs_oop_over_rhs(
     (rhs_oop) over the original (rhs).
     """
     # Omitting the optional parens would merge several `type: ignore`s onto one line.
-    # Only the head's last line and the tail's first line count: the rest can still be
-    # split, and so can the tail if these parens are in it.
+    # Contents of the head's brackets don't count, they can still be split. Neither does
+    # the tail after its first line, or all of it if these parens are in it.
     if all(leaf is not rhs.opening_bracket for leaf in rhs_oop.tail.leaves):
-        last_head_line: list[Leaf] = []
+        # What's between the head's brackets stays on one line, even if all are split
+        head_lines: list[list[Leaf]] = [[]]
+        skip_until: Leaf | None = None
         for leaf in reversed(rhs_oop.head.leaves):
-            last_head_line.append(leaf)
-            # Empty brackets can't be split
-            if (
-                leaf.type in CLOSING_BRACKETS
-                and leaf.prev_sibling is not leaf.opening_bracket
+            if skip_until is not None:
+                if leaf is not skip_until:
+                    continue
+                skip_until = None
+                head_lines.append([])
+            head_lines[-1].append(leaf)
+            # Empty brackets can't be split, unless there's a comment in them. That
+            # isn't checked for the last brackets, to keep already formatted code as is.
+            if leaf.type in CLOSING_BRACKETS and (
+                leaf.prev_sibling is not leaf.opening_bracket
+                or (
+                    len(head_lines) > 1
+                    and leaf.opening_bracket is not None
+                    and rhs_oop.head.comments_after(leaf.opening_bracket)
+                )
             ):
-                break
+                skip_until = leaf.opening_bracket
         first_tail_line: list[Leaf] = []
         for leaf in rhs_oop.tail.leaves:
             first_tail_line.append(leaf)
@@ -1585,8 +1617,9 @@ def _prefer_split_rhs_oop_over_rhs(
                 and leaf.next_sibling.type not in CLOSING_BRACKETS
             ):
                 break
-        if _hugging_merges_type_ignores(
-            rhs_oop.head, last_head_line
+        if any(
+            _hugging_merges_type_ignores(rhs_oop.head, head_line)
+            for head_line in head_lines
         ) or _hugging_merges_type_ignores(rhs_oop.tail, first_tail_line):
             return False
 
@@ -1678,6 +1711,11 @@ def _prefer_split_rhs_oop_over_rhs(
     if rhs_head_equal_count > 1 and rhs_head_equal_count > rhs_oop_head_equal_count:
         return False
 
+    oop_head_mode = mode
+    if _is_awaited_value_of_tuple_target(rhs_oop):
+        # leave room for the paren after `await`, which is still invisible
+        oop_head_mode = replace(mode, line_length=mode.line_length - 1)
+
     has_closing_bracket_after_assign = False
     for leaf in reversed(rhs_oop.head.leaves):
         if leaf.type == token.EQUAL:
@@ -1694,7 +1732,7 @@ def _prefer_split_rhs_oop_over_rhs(
             # the first line still contains the `=`)
             any(leaf.type == token.EQUAL for leaf in rhs_oop.head.leaves)
             # the first line is short enough
-            and is_line_short_enough(rhs_oop.head, mode=mode)
+            and is_line_short_enough(rhs_oop.head, mode=oop_head_mode)
         )
     )
 
@@ -1762,7 +1800,7 @@ def _ensure_trailing_comma(
 
 
 def _hugging_merges_type_ignores(line: Line, *leaf_groups: Iterable[Leaf]) -> bool:
-    """Return True if hugging these groups would put two `type: ignore`s on a line."""
+    """Return True if joining these groups would put two `type: ignore`s on a line."""
     seen = 0
     for leaves in leaf_groups:
         for leaf in leaves:
@@ -2142,6 +2180,8 @@ def delimiter_split(
             current_line.append(leaf)
 
     last_non_comment_leaf = _get_last_non_comment_leaf(line)
+    # The leaf whose comments were already added to the end of the previous line.
+    migrated_leaf: Leaf | None = None
     for leaf_idx, leaf in enumerate(leaves):
         if (
             len(current_line.leaves) == 1
@@ -2154,16 +2194,9 @@ def delimiter_split(
 
         append_to_line(leaf)
 
-        if id(leaf) in comments:
-            previous_priority = leaf_idx > 0 and bt.delimiters.get(
-                id(leaves[leaf_idx - 1])
-            )
-            if (
-                previous_priority != delimiter_priority
-                or delimiter_priority in MIGRATE_COMMENT_DELIMITERS
-            ):
-                for comment_after in comments[id(leaf)]:
-                    append_to_line(comment_after)
+        if leaf is not migrated_leaf:
+            for comment_after in comments.get(id(leaf), []):
+                append_to_line(comment_after)
 
         lowest_depth = min(lowest_depth, leaf.bracket_depth)
         if trailing_comma_safe and leaf.bracket_depth == lowest_depth:
@@ -2180,8 +2213,13 @@ def delimiter_split(
                 leaf_idx + 1 < len(leaves)
                 and delimiter_priority not in MIGRATE_COMMENT_DELIMITERS
                 and id(leaves[leaf_idx + 1]) in comments
+                # Two type ignores after the same leaf can't be split apart again.
+                and not _hugging_merges_type_ignores(
+                    line, leaves[leaf_idx : leaf_idx + 2]
+                )
             ):
-                for comment_after in comments[id(leaves[leaf_idx + 1])]:
+                migrated_leaf = leaves[leaf_idx + 1]
+                for comment_after in comments[id(migrated_leaf)]:
                     append_to_line(comment_after)
 
             split_lines.append(current_line)
@@ -2366,15 +2404,26 @@ def type_ignore_comment_split(
     if not line.contains_multiple_type_ignores_at_current_depth():
         raise CannotSplit("Line does not have multiple type ignore comments")
 
+    yield from _split_after_comments(line)
+
+
+def _split_after_comments(line: Line) -> Iterator[Line]:
+    """Split after every comment that is inside brackets."""
     current_line = Line(
         mode=line.mode, depth=line.depth, inside_brackets=line.inside_brackets
     )
+    open_brackets = 0
     for leaf in line.leaves:
         current_line.append(leaf, preformatted=True)
+        # Invisible parens don't allow a line break.
+        if leaf.value and leaf.type in OPENING_BRACKETS:
+            open_brackets += 1
+        elif leaf.value and leaf.type in CLOSING_BRACKETS and open_brackets:
+            open_brackets -= 1
         comments = line.comments_after(leaf)
         for comment in comments:
             current_line.append(comment, preformatted=True)
-        if comments:
+        if comments and (line.inside_brackets or open_brackets):
             yield current_line
             current_line = Line(
                 mode=line.mode, depth=line.depth, inside_brackets=line.inside_brackets
@@ -2520,6 +2569,30 @@ def _comprehension_iterable_needs_parens(node: LN) -> bool:
     return False
 
 
+def _remove_comma_after_only_item(brackets: LN, mode: Mode) -> None:
+    """Remove the trailing comma after the only item in `brackets`, if in parentheses.
+
+    Without magic trailing commas, the comma goes away in any case. While it is there,
+    the parentheses don't look redundant and stay for another pass.
+    """
+    _, items, closing_bracket = brackets.children
+    if mode.magic_trailing_comma or len(items.children) != 2:
+        return
+
+    item, comma = items.children
+    if (
+        comma.type == token.COMMA
+        and item.type == syms.atom
+        and is_lpar_token(item.children[0])
+        # The comma stays if a comment on its own line comes after it
+        and "#" not in closing_bracket.prefix.partition("\n")[2]
+    ):
+        if "#" in comma.prefix:
+            closing_bracket.prefix = comma.prefix + closing_bracket.prefix
+        item.remove()
+        items.replace(item)
+
+
 def _has_redundant_generator_parentheses(node: LN) -> bool:
     """Whether `node` adds parentheses around a parenthesized generator."""
     if (
@@ -2581,6 +2654,7 @@ def _normalize_unpacking_targets(
         syms.testlist,
         syms.listmaker,
         syms.star_expr,
+        syms.gexp_star,
     ):
         for child in node.children:
             if child.type == syms.atom and not _atom_has_inner_comments(child):

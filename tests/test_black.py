@@ -91,6 +91,14 @@ def cache_dir(exists: bool = True) -> Iterator[Path]:
             yield cache_dir
 
 
+def cache_files(cache: black.Cache, *sources: Path) -> None:
+    """Cache the current contents of `sources` as formatted."""
+    for src in sources:
+        data = cache.get_file_data(src.stat().st_mtime, src.read_bytes())
+        cache.record(src, data)
+    cache.write()
+
+
 @contextmanager
 def event_loop() -> Iterator[None]:
     loop = asyncio.new_event_loop()
@@ -1331,6 +1339,17 @@ class BlackTestCase(BlackBaseTestCase):
             "def fn(): return a, *b, c", {Feature.UNPACKING_ON_FLOW}
         )
         self.check_features_used("x = a, *b, c", set())
+
+        self.check_features_used("(*a, b)", set())
+        self.check_features_used(
+            "(*a for a in b)", {Feature.UNPACKING_IN_COMPREHENSIONS}
+        )
+        self.check_features_used(
+            "(*a or b for a in c)", {Feature.UNPACKING_IN_COMPREHENSIONS}
+        )
+        self.check_features_used(
+            "{**a if a else b for a in c}", {Feature.UNPACKING_IN_COMPREHENSIONS}
+        )
 
         self.check_features_used("x: Any = regular", set())
         self.check_features_used("x: Any = (regular, regular)", set())
@@ -4024,9 +4043,45 @@ class TestCaching:
             src = (workspace / "test.py").resolve()
             src.write_text("print('hello')", encoding="utf-8")
             cache = black.Cache.read(mode, workspace)
-            cache.write([src])
+            cache_files(cache, src)
             invokeBlack([str(src)])
             assert src.read_text(encoding="utf-8") == "print('hello')"
+
+    def test_cache_single_file_edited_after_reading(self) -> None:
+        with cache_dir() as workspace:
+            src = (workspace / "test.py").resolve()
+            src.write_text("x = 1\n", encoding="utf-8")
+            read_bytes = Path.read_bytes
+
+            def read_then_edit(path: Path) -> bytes:
+                contents = read_bytes(path)
+                if path == src:
+                    src.write_text("x  =  2\n", encoding="utf-8")
+                return contents
+
+            with patch.object(Path, "read_bytes", read_then_edit):
+                invokeBlack([str(src), "--check"])
+            invokeBlack([str(src), "--check"], exit_code=1)
+
+    def test_cache_single_file_edited_after_writing(self) -> None:
+        with cache_dir() as workspace:
+            src = (workspace / "test.py").resolve()
+            src.write_text("x=1\n", encoding="utf-8")
+            original_open = open
+
+            @contextmanager
+            def write_then_edit(*args: Any, **kwargs: Any) -> Iterator[Any]:
+                with original_open(*args, **kwargs) as f:
+                    yield f
+                src.write_text("x  =  2\n", encoding="utf-8")
+
+            def patched_open(file: Any, *args: Any, **kwargs: Any) -> Any:
+                opener = write_then_edit if file == src else original_open
+                return opener(file, *args, **kwargs)
+
+            with patch("builtins.open", patched_open):
+                invokeBlack([str(src)])
+            invokeBlack([str(src), "--check"], exit_code=1)
 
     @event_loop()
     def test_cache_multiple_files(self) -> None:
@@ -4040,7 +4095,7 @@ class TestCaching:
             two = (workspace / "two.py").resolve()
             two.write_text("print('hello')", encoding="utf-8")
             cache = black.Cache.read(mode, workspace)
-            cache.write([one])
+            cache_files(cache, one)
             invokeBlack([str(workspace)])
             assert one.read_text(encoding="utf-8") == "print('hello')"
             assert two.read_text(encoding="utf-8") == 'print("hello")\n'
@@ -4090,7 +4145,7 @@ class TestCaching:
             src = (workspace / "test.py").resolve()
             src.write_text("print('hello')", encoding="utf-8")
             cache = black.Cache.read(mode, workspace)
-            cache.write([src])
+            cache_files(cache, src)
             cmd = ["--config", str(THIS_DIR / "empty.toml"), str(src), "--diff"]
             if color:
                 cmd.append("--color")
@@ -4112,7 +4167,7 @@ class TestCaching:
             two = (workspace / "two.py").resolve()
             two.write_text("print('world')", encoding="utf-8")
             cache = black.Cache.read(mode, workspace)
-            cache.write([one])
+            cache_files(cache, one)
             cmd = ["--config", str(THIS_DIR / "empty.toml"), "--diff", str(workspace)]
             if color:
                 cmd.append("--color")
@@ -4175,7 +4230,7 @@ class TestCaching:
             src.write_text("print('hello')", encoding="utf-8")
             cache = black.Cache.read(mode, workspace)
             # Pre-populate cache so the file is considered cached
-            cache.write([src])
+            cache_files(cache, src)
             with (
                 patch.object(black.Cache, "read") as read_cache,
                 patch.object(black.Cache, "write") as write_cache,
@@ -4197,7 +4252,7 @@ class TestCaching:
 
             # Pre-populate cache for `one` so it would normally be skipped
             cache = black.Cache.read(mode, workspace)
-            cache.write([one])
+            cache_files(cache, one)
 
             with (
                 patch.object(black.Cache, "read") as read_cache,
@@ -4225,11 +4280,10 @@ class TestCaching:
             src = (workspace / "test.py").resolve()
             src.touch()
             write_cache = black.Cache.read(mode, workspace)
-            write_cache.write([src])
+            cache_files(write_cache, src)
             read_cache = black.Cache.read(mode, workspace)
             assert not read_cache.is_changed(src)
 
-    @pytest.mark.incompatible_with_mypyc
     def test_filter_cached(self) -> None:
         with TemporaryDirectory() as workspace:
             path = Path(workspace)
@@ -4241,17 +4295,8 @@ class TestCaching:
             cached_but_changed.touch()
             cache = black.Cache.read(DEFAULT_MODE)
 
-            orig_func = black.Cache.get_file_data
-
-            def wrapped_func(path: Path) -> FileData:
-                if path == cached:
-                    return orig_func(path)
-                if path == cached_but_changed:
-                    return FileData(0.0, 0, "")
-                raise AssertionError
-
-            with patch.object(black.Cache, "get_file_data", side_effect=wrapped_func):
-                cache.write([cached, cached_but_changed])
+            cache_files(cache, cached)
+            cache.record(cached_but_changed, FileData(0.0, 0, ""))
             todo, done = cache.filtered_cached({uncached, cached, cached_but_changed})
             assert todo == {uncached, cached_but_changed}
             assert done == {cached}
@@ -4263,7 +4308,7 @@ class TestCaching:
             src.write_text("print('hello')", encoding="utf-8")
             st = src.stat()
             cache = black.Cache.read(DEFAULT_MODE)
-            cache.write([src])
+            cache_files(cache, src)
             cached_file_data = cache.file_data[str(src)]
 
             todo, done = cache.filtered_cached([src])
@@ -4299,7 +4344,7 @@ class TestCaching:
         with cache_dir(exists=False) as workspace:
             assert not workspace.exists()
             cache = black.Cache.read(mode, workspace)
-            cache.write([])
+            cache.write()
             assert workspace.exists()
 
     @event_loop()
@@ -4379,7 +4424,7 @@ class TestCaching:
             cache = black.Cache.read(mode, workspace)
             with patch.object(Path, "open") as mock:
                 mock.side_effect = OSError
-                cache.write([])
+                cache.write()
 
     def test_read_cache_line_lengths(self) -> None:
         mode = DEFAULT_MODE
@@ -4388,7 +4433,7 @@ class TestCaching:
             path = (workspace / "file.py").resolve()
             path.touch()
             cache = black.Cache.read(mode, workspace)
-            cache.write([path])
+            cache_files(cache, path)
             one = black.Cache.read(mode, workspace)
             assert not one.is_changed(path)
             two = black.Cache.read(short_mode, workspace)
@@ -5243,6 +5288,12 @@ class TestASTSafety(BlackBaseTestCase):
         self.check_ast_equivalence("1+2", "1    +   2")
         self.check_ast_equivalence("hi # comment", "hi")
 
+    def test_repeated_ast_nodes_keep_distinct_values(self) -> None:
+        source = "a + b; a + c"
+        self.check_ast_equivalence(source, "a + b\na + c")
+        self.check_ast_equivalence(source, "a + b; a + b", should_fail=True)
+        self.check_ast_equivalence(source, "a + b; a - c", should_fail=True)
+
     def test_assert_equivalent_del(self) -> None:
         self.check_ast_equivalence("del (a, b)", "del a, b")
 
@@ -5485,7 +5536,7 @@ def test_cache_write_cleans_up_temp_file_on_oserror() -> None:
 
         cache = Cache(mode=Mode(), cache_file=cache_file, file_data={})
         with patch("black.cache.os.replace", side_effect=OSError("replace failed")):
-            cache.write([src])
+            cache_files(cache, src)
 
         remaining = [p for p in tmp.iterdir() if p != src]
         assert remaining == []
