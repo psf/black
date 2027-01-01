@@ -853,6 +853,7 @@ def test_ipynb_diff_from_stdin(option: str) -> None:
     notebook = {
         "cells": [
             {"cell_type": "markdown", "source": ["# Title"]},
+            {"source": ["unknown=1"]},
             {"cell_type": "code", "source": ["x=1"], "outputs": [{"text": "output"}]},
         ]
     }
@@ -862,7 +863,8 @@ def test_ipynb_diff_from_stdin(option: str) -> None:
         input=json.dumps(notebook),
     )
     assert result.exit_code == 0
-    assert ":cell_1" in result.stdout
+    assert ":cell_2" in result.stdout
+    assert "unknown" not in result.stdout
     assert "-x=1\n+x = 1\n" in result.stdout
     assert "Title" not in result.stdout
     assert "output" not in result.stdout

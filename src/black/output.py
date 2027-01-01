@@ -52,7 +52,7 @@ def ipynb_diff(a: str, b: str, a_name: str, b_name: str) -> str:
             f"{b_name}:cell_{cell_number}",
         )
         for cell_number, cell in enumerate(a_nb["cells"])
-        if cell["cell_type"] == "code"
+        if cell.get("cell_type") == "code"
     ]
     return "".join(diff_lines)
 

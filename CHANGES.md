@@ -198,6 +198,8 @@
 
 <!-- Changes to Black's terminal output and error messages -->
 
+- Skip notebook cells without a `cell_type` in `--diff`, just as when formatting the
+  notebook (#6105)
 - Show how to install `black[jupyter]` when `--ipynb` needs a missing dependency while
   formatting a code cell (#6006)
 - Report the original line number in parse errors with `--skip-source-first-line`
