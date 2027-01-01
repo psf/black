@@ -1495,7 +1495,9 @@ def format_cell(src: str, *, fast: bool, mode: Mode) -> str:
     could potentially be automagics or multi-line magics, which
     are currently not supported.
     """
-    newline = "\r\n" if "\r\n" in src else "\n"
+    has_crlf = "\r\n" in src
+    has_bare_lf = "\n" in src.replace("\r\n", "")
+    newline = "\r\n" if has_crlf and not has_bare_lf else "\n"
     # IPython magic masking splits on LF. Normalize first so CRLF does not
     # become part of the replacement text, then restore the original style.
     src = src.replace("\r\n", "\n").replace("\r", "\n")
