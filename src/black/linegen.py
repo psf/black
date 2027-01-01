@@ -2114,6 +2114,11 @@ def delimiter_split(
                     words -= end not in comment_indices
                     end += 1
 
+                # Only one `type: ignore` counts per line, so don't move the operator's
+                # next to the operand's
+                if _hugging_merges_type_ignores(line, leaves[d:end]):
+                    continue
+
                 # Put any comments following the operator before it
                 leaves[start:end] = sorted(
                     leaves[start:end], key=lambda leaf: leaf.type != STANDALONE_COMMENT
