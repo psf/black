@@ -165,6 +165,8 @@
   use bare carriage returns as line endings (#6033)
 - Reject non-string values for `include`, `exclude`, `extend-exclude`, and
   `force-exclude` in `pyproject.toml` before converting them to strings (#6029)
+- Respect `.gitignore` files in the directories between the project root and a directory
+  passed on the command line, as when Black is run on the whole project (#5850)
 
 ### Packaging
 
