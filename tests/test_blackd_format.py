@@ -351,8 +351,12 @@ def test_diff(
 
 @pytest.mark.blackd
 def test_diff_repeated_path(
-    blackd_url: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    blackd_url: str,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.chdir(tmp_path)
     first, second = tmp_path / "b.py", tmp_path / "a.py"
     for src in (first, second):
         src.write_bytes(UNFORMATTED.encode())
@@ -360,9 +364,11 @@ def test_diff_repeated_path(
     code = blackd_format.main([
         f"--url={blackd_url}",
         "--diff",
-        str(first),
+        "./b.py",
         str(second),
         str(first),
+        "b.py",
+        "./b.py",
     ])
 
     assert code == 0
@@ -372,7 +378,7 @@ def test_diff_repeated_path(
         for line in captured.out.splitlines()
         if line.startswith("--- ")
     ]
-    assert headers == [f"--- {first}", f"--- {second}"]
+    assert headers == ["--- ./b.py", f"--- {second}"]
     assert "2 files would be reformatted." in captured.err
 
 

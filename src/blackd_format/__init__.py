@@ -20,6 +20,7 @@ from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from enum import Enum
+from pathlib import Path
 from typing import NamedTuple
 
 DEFAULT_URL = "http://localhost:45484"
@@ -362,9 +363,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
     headers = build_headers(args)
     # Overlapping globs can otherwise send two workers to write the same file.
-    sources = dict.fromkeys(args.src)
+    # Keep the first spelling for diff headers and distinguish stdin from ./-.
+    sources: dict[Path | None, str] = {}
+    for src in args.src:
+        key = None if src == "-" else Path(src).absolute()
+        sources.setdefault(key, src)
     with ThreadPoolExecutor(max_workers=min(args.workers, len(sources))) as pool:
-        results = list(pool.map(lambda src: format_one(src, args, headers), sources))
+        results = list(
+            pool.map(lambda src: format_one(src, args, headers), sources.values())
+        )
 
     for result in results:
         if result.stdout and not (args.check or args.diff):
