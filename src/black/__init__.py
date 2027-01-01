@@ -12,7 +12,7 @@ from collections.abc import (
     MutableMapping,
     Sequence,
 )
-from contextlib import nullcontext, suppress
+from contextlib import nullcontext
 from dataclasses import replace
 from datetime import datetime, timezone
 from enum import Enum
@@ -1045,10 +1045,13 @@ def get_sources(
         # Check the spelling actually collected, including its case on Windows.
         for source in sources:
             for alias in parent_aliases.get(source, ()):
-                with suppress(OSError):
-                    if source.samefile(alias):
-                        absolute_aliases.add(source)
-                        break
+                try:
+                    same_file = source.samefile(alias)
+                except OSError:
+                    continue
+                if same_file:
+                    absolute_aliases.add(source)
+                    break
     sources.difference_update(absolute_aliases)
     return sources
 
