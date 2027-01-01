@@ -205,7 +205,7 @@
 - Show only changed code cells in `--diff` when reading a Jupyter notebook from standard
   input, just as when reading a notebook file (#5888)
 - Echo the original input when `black -` cannot decode it, so a formatting pipeline does
-  not replace the file with empty output (#X)
+  not replace the file with empty output (#6103)
 - Format stdin alongside files in the same command and echo excluded stdin unchanged
   (#5894)
 - Report a configuration error if `project` is not a table when inferring the target
