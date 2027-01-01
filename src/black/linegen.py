@@ -3123,6 +3123,14 @@ def _maybe_wrap_cms_in_parens(
         or len(node.children) <= 2
         # If it's an atom, it's already wrapped in parens.
         or node.children[1].type == syms.atom
+        # `# fmt: skip` hides part of the header in a standalone comment and may
+        # leave a lone `as` suffix behind; wrapping that would be unparsable.
+        or any(
+            isinstance(child, Leaf)
+            and child.type == STANDALONE_COMMENT
+            and child.fmt_pass_converted_first_leaf is not None
+            for child in node.children
+        )
     ):
         return
     colon_index: int | None = None
