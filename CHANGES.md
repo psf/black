@@ -106,6 +106,7 @@
   `simplify_power_operator_hugging` feature obsolete (#5945)
 - Don't explode a dictionary next to an operator, such as in `text % {...}`, if it
   already fits on one line (#5978)
+- Align the first method call with subsequent calls in multiline chains (#5729)
 - Fix crash on a starred `for` target in redundant parentheses that contain a comment,
   and remove the space after the `*` in targets such as `for x, *(y, z) in rows:`
   (#6007)
