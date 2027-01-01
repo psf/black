@@ -23,6 +23,7 @@ import click
 import black
 from _black_version import version as __version__
 from black.concurrency import cap_process_pool_workers, maybe_use_uvloop
+from black.strings import LINE_BREAK_RE
 
 # This is used internally by tests to shut down the server prematurely
 _stop_signal = asyncio.Event()
@@ -39,6 +40,7 @@ UNSTABLE = "X-Unstable"
 ENABLE_UNSTABLE_FEATURE = "X-Enable-Unstable-Feature"
 FAST_OR_SAFE_HEADER = "X-Fast-Or-Safe"
 DIFF_HEADER = "X-Diff"
+IGNORE_FMT_COMMENTS_HEADER = "X-Ignore-Fmt-Comments"
 
 BLACK_HEADERS = [
     PROTOCOL_VERSION_HEADER,
@@ -52,6 +54,7 @@ BLACK_HEADERS = [
     ENABLE_UNSTABLE_FEATURE,
     FAST_OR_SAFE_HEADER,
     DIFF_HEADER,
+    IGNORE_FMT_COMMENTS_HEADER,
 ]
 
 # Response headers
@@ -163,9 +166,13 @@ async def handle(
                 status=501, text="This server only supports protocol version 1"
             )
 
-        fast = False
-        if request.headers.get(FAST_OR_SAFE_HEADER, "safe") == "fast":
-            fast = True
+        fast_or_safe = request.headers.get(FAST_OR_SAFE_HEADER, "safe")
+        if fast_or_safe not in ("safe", "fast"):
+            return web.Response(
+                status=400,
+                text=f"Invalid value for {FAST_OR_SAFE_HEADER}: {fast_or_safe}",
+            )
+        fast = fast_or_safe == "fast"
         try:
             mode = parse_mode(request.headers)
         except HeaderError as e:
@@ -180,8 +187,9 @@ async def handle(
 
         header = ""
         if mode.skip_source_first_line:
-            first_line, newline, req_str = req_str.partition("\n")
-            header = first_line + newline
+            match = LINE_BREAK_RE.search(req_str)
+            end = match.end() if match else len(req_str)
+            header, req_str = req_str[:end], req_str[end:]
 
         only_diff = bool(request.headers.get(DIFF_HEADER, False))
         formatted_str = await format_code(
@@ -226,13 +234,16 @@ async def format_code(
     header: str = "",
 ) -> str:
     async with executor_semaphore:
+        # The parser expects decoded source without the leading byte order mark.
+        if not header and req_str.startswith("\ufeff"):
+            header, req_str = req_str[0], req_str[1:]
+
         loop = asyncio.get_event_loop()
         formatted_str = await loop.run_in_executor(
             executor, partial(black.format_file_contents, req_str, fast=fast, mode=mode)
         )
 
-        # Put the skipped first line back. This has to happen before diffing so the
-        # line ends up as part of the patch instead of being glued in front of it.
+        # Restore the skipped line or byte order mark before computing the diff.
         req_str = header + req_str
         formatted_str = header + formatted_str
 
@@ -252,7 +263,9 @@ def parse_mode(headers: MultiMapping[str]) -> black.Mode:
     try:
         line_length = int(headers.get(LINE_LENGTH_HEADER, black.DEFAULT_LINE_LENGTH))
     except ValueError:
-        raise HeaderError("Invalid line length header value") from None
+        raise HeaderError(
+            f"Invalid value for {LINE_LENGTH_HEADER}: {headers.get(LINE_LENGTH_HEADER)}"
+        ) from None
     if line_length < 1:
         raise HeaderError(f"{LINE_LENGTH_HEADER} must be a positive integer")
 
@@ -273,6 +286,8 @@ def parse_mode(headers: MultiMapping[str]) -> black.Mode:
     )
     skip_magic_trailing_comma = bool(headers.get(SKIP_MAGIC_TRAILING_COMMA, False))
     skip_source_first_line = bool(headers.get(SKIP_SOURCE_FIRST_LINE, False))
+
+    ignore_fmt_comments = bool(headers.get(IGNORE_FMT_COMMENTS_HEADER, False))
 
     preview = bool(headers.get(PREVIEW, False))
     unstable = bool(headers.get(UNSTABLE, False))
@@ -298,6 +313,7 @@ def parse_mode(headers: MultiMapping[str]) -> black.Mode:
         preview=preview,
         unstable=unstable,
         enabled_features=enable_features,
+        ignore_fmt_comments=ignore_fmt_comments,
     )
 
 
@@ -315,6 +331,10 @@ def parse_python_variant_header(value: str) -> tuple[bool, set[black.TargetVersi
                 raise InvalidVariantHeader("expected e.g. '3.7', 'py3.5'")
             if "." in version:
                 major_str, *rest = version.split(".")
+                if len(rest) > 1 and (
+                    len(rest) != 2 or not rest[1].isascii() or not rest[1].isdecimal()
+                ):
+                    raise InvalidVariantHeader("expected e.g. '3.7', 'py3.5', '3.6.4'")
             else:
                 major_str = version[0]
                 rest = [version[1:]] if len(version) > 1 else []

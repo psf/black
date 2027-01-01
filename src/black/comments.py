@@ -194,7 +194,7 @@ def make_comment(content: str, mode: Mode) -> str:
         return "#"
 
     # Preserve comments with fmt directives exactly as-is
-    if content.startswith("#") and contains_fmt_directive(content):
+    if content.startswith("#") and contains_fmt_directive(content, mode):
         return content
 
     if content[0] == "#":
@@ -238,16 +238,18 @@ def normalize_fmt_off(
 
 
 def _should_process_fmt_comment(
-    comment: ProtoComment, leaf: Leaf
+    comment: ProtoComment, leaf: Leaf, mode: Mode
 ) -> tuple[bool, bool, bool]:
     """Check if comment should be processed for fmt handling.
 
     Returns (should_process, is_fmt_off, is_fmt_skip).
     """
-    is_fmt_skip = contains_fmt_directive(comment.value, FMT_SKIP)
+    is_fmt_skip = contains_fmt_directive(comment.value, mode, FMT_SKIP)
     # `# fmt: skip` wins over `# fmt: off` / `# yapf: disable` in the same comment,
     # like it does in `generate_ignored_nodes()`.
-    is_fmt_off = not is_fmt_skip and contains_fmt_directive(comment.value, FMT_OFF)
+    is_fmt_off = not is_fmt_skip and contains_fmt_directive(
+        comment.value, mode, FMT_OFF
+    )
 
     if not is_fmt_off and not is_fmt_skip:
         return False, False, False
@@ -309,12 +311,12 @@ def _handle_comment_only_fmt_block(
     fmt_off_idx = None
     fmt_on_idx = None
     for idx, c in enumerate(all_comments):
-        if fmt_off_idx is None and contains_fmt_directive(c.value, FMT_OFF):
+        if fmt_off_idx is None and contains_fmt_directive(c.value, mode, FMT_OFF):
             fmt_off_idx = idx
         if (
             fmt_off_idx is not None
             and idx > fmt_off_idx
-            and contains_fmt_directive(c.value, FMT_ON)
+            and contains_fmt_directive(c.value, mode, FMT_ON)
         ):
             fmt_on_idx = idx
             break
@@ -439,7 +441,7 @@ def convert_one_fmt_off_pair(
         previous_consumed = 0
         for comment in list_comments(leaf.prefix, is_endmarker=False, mode=mode):
             should_process, is_fmt_off, is_fmt_skip = _should_process_fmt_comment(
-                comment, leaf
+                comment, leaf, mode
             )
             if not should_process:
                 previous_consumed = comment.consumed
@@ -506,7 +508,7 @@ def _remove_preceding_newline_for_comment(result: str) -> str:
     return result
 
 
-def _is_fmt_off_region_before_newline(leaf: Leaf) -> bool:
+def _is_fmt_off_region_before_newline(leaf: Leaf, mode: Mode) -> bool:
     """Return whether `leaf` holds code hidden by `# fmt: off` that ends its line.
 
     Unlike code hidden by `# fmt: skip` or a comment-only `# fmt: off` block, which
@@ -519,10 +521,10 @@ def _is_fmt_off_region_before_newline(leaf: Leaf) -> bool:
         if not _is_in_fstring(leaf):
             return False
     elif not (
-        contains_fmt_directive(leaf.value.partition("\n")[0], FMT_OFF)
+        contains_fmt_directive(leaf.value.partition("\n")[0], mode, FMT_OFF)
         or (
             _is_in_fstring(leaf)
-            and contains_fmt_directive(leaf.value.rpartition("\n")[2], FMT_SKIP)
+            and contains_fmt_directive(leaf.value.rpartition("\n")[2], mode, FMT_SKIP)
         )
     ):
         return False
@@ -537,7 +539,7 @@ def _is_fmt_off_region_before_newline(leaf: Leaf) -> bool:
     return next_leaf is not None and next_leaf.prefix.startswith("\n")
 
 
-def _needs_newline_after(hidden: Leaf, next_node: LN | None) -> bool:
+def _needs_newline_after(hidden: Leaf, next_node: LN | None, mode: Mode) -> bool:
     """Return whether the code in `hidden` must end its line before `next_node`.
 
     This is checked when both are hidden again by an outer `# fmt: skip` or
@@ -550,7 +552,7 @@ def _needs_newline_after(hidden: Leaf, next_node: LN | None) -> bool:
         return True
     if isinstance(next_node, Leaf) and next_node.type == STANDALONE_COMMENT:
         return True
-    if _is_fmt_off_region_before_newline(hidden):
+    if _is_fmt_off_region_before_newline(hidden, mode):
         # The newline is already in the prefix of the next leaf
         return False
     # The newline ends a trailing comment, like `B,  # fmt: skip` in a class header:
@@ -629,7 +631,7 @@ def _handle_regular_fmt_block(
     # This prevents multiple fmt: skip comments from being concatenated on one line
     def stringify_standalone_comment(node: Leaf, next_node: LN | None) -> str:
         node_str = str(node)
-        if not node_str.endswith("\n") and _needs_newline_after(node, next_node):
+        if not node_str.endswith("\n") and _needs_newline_after(node, next_node, mode):
             node_str += "\n"
         return node_str
 
@@ -654,7 +656,7 @@ def _handle_regular_fmt_block(
                     if isinstance(n, Leaf):
                         if n.type == STANDALONE_COMMENT:
                             result = n.prefix + n.value
-                            if _is_fmt_off_region_before_newline(n):
+                            if _is_fmt_off_region_before_newline(n, mode):
                                 # The newline is in the prefix of the next leaf
                                 return result
                             if (
@@ -693,7 +695,7 @@ def _handle_regular_fmt_block(
         endmarker, dedents = _get_endmarker_and_dedents(ignored_nodes[-1])
         eof_nodes: list[Leaf] = [*dedents, endmarker] if endmarker is not None else []
         has_fmt_on = any(
-            contains_fmt_directive(c.value, FMT_ON)
+            contains_fmt_directive(c.value, mode, FMT_ON)
             for eof_node in eof_nodes
             for c in list_comments(
                 eof_node.prefix,
@@ -803,7 +805,7 @@ def _take_comments_ending_fmt_off(last_ignored: LN, mode: Mode) -> str:
     consumed = 0
     fmt_on = False
     for comment in list_comments(next_leaf.prefix, is_endmarker=False, mode=mode):
-        if contains_fmt_directive(comment.value, FMT_ON):
+        if contains_fmt_directive(comment.value, mode, FMT_ON):
             fmt_on = True
             break
         consumed = comment.consumed
@@ -851,7 +853,7 @@ def generate_ignored_nodes(
     If comment is skip, returns leaf only.
     Stops at the end of the block.
     """
-    if contains_fmt_directive(comment.value, FMT_SKIP):
+    if contains_fmt_directive(comment.value, mode, FMT_SKIP):
         yield from _generate_ignored_nodes_from_fmt_skip(leaf, comment, mode)
         return
     container: LN | None = container_of(leaf)
@@ -1226,9 +1228,9 @@ def is_fmt_on(container: LN, mode: Mode) -> bool:
     """
     fmt_on = False
     for comment in list_comments(container.prefix, is_endmarker=False, mode=mode):
-        if contains_fmt_directive(comment.value, FMT_ON):
+        if contains_fmt_directive(comment.value, mode, FMT_ON):
             fmt_on = True
-        elif contains_fmt_directive(comment.value, FMT_OFF):
+        elif contains_fmt_directive(comment.value, mode, FMT_OFF):
             fmt_on = False
     return fmt_on
 
@@ -1258,7 +1260,7 @@ def contains_pragma_comment(comment_list: list[Leaf]) -> bool:
 
 
 def contains_fmt_directive(
-    comment_line: str, directives: set[str] = FMT_OFF | FMT_ON | FMT_SKIP
+    comment_line: str, mode: Mode, directives: set[str] = FMT_OFF | FMT_ON | FMT_SKIP
 ) -> bool:
     """
     Checks if the given comment contains format directives, alone or paired with
@@ -1272,6 +1274,9 @@ def contains_fmt_directive(
       # foobar # foobar # foobar  <-- multiple comments
       # foobar; foobar            <-- list of comments (; separated)
     """
+    if mode.ignore_fmt_comments:
+        return False
+
     semantic_comment_blocks = [
         comment_line,
         *[
