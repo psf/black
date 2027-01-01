@@ -4987,6 +4987,23 @@ class TestFileCollection:
                     path = parent / name
                     assert black.files.resolve_directory_entry(path) == path.resolve()
 
+    @pytest.mark.incompatible_with_mypyc
+    def test_resolve_directory_entry_raises_like_resolve(self, tmp_path: Path) -> None:
+        # If only the parents were resolved, this would return a path that doesn't
+        # match the unresolved project root.
+        real_resolve = Path.resolve
+
+        def flaky_resolve(self: Path, strict: bool = False) -> Path:
+            if "network-drive" in self.parts:
+                raise PermissionError(5, "Access is denied", str(self))
+            return real_resolve(self, strict=strict)
+
+        package = tmp_path / "network-drive" / "pkg"
+        package.mkdir(parents=True)
+        with patch.object(Path, "resolve", flaky_resolve):
+            with pytest.raises(PermissionError):
+                black.files.resolve_directory_entry(package / "a.py")
+
     def test_nested_gitignore_below_directory_without_one(self) -> None:
         with TemporaryDirectory() as tempdir:
             root = Path(tempdir).resolve()

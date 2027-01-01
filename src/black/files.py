@@ -35,7 +35,7 @@ def _cached_resolve(path: Path) -> Path:
 
 @lru_cache(maxsize=None)  # The files of many directories can come in any order.
 def _cached_resolve_directory(directory: str) -> str:
-    return str(resolve_directory_entry(Path(directory)))
+    return str(Path(directory).resolve())
 
 
 def resolve_directory_entry(path: Path) -> Path:
