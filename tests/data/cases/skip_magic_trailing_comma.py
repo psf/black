@@ -88,6 +88,31 @@ if props.added_pickling:
         self._cls_dict["__setstate__"],
     ) = self._make_getstate_setstate()
 
+# A comment between a trailing comma and closing bracket keeps the comma alive,
+# so delimiter_split must not add a second one.
+[
+    x
+    for [
+        # comment
+        first_value_with_a_rather_long_descriptive_name, second_value_with_a_rather_long_descriptive_name
+        # comment
+        ,
+        # comment
+    ] in y
+]
+
+# If the closing bracket comes right after it, the comma is removed and has to be added
+# back before the comment.
+[
+    x
+    for [
+        # comment
+        first_value_with_a_rather_long_descriptive_name, second_value_with_a_rather_long_descriptive_name
+        # comment
+        ,
+    ] in y
+]
+
 # output
 # We should not remove the trailing comma in a single-element subscript.
 a: tuple[int,]
@@ -160,3 +185,29 @@ if props.added_pickling:
     self._cls_dict["__getstate__"], self._cls_dict["__setstate__"] = (
         self._make_getstate_setstate()
     )
+
+# A comment between a trailing comma and closing bracket keeps the comma alive,
+# so delimiter_split must not add a second one.
+[
+    x
+    for [
+    # comment
+    first_value_with_a_rather_long_descriptive_name,
+    second_value_with_a_rather_long_descriptive_name
+    # comment
+    ,
+    # comment
+    ] in y
+]
+
+# If the closing bracket comes right after it, the comma is removed and has to be added
+# back before the comment.
+[
+    x
+    for [
+    # comment
+    first_value_with_a_rather_long_descriptive_name,
+    second_value_with_a_rather_long_descriptive_name,
+    # comment
+    ] in y
+]

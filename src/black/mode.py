@@ -61,6 +61,8 @@ class Feature(Enum):
     UNPACKING_IN_COMPREHENSIONS = 24
     BARE_SET_SUBSCRIPT_WALRUSES = 25
     FORCE_OPTIONAL_PARENTHESES = 50
+    # Set while splitting a line whose last element goes on after a comment
+    FORBID_TRAILING_COMMA = 52
 
     # __future__ flags
     FUTURE_ANNOTATIONS = 51
@@ -261,7 +263,6 @@ class Preview(Enum):
     string_processing = auto()
     hug_parens_with_braces_and_square_brackets = auto()
     wrap_comprehension_in = auto()
-    simplify_power_operator_hugging = auto()
     wrap_long_dict_values_in_parens = auto()
     fix_if_guard_explosion_in_case_statement = auto()
     pyi_overload_group_blank_lines = auto()
@@ -318,6 +319,7 @@ class Mode:
     preview: bool = False
     unstable: bool = False
     enabled_features: set[Preview] = field(default_factory=set)
+    ignore_fmt_comments: bool = False
 
     def __contains__(self, feature: Preview) -> bool:
         """
@@ -348,7 +350,7 @@ class Mode:
         features_and_magics = (
             ",".join(sorted(f.name for f in self.enabled_features))
             + "@"
-            + ",".join(sorted(self.python_cell_magics))
+            + ",".join(map(repr, sorted(self.python_cell_magics)))
         )
         features_and_magics = sha256(features_and_magics.encode()).hexdigest()[
             :_MAX_CACHE_KEY_PART_LENGTH
@@ -363,6 +365,7 @@ class Mode:
             str(int(self.magic_trailing_comma)),
             str(int(self.preview)),
             str(int(self.unstable)),
+            str(int(self.ignore_fmt_comments)),
             features_and_magics,
         ]
         return ".".join(parts)
@@ -379,5 +382,6 @@ class Mode:
             frozenset(self.python_cell_magics),
             self.preview,
             self.unstable,
+            self.ignore_fmt_comments,
             frozenset(self.enabled_features),
         ))

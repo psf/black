@@ -138,7 +138,7 @@ details.
 
 #### `-x, --skip-source-first-line`
 
-Skip the first line of the source code.
+Skip the first line of the source code. This has no effect on Jupyter Notebooks.
 
 #### `-S, --skip-string-normalization`
 
@@ -183,6 +183,11 @@ from undoing this change.
 
 There are no guarantees on the behavior of these features, or even their existence,
 across releases.
+
+#### `--ignore-fmt-comments`
+
+Stop respecting `# fmt: on/off/skip` comments. Useful to identify any that could be
+removed.
 
 (labels/exit-code)=
 
@@ -255,6 +260,11 @@ Store Black's cache in the specified directory. This option takes precedence ove
 #### `--color` / `--no-color`
 
 Show (or do not show) colored diff. Only applies when `--diff` is given.
+
+With `--color`, trailing whitespace on added and removed lines is highlighted with a red
+background, so a removed line ending in a space is visibly different from the added line
+without it. The diff text itself is unchanged: stripping the ANSI codes gives back the
+plain diff.
 
 #### `--line-ranges`
 
@@ -368,6 +378,20 @@ For example, `black --include '\.py$' .` still skips a `.py` file ignored by
 
 Default Inclusions: `['.py', '.pyi', '.ipynb']`
 
+#### `--show-files`
+
+Don't format anything, just print the files _Black_ would format, one per line, after
+applying `--include`, `--exclude`, `--extend-exclude`, `--force-exclude` and
+`.gitignore`. Excluded files are left out, which makes it easy to check your patterns or
+pass the list to another tool. The files are printed to stdout, so they don't mix with
+the messages from `--verbose`.
+
+```console
+$ black --show-files --extend-exclude '/migrations/' .
+/home/user/project/app/__init__.py
+/home/user/project/app/models.py
+```
+
 #### `-W`, `--workers`
 
 When _Black_ formats multiple files, it may use a process pool to speed up formatting.
@@ -379,14 +403,15 @@ via this option or the environment variable, to work around
 
 #### `-q`, `--quiet`
 
-Stop emitting all non-critical output. Error messages will still be emitted (which can
-silenced by `2>/dev/null`).
+Stop emitting all non-critical output. Error messages are still emitted to stderr and
+can be silenced with `2>/dev/null`.
 
 ```console
-$ black src/ -q
-error: cannot parse: src/black_primer/cli.py:5:6
-    mport asyncio
-         ^
+$ printf 'def broken(:\n' > example.py
+$ black --quiet example.py
+error: cannot parse: example.py:1:11
+    def broken(:
+               ^
 ParseError: bad input
 ```
 
@@ -404,7 +429,7 @@ src/_black_version.py wasn't modified on disk since last run.
 src/black/__main__.py wasn't modified on disk since last run.
 error: cannot parse: src/black_primer/cli.py:5:6
     mport asyncio
-         ^
+          ^
 ParseError: bad input
 reformatted src/black_primer/lib.py
 reformatted src/blackd/__init__.py
@@ -483,7 +508,7 @@ plus a short summary.
 $ black src/
 error: cannot parse: src/black_primer/cli.py:5:6
     mport asyncio
-         ^
+          ^
 ParseError: bad input
 reformatted src/black_primer/lib.py
 reformatted src/blackd/__init__.py

@@ -7,6 +7,7 @@ import subprocess
 import sys
 import threading
 from collections.abc import Iterator
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 import pytest
@@ -52,6 +53,7 @@ def test_build_headers() -> None:
         "hug_parens_with_braces_and_square_brackets",
         "--fast",
         "f.py",
+        "--ignore-fmt-comments",
     ])
     assert blackd_format.build_headers(args) == {
         "X-Protocol-Version": "1",
@@ -63,6 +65,7 @@ def test_build_headers() -> None:
         "X-Preview": "yes",
         "X-Unstable": "yes",
         "X-Enable-Unstable-Feature": "hug_parens_with_braces_and_square_brackets",
+        "X-Ignore-Fmt-Comments": "yes",
         "X-Fast-Or-Safe": "fast",
     }
 
@@ -109,6 +112,8 @@ def test_format_one_infers_pyi_from_filename(
         ["--fast", "--safe", "f.py"],
         ["-t", "3.12", "f.py"],
         ["--workers", "0", "f.py"],
+        ["--line-length", "0", "f.py"],
+        ["--line-length=-5", "f.py"],
         ["--timeout", "-1", "f.py"],
         ["--timeout", "0", "f.py"],
         ["--timeout", "nan", "f.py"],
@@ -134,6 +139,64 @@ def test_unreachable_server(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
     assert code == 123
     assert "cannot reach blackd" in capsys.readouterr().err
     assert src.read_bytes().decode() == UNFORMATTED
+
+
+@pytest.mark.parametrize("url", ["", "http://[::1", "://x"])
+def test_invalid_url_is_an_error_not_a_traceback(
+    url: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    src = tmp_path / "a.py"
+    src.write_bytes(UNFORMATTED.encode())
+
+    code = blackd_format.main([f"--url={url}", str(src)])
+
+    assert code == 123
+    assert "invalid blackd URL" in capsys.readouterr().err
+    assert src.read_bytes().decode() == UNFORMATTED
+
+
+@pytest.mark.parametrize(
+    ("status", "truncated", "error"),
+    [
+        (201, False, "unexpected HTTP 201"),
+        (202, False, "unexpected HTTP 202"),
+        (206, False, "unexpected HTTP 206"),
+        (400, True, "HTTP 400: IncompleteRead"),
+        (503, True, "HTTP 503: IncompleteRead"),
+    ],
+)
+def test_bad_response_preserves_file(
+    status: int,
+    truncated: bool,
+    error: str,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self) -> None:
+            self.rfile.read(int(self.headers["Content-Length"]))
+            body = b"unexpected response"
+            self.send_response(status)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body[:-1] if truncated else body)
+
+    src = tmp_path / "a.py"
+    src.write_bytes(UNFORMATTED.encode())
+    with HTTPServer(("127.0.0.1", 0), Handler) as server:
+        thread = threading.Thread(target=server.serve_forever)
+        thread.start()
+        try:
+            code = blackd_format.main(
+                [f"--url=http://127.0.0.1:{server.server_port}", str(src)]
+            )
+        finally:
+            server.shutdown()
+            thread.join()
+
+    assert src.read_bytes().decode() == UNFORMATTED
+    assert code == 123
+    assert f"blackd returned {error}" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize(
@@ -170,6 +233,21 @@ def test_incomplete_response(
     err = capsys.readouterr().err
     assert f"error: cannot format {bad}: error talking to blackd" in err
     assert "2 files failed to reformat." in err
+
+
+def test_notebook_is_rejected(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    notebook = b'{"cells": [], "metadata": {}, "nbformat": 4, "nbformat_minor": 5}\n'
+    src = tmp_path / "nb.ipynb"
+    src.write_bytes(notebook)
+    monkeypatch.setattr(blackd_format, "request_format", lambda *_: b"changed\n")
+
+    assert blackd_format.main([str(src)]) == 123
+    assert src.read_bytes() == notebook
+    assert "Jupyter notebooks are not supported" in capsys.readouterr().err
 
 
 def test_directory_is_rejected(
@@ -272,6 +350,33 @@ def test_diff(
 
 
 @pytest.mark.blackd
+def test_diff_repeated_path(
+    blackd_url: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    first, second = tmp_path / "b.py", tmp_path / "a.py"
+    for src in (first, second):
+        src.write_bytes(UNFORMATTED.encode())
+
+    code = blackd_format.main([
+        f"--url={blackd_url}",
+        "--diff",
+        str(first),
+        str(second),
+        str(first),
+    ])
+
+    assert code == 0
+    captured = capsys.readouterr()
+    headers = [
+        line.split("\t")[0]
+        for line in captured.out.splitlines()
+        if line.startswith("--- ")
+    ]
+    assert headers == [f"--- {first}", f"--- {second}"]
+    assert "2 files would be reformatted." in captured.err
+
+
+@pytest.mark.blackd
 def test_diff_preserves_crlf_when_stdout_is_redirected(
     blackd_url: str, tmp_path: Path
 ) -> None:
@@ -326,6 +431,39 @@ def test_diff_uses_source_encoding_when_stdout_cannot_encode_it(
 
 
 @pytest.mark.blackd
+def test_diff_uses_filesystem_encoding_for_filename(
+    blackd_url: str, tmp_path: Path, capsysbinary: pytest.CaptureFixture[bytes]
+) -> None:
+    src = tmp_path / "π.py"
+    source = b"# coding: latin-1\nx='\xe9'\n"
+    src.write_bytes(source)
+
+    code = blackd_format.main([f"--url={blackd_url}", "--diff", str(src)])
+
+    assert code == 0
+    out = capsysbinary.readouterr().out
+    for prefix in (b"--- ", b"+++ "):
+        assert prefix + os.fsencode(src) + b"\t" in out
+    assert b'+x = "\xe9"\n' in out
+    assert src.read_bytes() == source
+
+
+@pytest.mark.blackd
+def test_diff_keeps_bom_in_first_line(
+    blackd_url: str, tmp_path: Path, capsysbinary: pytest.CaptureFixture[bytes]
+) -> None:
+    src = tmp_path / "a.py"
+    src.write_bytes(b"\xef\xbb\xbfx=1\n")
+
+    code = blackd_format.main([f"--url={blackd_url}", "--diff", str(src)])
+
+    assert code == 0
+    out = capsysbinary.readouterr().out
+    assert out.startswith(b"--- ")
+    assert b"\n-\xef\xbb\xbfx=1\n+\xef\xbb\xbfx = 1\n" in out
+
+
+@pytest.mark.blackd
 def test_stdin(
     blackd_url: str,
     monkeypatch: pytest.MonkeyPatch,
@@ -371,6 +509,21 @@ def test_stdin_check_writes_nothing(
 
     assert code == 1
     assert capsysbinary.readouterr().out == b""
+
+
+@pytest.mark.blackd
+def test_stdin_echoes_source_when_formatting_fails(
+    blackd_url: str,
+    monkeypatch: pytest.MonkeyPatch,
+    capsysbinary: pytest.CaptureFixture[bytes],
+) -> None:
+    stdin = io.TextIOWrapper(io.BytesIO(b"def f(:\n"), encoding="utf-8")
+    monkeypatch.setattr(sys, "stdin", stdin)
+
+    code = blackd_format.main([f"--url={blackd_url}", "-q", "-"])
+
+    assert code == 123
+    assert capsysbinary.readouterr().out == b"def f(:\n"
 
 
 @pytest.mark.blackd
@@ -432,17 +585,17 @@ def test_keeps_source_encoding(blackd_url: str, tmp_path: Path) -> None:
 
 
 @pytest.mark.blackd
+@pytest.mark.parametrize("newline", ["\n", "\r\n", "\r"])
 def test_skip_source_first_line_reads_encoding_after_it(
-    blackd_url: str, tmp_path: Path
+    blackd_url: str, tmp_path: Path, newline: str
 ) -> None:
     src = tmp_path / "a.py"
-    src.write_bytes("header line\n# coding: latin-1\nx = 'é'\n".encode("latin-1"))
+    header = f"header line{newline}# coding: latin-1{newline}"
+    src.write_bytes(f"{header}x = 'é'{newline}".encode("latin-1"))
 
     code = blackd_format.main(
         [f"--url={blackd_url}", "-q", "--skip-source-first-line", str(src)]
     )
 
     assert code == 0
-    assert src.read_bytes() == 'header line\n# coding: latin-1\nx = "é"\n'.encode(
-        "latin-1"
-    )
+    assert src.read_bytes() == f'{header}x = "é"{newline}'.encode("latin-1")

@@ -70,6 +70,8 @@ def build_headers(args: argparse.Namespace) -> dict[str, str]:
         headers["X-Unstable"] = "yes"
     if args.enable_unstable_features:
         headers["X-Enable-Unstable-Feature"] = ",".join(args.enable_unstable_features)
+    if args.ignore_fmt_comments:
+        headers["X-Ignore-Fmt-Comments"] = "yes"
     if args.fast:
         headers["X-Fast-Or-Safe"] = "fast"
     return headers
@@ -79,21 +81,26 @@ def request_format(
     url: str, src: bytes, encoding: str, headers: dict[str, str], timeout: float
 ) -> bytes | None:
     """Send `src` to blackd. Return the formatted bytes, or None if unchanged."""
-    request = urllib.request.Request(
-        url,
-        data=src,
-        method="POST",
-        headers={**headers, "Content-Type": f"text/plain; charset={encoding}"},
-    )
     try:
+        request = urllib.request.Request(
+            url,
+            data=src,
+            method="POST",
+            headers={**headers, "Content-Type": f"text/plain; charset={encoding}"},
+        )
         with urllib.request.urlopen(request, timeout=timeout) as response:
             if response.status == 204:
                 return None
+            if response.status != 200:
+                raise BlackdError(f"blackd returned unexpected HTTP {response.status}")
             formatted: bytes = response.read()
             return formatted
     except urllib.error.HTTPError as e:
         with e:
-            body = e.read().decode("utf-8", "replace").strip()
+            try:
+                body = e.read().decode("utf-8", "replace").strip()
+            except (http.client.HTTPException, OSError) as exc:
+                raise BlackdError(f"blackd returned HTTP {e.code}: {exc!r}") from None
         if e.code == 400:
             raise BlackdError(body) from None
         raise BlackdError(f"blackd returned HTTP {e.code}: {body}") from None
@@ -104,6 +111,10 @@ def request_format(
     except (http.client.HTTPException, OSError) as e:
         # For example a truncated response or a connection reset mid-read.
         raise BlackdError(f"error talking to blackd at {url}: {e!r}") from None
+    except ValueError as e:
+        # urllib raises ValueError for a malformed URL, e.g. an invalid
+        # IPv6 literal or a missing scheme.
+        raise BlackdError(f"invalid blackd URL {url!r}: {e}") from None
 
 
 def splitlines_no_ff(source: str) -> list[str]:
@@ -132,35 +143,51 @@ def diff(a: str, b: str, a_name: str, b_name: str) -> str:
 
 
 def format_one(src: str, args: argparse.Namespace, headers: dict[str, str]) -> Result:
+    data = b""
     try:
         if src == "-":
             data = sys.stdin.buffer.read()
         elif os.path.isdir(src):
             return Result(src, Changed.ERROR, message="is a directory, pass files")
+        elif src.endswith(".ipynb"):
+            message = "Jupyter notebooks are not supported, use black"
+            return Result(src, Changed.ERROR, message=message)
         else:
             with open(src, "rb") as f:
                 data = f.read()
-        body = data
+        # Match black's handling of LF, CRLF and bare CR before decoding.
+        lines = (part for line in io.BytesIO(data) for part in line.splitlines(True))
         if args.skip_source_first_line:
-            # Like black, look for the encoding cookie after the skipped line.
-            _, newline, body = data.partition(b"\n")
-            if not newline:
-                body = b""
-        encoding = tokenize.detect_encoding(io.BytesIO(body).readline)[0]
+            next(lines, None)
+        encoding = tokenize.detect_encoding(lines.__next__)[0]
         if not args.pyi and not args.target_versions and src.endswith(".pyi"):
             headers = {**headers, "X-Python-Variant": "pyi"}
         then = datetime.now(timezone.utc)
         formatted = request_format(args.url, data, encoding, headers, args.timeout)
     except (OSError, SyntaxError, BlackdError) as e:
-        return Result(src, Changed.ERROR, message=str(e))
+        stdout = data if src == "-" else b""
+        return Result(src, Changed.ERROR, stdout=stdout, message=str(e))
 
     if formatted is None:
         return Result(src, Changed.NO, stdout=data if src == "-" else b"")
 
     if args.diff:
+        if encoding == "utf-8-sig":
+            # Like black, keep the byte order mark in the source's first line instead
+            # of writing it before the diff's header.
+            encoding = "utf-8"
         now = datetime.now(timezone.utc)
         # Label stdin the way black does.
-        a_name, b_name = ("STDIN", "STDOUT") if src == "-" else (src, src)
+        if src == "-":
+            a_name, b_name = "STDIN", "STDOUT"
+        elif (
+            encoding != sys.getfilesystemencoding()
+            and getattr(sys.stdout, "buffer", None) is not None
+        ):
+            # Like black, preserve the filename bytes in the diff headers.
+            a_name = b_name = os.fsencode(src).decode("ascii", errors="surrogateescape")
+        else:
+            a_name = b_name = src
         return Result(
             src,
             Changed.YES,
@@ -269,6 +296,11 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         metavar="FEATURE",
         help="Enable one unstable feature. Repeatable.",
     )
+    parser.add_argument(
+        "--ignore-fmt-comments",
+        action="store_true",
+        help="Don't respect `# fmt: on/off/skip` comments.",
+    )
     safety = parser.add_mutually_exclusive_group()
     safety.add_argument(
         "--fast", action="store_true", help="Skip the AST safety checks."
@@ -314,6 +346,8 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     args = parser.parse_args(argv)
     if args.workers < 1:
         parser.error("--workers must be at least 1")
+    if args.line_length is not None and args.line_length < 1:
+        parser.error("--line-length must be at least 1")
     if not math.isfinite(args.timeout) or args.timeout <= 0:
         parser.error("--timeout must be a positive finite number")
     if args.src.count("-") > 1:
@@ -327,10 +361,14 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
 def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
     headers = build_headers(args)
-    with ThreadPoolExecutor(max_workers=min(args.workers, len(args.src))) as pool:
-        results = list(pool.map(lambda src: format_one(src, args, headers), args.src))
+    # Overlapping globs can otherwise send two workers to write the same file.
+    sources = dict.fromkeys(args.src)
+    with ThreadPoolExecutor(max_workers=min(args.workers, len(sources))) as pool:
+        results = list(pool.map(lambda src: format_one(src, args, headers), sources))
 
     for result in results:
+        if result.stdout and not (args.check or args.diff):
+            sys.stdout.buffer.write(result.stdout)
         if result.changed is Changed.ERROR:
             print(
                 f"error: cannot format {result.src}: {result.message}", file=sys.stderr
@@ -344,9 +382,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                 # Like black, write the diff in the source's encoding rather than
                 # stdout's, which can't represent every character on Windows.
                 # The diff already includes the source line endings.
-                stdout_buffer.write(result.diff.encode(result.encoding))
-        elif result.stdout and not (args.check or args.diff):
-            sys.stdout.buffer.write(result.stdout)
+                stdout_buffer.write(
+                    result.diff.encode(result.encoding, errors="surrogateescape")
+                )
         if not args.quiet and result.changed is Changed.YES and result.src != "-":
             verb = "would reformat" if args.check or args.diff else "reformatted"
             print(f"{verb} {result.src}", file=sys.stderr)

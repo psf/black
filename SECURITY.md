@@ -4,8 +4,12 @@
 
 Only the latest non-prerelease version is supported.
 
-## Security contact information
+## Reporting a vulnerability
 
-To report a security vulnerability, please use the
-[Tidelift security contact](https://tidelift.com/security). Tidelift will coordinate the
-fix and disclosure.
+Please
+[report suspected vulnerabilities privately on GitHub](https://github.com/psf/black/security/advisories/new).
+Do not open a public issue or pull request.
+
+Include the affected version, steps to reproduce the problem, and the potential impact.
+Black's maintainers will coordinate the fix and disclosure with you through GitHub
+Security Advisories.
