@@ -1020,6 +1020,10 @@ def transform_line(
         and not (line.inside_brackets and line.contains_standalone_comments())
         and not line.contains_implicit_multiline_string_with_comments()
         and not (
+            Preview.keep_comments_on_non_final_items_exploded in mode
+            and line.contains_comments_on_non_final_items()
+        )
+        and not (
             Preview.split_implicit_string_concatenations_at_newlines in mode
             and any(_implicit_concat_split_points(line))
         )

@@ -109,6 +109,10 @@ Currently, the following features are included in the preview style:
   expressions across multiple lines.
 - `wrap_long_string_return_type`: Wrap long string return types in parentheses. Restores
   behavior that was regressed in 26.10.0.
+- `keep_comments_on_non_final_items_exploded`: Keep a bracketed construct exploded when
+  an item other than the last one has a comment, so the comment stays with its item
+  instead of moving to the end of the collapsed line and merging with a trailing
+  comment.
 
 (labels/remove-redundant-top-level-parentheses)=
 
