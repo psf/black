@@ -17,6 +17,7 @@ from black.brackets import (
     COMPARATOR_PRIORITY,
     DOT_PRIORITY,
     LOGIC_PRIORITY,
+    MATH_PRIORITIES,
     STRING_PRIORITY,
     get_leaves_inside_matching_brackets,
     max_delimiter_priority,
@@ -1972,28 +1973,48 @@ def _has_comment_between_trailers(line: Line) -> bool:
 MIGRATE_COMMENT_DELIMITERS = {STRING_PRIORITY, COMMA_PRIORITY}
 
 
-def _can_defer_lone_comparator_to_rhs(line: Line, rhs: RHSResult, mode: Mode) -> bool:
-    """Return True if the lone comparator on `line` can defer to right_hand_split.
+_MATH_DEFER_PRIORITIES: Final = frozenset(MATH_PRIORITIES.values())
+
+
+def _is_rhs_call(rhs: RHSResult) -> bool:
+    return (
+        rhs.opening_bracket.type == token.LPAR
+        and rhs.opening_bracket.parent is not None
+        and rhs.opening_bracket.parent.type == syms.trailer
+    )
+
+
+def _can_defer_lone_delimiter_to_rhs(
+    line: Line, rhs: RHSResult, mode: Mode, delimiter_priority: int
+) -> bool:
+    """Return True if a lone comparator or binary op can defer to right_hand_split.
 
     Caller has already established exactly one delimiter at
-    `COMPARATOR_PRIORITY`. We defer only when:
+    `delimiter_priority`. We defer only when:
 
-    - the LHS up to the comparator has no opening brackets, so the existing
-      "break before the comparator" wouldn't produce a balanced two-sided
+    - the LHS up to the delimiter has no opening brackets, so the existing
+      "break before the delimiter" wouldn't produce a balanced two-sided
       split anyway, and
+    - for math operators under `hug_binary_op_calls`, the RHS bracket is a
+      function call whose head has no magic trailing comma, and
     - `right_hand_split` would produce a head that fits in the line length,
-      so we don't strand `if t` on its own line just to push it back onto an
-      overflowing single line when the RHS bracket can't be exploded
-      usefully (e.g. an empty `decode()` paren).
+      so we don't strand a short left operand on its own line just to push it
+      back onto an overflowing single line when the RHS bracket can't be
+      exploded usefully (e.g. an empty `decode()` paren).
     """
-    past_comparator = False
+    if delimiter_priority != COMPARATOR_PRIORITY and (
+        not _is_rhs_call(rhs) or rhs.head.contains_magic_trailing_comma()
+    ):
+        return False
+
+    past_delimiter = False
     for leaf in line.leaves:
-        if leaf.type in OPENING_BRACKETS and not past_comparator:
+        if leaf.type in OPENING_BRACKETS and not past_delimiter:
             return False
-        if not past_comparator and (
-            line.bracket_tracker.delimiters.get(id(leaf)) == COMPARATOR_PRIORITY
+        if not past_delimiter and (
+            line.bracket_tracker.delimiters.get(id(leaf)) == delimiter_priority
         ):
-            past_comparator = True
+            past_delimiter = True
     return is_line_short_enough(rhs.head, mode=mode)
 
 
@@ -2126,12 +2147,15 @@ def delimiter_split(
                             *comments.pop(id(leaf), []),
                         ]
 
+    defer_lone_op = bt.delimiter_count_with_priority(delimiter_priority) == 1 and (
+        (Preview.hug_comparator in mode and delimiter_priority == COMPARATOR_PRIORITY)
+        or (
+            Preview.hug_binary_op_calls in mode
+            and delimiter_priority in _MATH_DEFER_PRIORITIES
+        )
+    )
     rhs: RHSResult | None = None
-    if (
-        Preview.hug_comparator in mode
-        and delimiter_priority == COMPARATOR_PRIORITY
-        and bt.delimiter_count_with_priority(delimiter_priority) == 1
-    ) or Preview.keep_dict_keys_with_operators in mode:
+    if defer_lone_op or Preview.keep_dict_keys_with_operators in mode:
         try:
             rhs = _first_right_hand_split(line)
         except CannotSplit:
@@ -2237,10 +2261,8 @@ def delimiter_split(
         hug_dict_operand
         or (
             rhs is not None
-            and Preview.hug_comparator in mode
-            and delimiter_priority == COMPARATOR_PRIORITY
-            and bt.delimiter_count_with_priority(delimiter_priority) == 1
-            and _can_defer_lone_comparator_to_rhs(line, rhs, mode)
+            and defer_lone_op
+            and _can_defer_lone_delimiter_to_rhs(line, rhs, mode, delimiter_priority)
         )
     ) and any(
         split_line.contains_magic_trailing_comma()

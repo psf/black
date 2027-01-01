@@ -48,6 +48,9 @@ Currently, the following features are included in the preview style:
 - `hug_comparator`: Don't break a comparator (`not in`, `==`, `is`, ...) away from its
   left operand when the right operand is a bracketed expression that has to break
   anyway; let the bracket explode instead. ([see below](labels/hug-comparator))
+- `hug_binary_op_calls`: Don't break a binary operator away from its left operand when
+  the right operand is a function call that has to break anyway.
+  ([see below](labels/hug-binary-op-calls))
 - `parenthesize_tuple_in_yield`: Add parentheses around tuple expressions in `yield`
   statements, and remove redundant parentheses around such `yield` expressions.
   ([see below](labels/parenthesize-tuple-in-yield))
@@ -724,6 +727,39 @@ assert (
     bool is _AnnotationExtractor(
         attr.fields(C).x.converter.__call__
     ).get_return_type()
+)
+```
+
+(labels/hug-binary-op-calls)=
+
+### Keep binary operators next to their left operand before calls
+
+When a single binary operator sits inside another bracketed construct and its right
+operand is a function call that has to break anyway (because of a magic trailing comma
+or line length), Black used to split before the operator and strand a short left operand
+on its own line:
+
+```python
+# Before
+
+f(
+    a
+    / f(
+        x=x,
+    ),
+)
+```
+
+With this feature enabled, Black keeps the operator attached to its left operand and
+lets the call break across lines:
+
+```python
+# After (with --preview)
+
+f(
+    a / f(
+        x=x,
+    ),
 )
 ```
 

@@ -65,6 +65,8 @@
 
 <!-- Changes that affect Black's preview style -->
 
+- Keep binary operators next to their left operand before calls that break (#6113)
+
 - Keep parentheses around single-operator expressions in comprehension `in` clauses
   under `wrap_comprehension_in` instead of exploding an operand (#5856)
 - Fix comments being removed from a dict value in redundant parentheses when the key
