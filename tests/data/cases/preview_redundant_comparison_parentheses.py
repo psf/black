@@ -117,6 +117,68 @@ is_missing = offloadable_content_blocks(result=tool_result, store=FileSystemStor
     None
 )
 
+# Regression test for https://github.com/psf/black/issues/5987
+if self.exception_formatter is (
+    default_exception_formatter
+) or self.exception_formatter is (
+    default_monochrome_exception_formatter
+):
+    pass
+assert (
+    very_long_first_operand_identifier_foo_bar_baz
+) == (
+    very_long_second_operand_identifier_qux_quux_corge
+)
+
+# Concatenated strings in comparisons (short and long)
+assert (
+    "foo"
+    "bar"
+) == x
+if (
+    "aaaaaaaaaaaaaaaaaaaaaaa"
+    "bbbbbbbbbbbbbbbbbbbbbbb"
+) == x or (
+    "ccccccccccccccccccccccc"
+    "ddddddddddddddddddddddd"
+) == y:
+    pass
+assert (
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+) == x
+
+# Preserve multiline parens that would split unsplit calls or introduce short lines
+def _keep_parens_to_avoid_splits() -> None:
+    assert (node.copy(with_value=new_value) == node) is (
+        choice_equal(new_value, node.value)
+    )
+    if base is object:
+        if True:
+            assert Foo not in (
+                instrumentation._instrumentation_factory._state_finders
+            )
+            assert Foo not in (
+                long_instrumentation_prefix._instrumentation_factory._state_finders
+            )
+    assert resp.status == (
+        "400 Start filename for {!r} with {!r}.".format(
+            project.name,
+            project.normalized_name.replace("-", "_"),
+        )
+    )
+    assert (pytester.path / "out.bin").read_bytes() == (
+        b"first|\xef\xbb\xbfliteral|"
+    )
+    if ("aaaaaaaaaaaaaa"
+     "bbbbbbbbbbbbbb") <= (
+        "aaaaaaaaaaaaaaaaaaaaaaa"
+        "bbbbbbbbbbbbbbbbbbbbbbb"
+    ) and x == (
+        other
+    ):
+        pass
+
 # output
 
 # Issue #2581 exact repro
@@ -238,3 +300,47 @@ is_missing = (
     offloadable_content_blocks(result=tool_result, store=FileSystemStore(root=tmp))
     is None
 )
+
+# Regression test for https://github.com/psf/black/issues/5987
+if (
+    self.exception_formatter is default_exception_formatter
+    or self.exception_formatter is default_monochrome_exception_formatter
+):
+    pass
+assert very_long_first_operand_identifier_foo_bar_baz == (
+    very_long_second_operand_identifier_qux_quux_corge
+)
+
+# Concatenated strings in comparisons (short and long)
+assert "foo" "bar" == x
+if (
+    "aaaaaaaaaaaaaaaaaaaaaaa" "bbbbbbbbbbbbbbbbbbbbbbb" == x
+    or "ccccccccccccccccccccccc" "ddddddddddddddddddddddd" == y
+):
+    pass
+assert (
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+) == x
+
+
+# Preserve multiline parens that would split unsplit calls or introduce short lines
+def _keep_parens_to_avoid_splits() -> None:
+    assert (node.copy(with_value=new_value) == node) is (
+        choice_equal(new_value, node.value)
+    )
+    if base is object:
+        if True:
+            assert Foo not in instrumentation._instrumentation_factory._state_finders
+            assert Foo not in (
+                long_instrumentation_prefix._instrumentation_factory._state_finders
+            )
+    assert resp.status == "400 Start filename for {!r} with {!r}.".format(
+        project.name,
+        project.normalized_name.replace("-", "_"),
+    )
+    assert (pytester.path / "out.bin").read_bytes() == b"first|\xef\xbb\xbfliteral|"
+    if ("aaaaaaaaaaaaaa" "bbbbbbbbbbbbbb") <= (
+        "aaaaaaaaaaaaaaaaaaaaaaa" "bbbbbbbbbbbbbbbbbbbbbbb"
+    ) and x == other:
+        pass

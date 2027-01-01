@@ -231,7 +231,12 @@ class LineGenerator(Visitor[Line]):
 
     def visit_comparison(self, node: Node) -> Iterator[Line]:
         if Preview.remove_redundant_comparison_parentheses in self.mode:
-            _normalize_comparison_operands(node, mode=self.mode, features=self.features)
+            _normalize_comparison_operands(
+                node,
+                mode=self.mode,
+                features=self.features,
+                depth=self.current_line.depth,
+            )
         yield from self.visit_default(node)
 
     def visit_INDENT(self, node: Leaf) -> Iterator[Line]:
@@ -2729,28 +2734,127 @@ def _is_disallowed_comparison_operand(node: LN) -> bool:
     )
 
 
+def _comparison_fits_until_first_split(
+    node: Node,
+    stripped_indices: set[int],
+    depth: int,
+    line_overhead: int,
+    line_length: int,
+) -> bool:
+    """Return True if the comparison fits on one line up to its first inner split."""
+    buf: list[str] = []
+    for idx, child in enumerate(node.children):
+        if (
+            idx in stripped_indices
+            and isinstance(child, Node)
+            and len(child.children) >= 3
+        ):
+            middle = child.children[1]
+            is_str_concat = max_delimiter_priority_in_atom(child) == STRING_PRIORITY
+            operand_parts: list[str] = []
+            for leaf_i, leaf in enumerate(middle.leaves()):
+                if leaf_i > 0 and "\n" in leaf.prefix and not is_str_concat:
+                    if idx > 0:
+                        buf.append(" ")
+                    buf.append("".join(operand_parts))
+                    return (
+                        depth * 4 + line_overhead + len("".join(buf))
+                    ) <= line_length
+                pref = (
+                    " "
+                    if (leaf_i > 0 and ("\n" in leaf.prefix or " " in leaf.prefix))
+                    else ""
+                )
+                operand_parts.append(pref + leaf.value)
+            joined = "".join(operand_parts)
+            text = " ".join(joined.split()) if is_str_concat else joined
+        else:
+            text = " ".join(str(child).split())
+        if idx > 0:
+            buf.append(" ")
+        buf.append(text)
+    return (depth * 4 + line_overhead + len("".join(buf))) <= line_length
+
+
+def _estimate_comparison_line_overhead(node: Node) -> tuple[int, int]:
+    """Estimate surrounding statement width and extra indent for a comparison."""
+    parent = node.parent
+    while parent is not None:
+        if parent.type in (syms.or_test, syms.and_test):
+            # Inside a boolean chain, each split branch is indented by +1 with `or `/`:`
+            return 4, 1
+        if parent.type == syms.assert_stmt:
+            trailing = sum(len(" ".join(str(c).split())) for c in parent.children[2:])
+            return len("assert ") + (trailing + 1 if trailing else 0), 0
+        if parent.type == syms.return_stmt:
+            return len("return "), 0
+        if parent.type == syms.if_stmt:
+            return len("elif "), 0
+        if parent.type == syms.while_stmt:
+            return len("while "), 0
+        if parent.type == syms.expr_stmt:
+            eq_idx = next(
+                (
+                    i
+                    for i, child in enumerate(parent.children)
+                    if isinstance(child, Leaf) and child.type == token.EQUAL
+                ),
+                -1,
+            )
+            if eq_idx >= 0:
+                lhs = " ".join(str(c) for c in parent.children[: eq_idx + 1])
+                return len(" ".join(lhs.split())) + 1, 0
+            return 0, 0
+        parent = parent.parent
+    return 0, 0
+
+
+def _unwrap_comparison_operand(
+    operand: LN, node: Node, mode: Mode, features: Collection[Feature]
+) -> None:
+    maybe_make_parens_invisible_in_atom(
+        operand, parent=node, mode=mode, features=features
+    )
+    if (
+        isinstance(operand, Node)
+        and is_atom_with_invisible_parens(operand)
+        and not any("#" in leaf.prefix for leaf in operand.leaves())
+    ):
+        # Drop the now invisible parens so the operand splits the same way
+        # as one written without parentheses.
+        middle = operand.children[1]
+        middle.prefix = operand.prefix
+        operand.replace(middle)
+
+
 def _normalize_comparison_operands(
-    node: Node, mode: Mode, features: Collection[Feature]
+    node: Node, mode: Mode, features: Collection[Feature], depth: int = 0
 ) -> None:
     """Remove redundant parentheses around operands in a comparison expression."""
+    deferred: list[int] = []
     for i in range(0, len(node.children), 2):
         operand = node.children[i]
-        if operand.type == syms.atom and not _is_atom_multiline(
+        if operand.type != syms.atom:
+            continue
+        is_str_concat = max_delimiter_priority_in_atom(operand) == STRING_PRIORITY
+        if not is_str_concat and not _is_atom_multiline(
             operand, ignore_trailing_comments=True
         ):
-            maybe_make_parens_invisible_in_atom(
-                operand, parent=node, mode=mode, features=features
-            )
-            if is_atom_with_invisible_parens(operand) and not any(
-                "#" in leaf.prefix for leaf in operand.leaves()
-            ):
-                # Drop the now invisible parens so the operand splits the same way
-                # as one written without parentheses. Otherwise the next pass, which
-                # no longer sees them, can split it differently: parens kept for
-                # being multiline are joined onto one line and only removed then.
-                middle = operand.children[1]
-                middle.prefix = operand.prefix
-                operand.replace(middle)
+            _unwrap_comparison_operand(operand, node, mode, features)
+        elif not any("#" in leaf.prefix for leaf in operand.leaves()):
+            deferred.append(i)
+
+    if deferred:
+        overhead, extra_depth = _estimate_comparison_line_overhead(node)
+        if _comparison_fits_until_first_split(
+            node,
+            set(deferred),
+            depth + extra_depth,
+            overhead,
+            mode.line_length,
+        ):
+            for i in deferred:
+                _unwrap_comparison_operand(node.children[i], node, mode, features)
 
 
 def normalize_invisible_parens(
