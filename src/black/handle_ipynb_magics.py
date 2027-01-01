@@ -203,7 +203,8 @@ def mask_cell(src: str) -> tuple[str, list[Replacement]]:
     transformer_manager = TransformerManager()
     # A side effect of the following transformation is that it also removes any
     # empty lines at the beginning of the cell.
-    transformed = transformer_manager.transform_cell(src)
+    # Older IPython versions include the CR in the magic's arguments.
+    transformed = transformer_manager.transform_cell(src.replace("\r\n", "\n"))
     transformed, cell_magic_replacements = replace_cell_magics(transformed)
     replacements += cell_magic_replacements
     transformed = transformer_manager.transform_cell(transformed)
@@ -216,10 +217,9 @@ def mask_cell(src: str) -> tuple[str, list[Replacement]]:
         # Multi-line magic, or IPython syntax that wouldn't be put back as written,
         # e.g. `obj?` would become `?obj` and `>>>` prompts would be removed.
         raise NothingChanged
-    # Black infers line endings from the first line, which IPython can
-    # replace with an LF-terminated call when a cell starts with a magic.
-    if src.partition("\n")[0].endswith("\r"):
-        transformed = transformed.replace("\r\n", "\n").replace("\n", "\r\n")
+    # Keep the original first line ending for Black's newline detection.
+    if re.match(r"[^\r\n]*\r\n", src):
+        transformed = transformed.replace("\n", "\r\n")
     return transformed, replacements
 
 

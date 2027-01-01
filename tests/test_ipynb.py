@@ -398,10 +398,19 @@ def test_cell_crlf_has_no_trailing_carriage_return(src: str, expected: str) -> N
     assert result == expected
 
 
-@pytest.mark.parametrize("magic", ["%%time", "%matplotlib inline", "!pwd"])
-def test_cell_starting_with_magic_preserves_crlf(magic: str) -> None:
-    src = f"{magic}\r\nx=1\r\nprint(x);"
-    expected = f"{magic}\r\nx = 1\r\nprint(x);"
+@pytest.mark.parametrize(
+    "magic, first, second",
+    [
+        ("%%time", "\r\n", "\r\n"),
+        ("%matplotlib inline", "\r\n", "\r\n"),
+        ("!pwd", "\r\n", "\r\n"),
+        ("%%time", "\r\n", "\n"),
+        ("%%time", "\n", "\r\n"),
+    ],
+)
+def test_magic_cell_uses_first_line_ending(magic: str, first: str, second: str) -> None:
+    src = f"{magic}{first}x=1{second}print(x);"
+    expected = f"{magic}{first}x = 1{first}print(x);"
     assert format_cell(src, fast=False, mode=JUPYTER_MODE) == expected
     with pytest.raises(NothingChanged):
         format_cell(expected, fast=False, mode=JUPYTER_MODE)
