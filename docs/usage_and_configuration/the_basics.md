@@ -159,7 +159,7 @@ Enable potentially disruptive style changes that we expect to add to Black's mai
 functionality in the next major release. Use this if you want a taste of what next
 year's style will look like.
 
-Read more about [our preview style](labels/preview-style).
+Read more about [our preview style](../the_black_code_style/future_style.md).
 
 There is no guarantee on the code style produced by this flag across releases.
 
@@ -618,13 +618,13 @@ extend-exclude = '''
 </details>
 
 <details>
-<summary>More complete <code>pyproject.toml</code> template</summary>
+<summary>More complete <code>pyproject.toml</code> example</summary>
 
 ```toml
 [tool.black]
 line-length = 88
 target-version = ["py311"]
-required-version = "26"
+required-version = "27"
 include = '\.pyi?$'
 
 # Formatting behavior

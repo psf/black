@@ -9,10 +9,21 @@
 
 <!-- Include any especially major or disruptive changes here -->
 
+Introduces the 2027 stable style (#5790), stabilizing the following changes:
+
+- Nothing yet
+
+The following changes were not in any previous stable release:
+
+- Bump build dependency `wcwidth` to `0.9.6` with improved string length data, including
+  Unicode 18 support (#5737)
+
 ### Stable style
 
 <!-- Changes that affect Black's stable style -->
 
+- Don't add trailing whitespace when standardizing a type comment with no value, such as
+  `#type:` (#5911)
 - Preserve the JSON indentation of Jupyter notebooks when formatting a cell (#6026)
 - Skip Jupyter code cells containing a lone surrogate instead of failing to format the
   rest of the notebook (#6045)
@@ -22,6 +33,8 @@
   `# fmt: on` blocks contain form feeds or other non-newline separators (#5917)
 - Fix crash on a docstring line that ends with a form feed, a vertical tab or a Unicode
   line separator (#5840)
+- Fix the closing quotes of docstrings containing `>>>` no longer being aligned, and
+  trailing whitespace on blank lines in them being kept (#6046)
 - Skip Jupyter notebooks whose `kernelspec` declares a non-Python language when the
   optional `language_info` metadata is missing (#5832)
 - Fix quote normalization escaping quotes inside f-string and t-string replacement
@@ -122,6 +135,8 @@
 
 <!-- Changes to how Black can be configured -->
 
+- BREAKING CHANGE: Strictly follow PEP 440 for target version inference from
+  `requires-python`, affecting specifiers such as `>3.7`, `~=3.3.0`, and `!=3.3` (#5269)
 - Fix stale notebook cache results when switching from a comma-separated cell magic name
   to separate `--python-cell-magics` options (#6020)
 - Reject the `src` key in `pyproject.toml`, which could otherwise select files to
@@ -248,6 +263,9 @@
 
 <!-- Changes to Blackd -->
 
+- BREAKING CHANGE: `BlackDClient` now defaults to `http://localhost:45484`, the default
+  port of the `blackd` server itself, instead of `http://localhost:9090` which `blackd`
+  only listens on when it is passed `--bind-port 9090` (#5576)
 - Fix `blackd` returning HTTP 400 for valid UTF-8 source with a byte order mark (#5999)
 - Reject non-positive `blackd-format --line-length` values before sending requests
   (#5900)
