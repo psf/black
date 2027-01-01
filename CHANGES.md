@@ -20,7 +20,7 @@
   of an emoji in a cell output (#5918)
 - Fix crash on a `with` statement whose opening bracket has a `# fmt: skip` and a
   context manager with an `as` clause, such as `with (  # fmt: skip` ... `) as b:`
-  (#5863)
+  (#6108)
 - Fix crashes and misformatting when docstrings or comment-only `# fmt: off` /
   `# fmt: on` blocks contain form feeds or other non-newline separators (#5917)
 - Fix crash on a docstring line that ends with a form feed, a vertical tab or a Unicode
