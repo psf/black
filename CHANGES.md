@@ -60,6 +60,8 @@
   comments on the same line before consecutive brackets, such as `f(a)(b)` (#6063)
 - Fix crash on a multiline string in a dictionary or slice in a return annotation, such
   as `-> Annotated[Item, Body({}, example={"a": """` ... `"""})]` (#6075)
+- Fix crash on a comment inside redundant parentheses that are followed by a type
+  comment, such as `x = (f(a)  # comment` followed by `)  # type: int` (#6076)
 
 ### Preview style
 
