@@ -7,7 +7,7 @@ from typing import Final, Generic, Literal, TypeGuard, TypeVar, Union
 
 from mypy_extensions import mypyc_attr
 
-from black.mode import Mode
+from black.mode import Mode, Preview
 from black.strings import get_string_prefix, has_triple_quotes
 from blib2to3 import pygram
 from blib2to3.pgen2 import token
@@ -94,6 +94,7 @@ TEST_DESCENDANTS: Final = {
     syms.comparison,
     syms.star_expr,
     syms.subscript_star,
+    syms.gexp_star,
     syms.expr,
     syms.xor_expr,
     syms.and_expr,
@@ -253,6 +254,11 @@ def whitespace(leaf: Leaf, *, complex_subscript: bool, mode: Mode) -> str:
             if is_vararg(prevp, within=VARARGS_PARENTS | UNPACKING_PARENTS):
                 return NO
 
+            if Preview.remove_redundant_unpacking_parentheses in mode and is_vararg(
+                prevp, within={syms.exprlist}
+            ):
+                return NO
+
         elif prevp.type == token.COLON:
             if prevp.parent and prevp.parent.type in {syms.subscript, syms.sliceop}:
                 return SPACE if complex_subscript else NO
@@ -377,7 +383,7 @@ def whitespace(leaf: Leaf, *, complex_subscript: bool, mode: Mode) -> str:
         if prev and prev.type == token.DOUBLESTAR:
             return NO
 
-    elif p.type in {syms.factor, syms.star_expr, syms.subscript_star}:
+    elif p.type in {syms.factor, syms.star_expr, syms.subscript_star, syms.gexp_star}:
         # unary ops
         if not prev:
             prevp = preceding_leaf(p)
@@ -691,7 +697,9 @@ def is_tuple_containing_star(node: LN) -> bool:
     if gexp is None or gexp.type != syms.testlist_gexp:
         return False
 
-    return any(child.type == syms.star_expr for child in gexp.children)
+    return any(
+        child.type in {syms.star_expr, syms.gexp_star} for child in gexp.children
+    )
 
 
 def is_generator(node: LN) -> bool:
@@ -844,7 +852,7 @@ def is_vararg(leaf: Leaf, within: set[NodeType]) -> bool:
         return False
 
     p = leaf.parent
-    if p.type in {syms.star_expr, syms.subscript_star}:
+    if p.type in {syms.star_expr, syms.subscript_star, syms.gexp_star}:
         # Star expressions are also used as assignment targets in extended
         # iterable unpacking (PEP 3132).  See what its parent is instead.
         if not p.parent:

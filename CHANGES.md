@@ -13,6 +13,9 @@
 
 <!-- Changes that affect Black's stable style -->
 
+- Preserve the JSON indentation of Jupyter notebooks when formatting a cell (#6026)
+- Skip Jupyter code cells containing a lone surrogate instead of failing to format the
+  rest of the notebook (#6045)
 - Fix a crash that emptied a Jupyter notebook containing a lone surrogate, such as half
   of an emoji in a cell output (#5918)
 - Fix crashes and misformatting when docstrings or comment-only `# fmt: off` /
@@ -31,10 +34,32 @@
   parenthesized target, such as `((obj).attr): int = 5` and `((obj)[0]): int` (#5813)
 - Skip Jupyter notebook cells with a non-Python cell magic below a Python one, such as
   `%%bash` below `%%time`, instead of formatting their body as Python (#5930)
+- Fix crash when removing redundant parentheses would put multiple `# type: ignore`
+  comments on the same line (#5943)
 - Fix crash on a starred tuple target in nested parentheses that are split over lines,
   such as `((first,` ... `*rest)) = a` (#5971)
 - Fix crash on an awaited expression with several redundant parentheses, such as
   `await (((a).b)())` (#5972)
+- Fix a crash when a Jupyter cell contains more than 16 four-character IPython magics
+  such as `%pwd` (#5992)
+- Fix crash on `await (1).real`, where removing the parentheses produced invalid code
+  (#5849)
+- Fix crash with `--skip-magic-trailing-comma` on long assignments such as
+  `a, b = await (c)`, and don't explode the target if splitting after `await` is enough
+  (#6009, #6058, #6062)
+- Fix crash on comments inside a bracketed comprehension target, or after a `lambda` in
+  a collection, caused by adding a trailing comma in the middle of an element (#5977)
+- Fix crash with `--skip-magic-trailing-comma` on a comment before the only item of a
+  list or set, when the item is in redundant parentheses and has a trailing comma
+  (#5996, #6061)
+- Fix crash when consecutive brackets or an operator and its operand are both followed
+  by a `# type: ignore` comment (#5951)
+- Fix crash on a long comment inside redundant parentheses around an assignment target,
+  such as `(a  # comment` followed by `) = call(b)` (#6051)
+- Fix crash when removing redundant parentheses would put multiple `# type: ignore`
+  comments on the same line before consecutive brackets, such as `f(a)(b)` (#6063)
+- Fix crash on a multiline string in a dictionary or slice in a return annotation, such
+  as `-> Annotated[Item, Body({}, example={"a": """` ... `"""})]` (#6075)
 
 ### Preview style
 
@@ -62,17 +87,17 @@
 - Fix crash on a chained assignment whose value is a list in redundant parentheses
   followed by a trailer, when a comment makes the first line too long (#5939)
 - Keep trailers on the closing line of brackets with a magic trailing comma when the
-  line ends with a comment, such as `)[0]  # comment` (#5976)
+  line ends with a comment, such as `)[0]  # comment` (#5976, #5985)
 - Keep parentheses around tuples as-written (#5946, #5980)
 - Fix an unstable formatting error when splitting a raw string argument in a long call
   when using the unstable `string_processing` feature (#5922)
 - Don't unwrap names that could trigger automagics or autocalls in Jupyter notebooks
-  (#5961)
+  (#5961, #6018)
 - Don't hug comparators if they already fit on one line (#5839)
 - Fix crash and extra spaces inside f-strings in a `case` guard, such as
   `case x if f"{x + 1}" in y:` (#5956)
 - Keep commented expressions expanded if the comment is between operands, and move
-  trailing operators to after the comment (#5962)
+  trailing operators to after the comment (#5962, #5986)
 - Fix crash when splitting a long raw string that contains `\N`, such as
   `r"C:\New folder"`, when using the unstable `string_processing` feature (#5959)
 - Keep parentheses around an implicitly concatenated string that is the only element of
@@ -81,18 +106,28 @@
   `simplify_power_operator_hugging` feature obsolete (#5945)
 - Don't explode a dictionary next to an operator, such as in `text % {...}`, if it
   already fits on one line (#5978)
-- Preserve call parentheses around a single string argument when the callee is a literal
-  or ellipsis, such as `f"{a}"("b")`, `t"{a=}"("y")`, `1j("a")`, or `...("a")`, under
-  `string_processing` (#5973)
+- Fix crash on a starred `for` target in redundant parentheses that contain a comment,
+  and remove the space after the `*` in targets such as `for x, *(y, z) in rows:`
+  (#6007)
+- Fix crash on a dictionary value over several lines whose last line ends with a comma
+  and `# fmt: skip` (#5994)
+- Fix crash with `--skip-magic-trailing-comma` on a comment before a long generator in
+  parentheses that is the only argument of a call and has a trailing comma (#5996)
+- Preserve call parentheses around a single string argument under `string_processing`,
+  such as `f"{a}"("b")`, `t"{a=}"("y")`, `1j("a")`, or `...("a")` (#5973)
 
 ### Configuration
 
 <!-- Changes to how Black can be configured -->
 
+- Fix stale notebook cache results when switching from a comma-separated cell magic name
+  to separate `--python-cell-magics` options (#6020)
+- Reject the `src` key in `pyproject.toml`, which could otherwise select files to
+  format, including files outside the project (#6021)
 - Remove preview features from the `--enable-unstable-feature` help text and JSON
   schema, while still silently allowing them as no-ops on the CLI (#5818)
 - Add `--show-files` to print the files Black would format, after applying the inclusion
-  and exclusion rules, without formatting them (#5714)
+  and exclusion rules, without formatting them (#5714, #6035)
 - Fix `--force-exclude` not excluding a directory passed explicitly on the command line
   when the pattern matches only the directory, like `^/generated/$` (#5833)
 - Add `--ignore-fmt-comments` option (#5822, #5938)
@@ -105,6 +140,10 @@
   (#5903)
 - Fall back to the default cache directory when `BLACK_CACHE_DIR` is set to an empty
   string (#5936)
+- Ignore an empty `BLACK_NUM_WORKERS` environment variable and fall back to the default
+  worker count (#6011)
+- Preserve an LF first line with `--skip-source-first-line` when the rest of the file
+  uses CRLF (#6002)
 - Honor `--skip-source-first-line` when formatting a string with `--code` (#5914, #5937)
 - Fix `--skip-source-first-line` making Jupyter notebooks fail to parse, by ignoring the
   option for notebooks (#5954)
@@ -112,8 +151,20 @@
   (#5929)
 - Read `pyproject.toml` on each `parse_pyproject_toml` call, so that a long-running
   process such as the Vim plugin sees edits (#5935)
+- Fix `--check` skipping a Python file after caching it through a symlink with a
+  different suffix, such as `.pyi` (#5998)
+- Fix later runs, also with `--check`, skipping a file that was edited while Black was
+  running, and fix a crash if a file was deleted in the meantime (#6054)
 - Skip invalid `.gitignore` files when formatting explicit files or standard input, or
   when using `--exclude` (#5963)
+- Format a file only once when it is passed by relative path as well as through a
+  directory, as in `black . example.py` (#6016)
+- Fix `--skip-source-first-line` and blackd's `X-Skip-Source-First-Line` skipping the
+  entire input when lines end in a bare carriage return (#5983)
+- Fix Black and `blackd-format` failing to read an encoding declaration in files that
+  use bare carriage returns as line endings (#6033)
+- Reject non-string values for `include`, `exclude`, `extend-exclude`, and
+  `force-exclude` in `pyproject.toml` before converting them to strings (#6029)
 
 ### Packaging
 
@@ -127,22 +178,30 @@
   `x += *a, b` (#5844)
 - Fix parsing of `match` and `case` lines that use another soft keyword as a name after
   a colon, such as `match (a, {"kind": type(a)}):` (#5957)
+- Fix parsing of unpacking in generator expressions and dict comprehensions when the
+  unpacked expression uses `or`, `and`, `not`, `if`, comparisons or `lambda`, such as
+  `(*a or b for a in c)` and `{**a or b for a in c}` (PEP 798) (#6049)
 
 ### Performance
 
 <!-- Changes that improve Black's performance. -->
 
+- Reduce memory use in the AST safety check by sharing repeated labels and indentation
+  (#6056)
 - Clean up temporary cache file when `Cache.write` fails with `OSError` (#5970)
 - Speed up splitting long lines, especially deeply nested collections such as large
   dictionary literals (#5859)
 - Make the AST safety check faster: collect its lines in one list (#5892)
 - Speed up formatting changed Python files in safe mode by avoiding a redundant
   stability check when formatting has already converged (#5753)
+- Speed up parsing files that frequently use `match` and `case` (#6034)
 
 ### Output
 
 <!-- Changes to Black's terminal output and error messages -->
 
+- Show how to install `black[jupyter]` when `--ipynb` needs a missing dependency while
+  formatting a code cell (#6006)
 - Report the original line number in parse errors with `--skip-source-first-line`
   (#5895)
 - Show only changed code cells in `--diff` when reading a Jupyter notebook from standard
@@ -156,13 +215,32 @@
 - Report a configuration error if `project.requires-python` is not a string (#5820)
 - Don't print `SyntaxWarning`s, such as for invalid escape sequences, when formatting
   Jupyter notebooks (#5915)
+- Explain why a JSON file that isn't a version 4 Jupyter notebook, such as a version 3
+  notebook, can't be formatted, instead of only reporting `'cells'` (#5982)
+- Reject notebook code cells with a JSON object as their source instead of formatting
+  only its keys and losing its values (#6068)
 - Fix `--diff` output that `patch` and `git apply` reject for files that start with a
   UTF-8 byte order mark, also in `blackd-format` (#5981)
+- Fix `--diff --color` showing changed lines starting with `--` or `++` in bold as file
+  headers instead of coloring them as deletions or additions (#6028)
+- Fix a crash when `black -` reads from a text-only stream such as `io.StringIO` (#6030)
+- Allow `--diff --workers 1` to format multiple files when `TMPDIR` is too long for a
+  Unix domain socket (#6010)
+- Point the caret in parse errors at the unexpected token instead of one character
+  before it (#5988)
+- Preserve non-ASCII file names in `--diff` headers for files with a different encoding,
+  also in `blackd-format` (#5995)
+- Fix `--diff` patches for CRLF files without a final newline and files with mixed LF
+  and CRLF line endings (#6027)
+- Highlight trailing whitespace on added and removed lines with a red background in
+  `--diff --color` output, so a removed line ending in a space is visibly different from
+  the added line without it (#6066)
 
 ### _Blackd_
 
 <!-- Changes to Blackd -->
 
+- Fix `blackd` returning HTTP 400 for valid UTF-8 source with a byte order mark (#5999)
 - Reject non-positive `blackd-format --line-length` values before sending requests
   (#5900)
 - Reject invalid `X-Fast-Or-Safe` header values with HTTP 400 instead of silently
@@ -182,6 +260,10 @@
   invalid JSON (#5934)
 - Report an invalid `blackd-format --url` value, such as a malformed IPv6 literal, as an
   error instead of crashing with a traceback (#5949)
+- Process repeated file paths only once in `blackd-format`, avoiding duplicate diffs and
+  concurrent writes to the same file (#5990)
+- Keep `blackd-format` processing other files when an HTTP error response is cut short
+  (#6038)
 
 ### Integrations
 
@@ -191,11 +273,17 @@
   in parentheses, as written by Poetry, such as `black (>=26.1.0,<27.0.0)` (#5953)
 - Treat a major-only `version` input in the GitHub Action, such as `26`, as `~=26.0`
   instead of `==26`, matching `required-version` in `pyproject.toml` (#5959)
+- Vim plugin: use `g:black_target_version` when `:Black` is run without a
+  `target_version` argument (#5991)
 
 ### Documentation
 
 <!-- Major changes to documentation and policies.
      Small docs changes don't need a changelog entry. -->
+
+- Report security vulnerabilities privately through
+  [GitHub Security Advisories](https://github.com/psf/black/security/advisories/new)
+  instead of Tidelift. (#6032)
 
 ## Version 26.12.0
 

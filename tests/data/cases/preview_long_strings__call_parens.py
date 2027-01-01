@@ -19,6 +19,26 @@ f"{a}"("b" "c")
 foo("a")
 foo(("a"))
 foo(x=("a"))
+x = (
+    f"{a}"
+    # comment
+    ("b")
+)
+x = (
+    1j
+    # comment
+    ("b")
+)
+x = (
+    ...
+    # comment
+    ("b")
+)
+x = (
+    handler
+    # comment
+    ("message")
+)
 
 # output
 "a"("b")
@@ -41,3 +61,23 @@ f"{a}"("bc")
 foo("a")
 foo("a")
 foo(x="a")
+x = (
+    f"{a}"
+    # comment
+    ("b")
+)
+x = (
+    1j
+    # comment
+    ("b")
+)
+x = (
+    ...
+    # comment
+    ("b")
+)
+x = (
+    handler
+    # comment
+    ("message")
+)
