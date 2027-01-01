@@ -76,6 +76,7 @@ from black.nodes import (
     is_tuple,
     is_tuple_containing_star,
     is_tuple_containing_walrus,
+    is_type_comment,
     is_type_ignore_comment,
     is_type_ignore_comment_string,
     is_vararg,
@@ -1583,7 +1584,8 @@ def _prefer_split_rhs_oop_over_rhs(
     Returns whether we should prefer the result from a split omitting optional parens
     (rhs_oop) over the original (rhs).
     """
-    # Omitting the optional parens would merge several `type: ignore`s onto one line.
+    # Omitting the optional parens would merge several `type: ignore`s onto one line, or
+    # put a type comment behind another comment.
     # Contents of the head's brackets don't count, they can still be split. Neither does
     # the tail after its first line, or all of it if these parens are in it.
     if all(leaf is not rhs.opening_bracket for leaf in rhs_oop.tail.leaves):
@@ -1617,10 +1619,14 @@ def _prefer_split_rhs_oop_over_rhs(
                 and leaf.next_sibling.type not in CLOSING_BRACKETS
             ):
                 break
-        if any(
-            _hugging_merges_type_ignores(rhs_oop.head, head_line)
-            for head_line in head_lines
-        ) or _hugging_merges_type_ignores(rhs_oop.tail, first_tail_line):
+        if (
+            any(
+                _hugging_merges_type_ignores(rhs_oop.head, head_line)
+                for head_line in head_lines
+            )
+            or _hugging_merges_type_ignores(rhs_oop.tail, first_tail_line)
+            or _hugging_hides_type_comment(rhs_oop.tail, first_tail_line)
+        ):
             return False
 
     # contains unsplittable type ignore
@@ -1810,6 +1816,16 @@ def _hugging_merges_type_ignores(line: Line, *leaf_groups: Iterable[Leaf]) -> bo
                     if seen > 1:
                         return True
     return False
+
+
+def _hugging_hides_type_comment(line: Line, leaves: Iterable[Leaf]) -> bool:
+    """Return True if joining `leaves` would put a type comment after a comment."""
+    comments = [comment for leaf in leaves for comment in line.comments_after(leaf)]
+    return any(
+        is_type_comment(comment, mode=line.mode)
+        and not is_type_ignore_comment(comment, mode=line.mode)
+        for comment in comments[1:]
+    )
 
 
 def bracket_split_build_line(
@@ -2113,6 +2129,11 @@ def delimiter_split(
                 ):
                     words -= end not in comment_indices
                     end += 1
+
+                # Only one `type: ignore` counts per line, so don't move the operator's
+                # next to the operand's
+                if _hugging_merges_type_ignores(line, leaves[d:end]):
+                    continue
 
                 # Put any comments following the operator before it
                 leaves[start:end] = sorted(

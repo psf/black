@@ -60,6 +60,8 @@
   comments on the same line before consecutive brackets, such as `f(a)(b)` (#6063)
 - Fix crash on a multiline string in a dictionary or slice in a return annotation, such
   as `-> Annotated[Item, Body({}, example={"a": """` ... `"""})]` (#6075)
+- Fix crash on a comment inside redundant parentheses that are followed by a type
+  comment, such as `x = (f(a)  # comment` followed by `)  # type: int` (#6076)
 
 ### Preview style
 
@@ -113,6 +115,8 @@
   and `# fmt: skip` (#5994)
 - Fix crash with `--skip-magic-trailing-comma` on a comment before a long generator in
   parentheses that is the only argument of a call and has a trailing comma (#5996)
+- Fix crash when an operand and the operator after it both have a `# type: ignore`
+  comment and another comment follows on its own line (#6115)
 
 ### Configuration
 
@@ -193,6 +197,8 @@
 - Speed up formatting changed Python files in safe mode by avoiding a redundant
   stability check when formatting has already converged (#5753)
 - Speed up parsing files that frequently use `match` and `case` (#6034)
+- Speed up formatting files that use `match` or `type` statements by no longer parsing
+  them twice with the same grammar when no target version is set (#6116)
 
 ### Output
 
@@ -200,12 +206,16 @@
 
 - Preserve code cell line endings in `--diff` for Jupyter notebooks saved with CRLF line
   endings (#6104)
+- Skip notebook cells without a `cell_type` in `--diff`, just as when formatting the
+  notebook (#6105)
 - Show how to install `black[jupyter]` when `--ipynb` needs a missing dependency while
   formatting a code cell (#6006)
 - Report the original line number in parse errors with `--skip-source-first-line`
   (#5895)
 - Show only changed code cells in `--diff` when reading a Jupyter notebook from standard
   input, just as when reading a notebook file (#5888)
+- Echo the original input when `black -` cannot decode it, so a formatting pipeline does
+  not replace the file with empty output (#6103)
 - Format stdin alongside files in the same command and echo excluded stdin unchanged
   (#5894)
 - Report a configuration error if `project` is not a table when inferring the target
@@ -260,8 +270,8 @@
   invalid JSON (#5934)
 - Report an invalid `blackd-format --url` value, such as a malformed IPv6 literal, as an
   error instead of crashing with a traceback (#5949)
-- Process repeated file paths only once in `blackd-format`, avoiding duplicate diffs and
-  concurrent writes to the same file (#5990)
+- Avoid duplicate diffs and concurrent writes in `blackd-format` when a file is passed
+  more than once, including by both relative and absolute paths (#5990, #6107)
 - Keep `blackd-format` processing other files when an HTTP error response is cut short
   (#6038)
 
