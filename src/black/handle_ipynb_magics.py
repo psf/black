@@ -216,6 +216,10 @@ def mask_cell(src: str) -> tuple[str, list[Replacement]]:
         # Multi-line magic, or IPython syntax that wouldn't be put back as written,
         # e.g. `obj?` would become `?obj` and `>>>` prompts would be removed.
         raise NothingChanged
+    # Black infers line endings from the first line, which IPython can
+    # replace with an LF-terminated call when a cell starts with a magic.
+    if src.partition("\n")[0].endswith("\r"):
+        transformed = transformed.replace("\r\n", "\n").replace("\n", "\r\n")
     return transformed, replacements
 
 
