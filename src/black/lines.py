@@ -86,6 +86,7 @@ class Line:
 
         if leaf.type == token.COLON and self.is_class_paren_empty:
             del self.leaves[-2:]
+
         if self.leaves and not preformatted:
             # Note: at this point leaf.prefix should be empty except for
             # imports, for which we only preserve newlines.
@@ -94,6 +95,7 @@ class Line:
                 complex_subscript=self.is_complex_subscript(leaf),
                 mode=self.mode,
             )
+
         if self.inside_brackets or not preformatted or track_bracket:
             self.bracket_tracker.mark(leaf)
             if self.mode.magic_trailing_comma:
@@ -110,6 +112,7 @@ class Line:
                 and (is_one_tuple(leaf.parent) or is_one_element_subscript(leaf.parent))
             ):
                 self.remove_trailing_comma()
+
         if not self.append_comment(leaf):
             self.leaves.append(leaf)
 
@@ -181,6 +184,7 @@ class Line:
             second_leaf: Leaf | None = self.leaves[1]
         except IndexError:
             second_leaf = None
+
         return (first_leaf.type == token.NAME and first_leaf.value == "def") or (
             first_leaf.type == token.ASYNC
             and second_leaf is not None
@@ -224,7 +228,9 @@ class Line:
             if leaf.type == token.EQUAL:
                 if seen_equal:
                     return True
+
                 seen_equal = True
+
         return False
 
     @property
@@ -232,6 +238,7 @@ class Line:
         """Does this line open a new level of indentation."""
         if len(self.leaves) == 0:
             return False
+
         return self.leaves[-1].type == token.COLON
 
     def is_fmt_pass_converted(
@@ -244,12 +251,14 @@ class Line:
         """
         if len(self.leaves) != 1:
             return False
+
         leaf = self.leaves[0]
         if (
             leaf.type != STANDALONE_COMMENT
             or leaf.fmt_pass_converted_first_leaf is None
         ):
             return False
+
         return first_leaf_matches is None or first_leaf_matches(
             leaf.fmt_pass_converted_first_leaf
         )
@@ -269,15 +278,19 @@ class Line:
         ):
             if leaf_type != token.STRING:
                 continue
+
             leaf_list = list(leaf_group_iterator)
             if len(leaf_list) == 1:
                 continue
+
             if leaf_list[-1] is self.leaves[-1] and any(self.comments.values()):
                 # Joining the line would print its comments after these strings.
                 return True
+
             for leaf in leaf_list:
                 if self.comments_after(leaf):
                     return True
+
         return False
 
     def contains_uncollapsable_type_comments(self) -> bool:
@@ -324,14 +337,17 @@ class Line:
         for leaf in self.leaves:
             if leaf.type in CLOSING_BRACKETS:
                 depth -= 1
+
             if depth == 0:
                 for comment in self.comments_after(leaf):
                     if is_type_ignore_comment(comment, mode=self.mode):
                         count += 1
                         if count > 1:
                             return True
+
             if leaf.type in OPENING_BRACKETS:
                 depth += 1
+
         return False
 
     def contains_unsplittable_type_ignore(self) -> bool:
@@ -399,6 +415,7 @@ class Line:
                 and self._has_magic_trailing_comma(leaf)
             ):
                 return True
+
             previous = leaf
 
         return False
@@ -469,6 +486,7 @@ class Line:
             # the comment belongs to the closing paren, as it was written.
             if len(self.leaves) >= 2:
                 last_leaf = self.leaves[-2]
+
         self.comments.setdefault(id(last_leaf), []).append(comment)
         return True
 
@@ -514,6 +532,7 @@ class Line:
                 n.type in TEST_DESCENDANTS for n in subscript_start.pre_order()
             )
             self._complex_subscript_cache[key] = cached
+
         return cached
 
     def enumerate_with_length(
@@ -559,7 +578,9 @@ class Line:
             prefix = leaf.prefix
             if prefix:
                 parts.append(prefix)
+
             parts.append(leaf.value)
+
         if self.comments:
             comments = list(itertools.chain.from_iterable(self.comments.values()))
             if len(comments) > 1:
@@ -571,8 +592,10 @@ class Line:
                         comment, mode=self.mode
                     )
                 )
+
             for comment in comments:
                 parts.append(str(comment))
+
         parts.append("\n")
         return "".join(parts)
 
@@ -658,13 +681,16 @@ class EmptyLineTracker:
                 if sub.type == syms.funcdef:
                     funcdef = sub
                     break
+
         if not isinstance(funcdef, Node) or funcdef.type != syms.funcdef:
             return None
+
         # Grammar: funcdef = 'def' NAME parameters ':' ...
         # `# fmt: skip` turns the leaves of a one-line definition into a
         # STANDALONE_COMMENT, so there may be no name left to read.
         if len(funcdef.children) < 2 or funcdef.children[1].type != token.NAME:
             return None
+
         name_node = funcdef.children[1]
         assert isinstance(name_node, Leaf)
         return name_node.value
@@ -693,6 +719,7 @@ class EmptyLineTracker:
                 sibling = sibling.prev_sibling if reverse else sibling.next_sibling
             else:
                 return None
+
         return None
 
     @staticmethod
@@ -703,9 +730,12 @@ class EmptyLineTracker:
                 for sub in child.children:
                     if sub.type in (syms.funcdef, syms.async_funcdef):
                         return EmptyLineTracker._get_funcdef_name(sub)
+
                 break
+
             if child.type not in (token.NEWLINE, token.NL, token.INDENT, token.DEDENT):
                 break
+
         return None
 
     @staticmethod
@@ -717,18 +747,25 @@ class EmptyLineTracker:
         for child in if_stmt.children:
             if not isinstance(child, Node):
                 continue
+
             if child.type != syms.suite:
                 continue
+
             if child is exclude_suite:
                 continue
+
             for stmt in child.children:
                 if not isinstance(stmt, Node):
                     continue
+
                 if stmt.type != syms.decorated:
                     continue
+
                 if EmptyLineTracker._decorated_node_has_func_named(stmt, name):
                     return True
+
                 break
+
         return False
 
     @staticmethod
@@ -736,8 +773,10 @@ class EmptyLineTracker:
         """Extract the function name from a line that is a function definition."""
         if not line.is_def or not line.leaves:
             return None
+
         if line.leaves[0].value == "def":
             return line.leaves[1].value
+
         # async def: leaves = ['async', 'def', NAME, ...]
         return line.leaves[2].value
 
@@ -746,6 +785,7 @@ class EmptyLineTracker:
         """Check if a def line is part of a decorated statement."""
         if not line.is_def or not line.leaves:
             return False
+
         return EmptyLineTracker._find_decorated_node(line) is not None
 
     @staticmethod
@@ -753,14 +793,18 @@ class EmptyLineTracker:
         """Walk up from the first leaf of a line to its ``decorated`` node."""
         if not line.leaves:
             return None
+
         node = line.leaves[0].parent
         while node is not None:
             if node.type == syms.decorated:
                 assert isinstance(node, Node)
                 return node
+
             if node.type in (syms.suite, syms.file_input):
                 return None
+
             node = node.parent
+
         return None
 
     @staticmethod
@@ -771,12 +815,15 @@ class EmptyLineTracker:
         """
         if not line.is_decorator:
             return None
+
         decorated = EmptyLineTracker._find_decorated_node(line)
         if decorated is None:
             return None
+
         for child in decorated.children:
             if child.type in (syms.funcdef, syms.async_funcdef):
                 return EmptyLineTracker._get_funcdef_name(child)
+
         return None
 
     @staticmethod
@@ -784,9 +831,11 @@ class EmptyLineTracker:
         """Check if a decorator line decorates a class definition."""
         if not line.is_decorator:
             return False
+
         decorated = EmptyLineTracker._find_decorated_node(line)
         if decorated is None:
             return False
+
         return any(child.type == syms.classdef for child in decorated.children)
 
     @staticmethod
@@ -809,19 +858,25 @@ class EmptyLineTracker:
 
         if sibling is None or not isinstance(sibling, Node):
             return False
+
         if sibling.type == syms.decorated:
             return EmptyLineTracker._decorated_node_has_func_named(sibling, name)
+
         if not include_conditional_blocks or sibling.type != syms.if_stmt:
             return False
+
         for child in sibling.children:
             if not isinstance(child, Node):
                 continue
+
             if child.type != syms.suite:
                 continue
+
             first_decorated_funcname = (
                 EmptyLineTracker._get_suite_first_decorated_funcname(child)
             )
             return first_decorated_funcname == name
+
         return False
 
     def _is_in_current_group(self, current_line: Line) -> bool:
@@ -829,6 +884,7 @@ class EmptyLineTracker:
         prev = self._pyi_previous_decorated_func
         if prev is None:
             return False
+
         cur_name = (
             self._get_decorator_target_name(current_line)
             if current_line.is_decorator
@@ -853,8 +909,10 @@ class EmptyLineTracker:
             if child.type in (syms.funcdef, syms.async_funcdef):
                 name = EmptyLineTracker._get_funcdef_name(child)
                 break
+
         if name is None:
             return False
+
         adjacent = EmptyLineTracker._find_adjacent_decorated(decorated_node)
         return adjacent is not None and EmptyLineTracker._decorated_node_has_func_named(
             adjacent, name
@@ -869,9 +927,11 @@ class EmptyLineTracker:
         """
         if not line.is_decorator:
             return False
+
         decorated_node = EmptyLineTracker._find_decorated_node(line)
         if decorated_node is None or decorated_node.parent is None:
             return False
+
         return EmptyLineTracker._decorated_node_starts_group(decorated_node)
 
     @staticmethod
@@ -884,9 +944,11 @@ class EmptyLineTracker:
         """
         if not line.leaves or line.leaves[-1].type != token.COLON:
             return None
+
         suite = line.leaves[-1].next_sibling
         if suite is None or not isinstance(suite, Node) or suite.type != syms.suite:
             return None
+
         return EmptyLineTracker._get_suite_first_decorated_funcname(suite)
 
     @staticmethod
@@ -903,6 +965,7 @@ class EmptyLineTracker:
         suite = line.leaves[-1].next_sibling
         if suite is None or not isinstance(suite, Node):
             return False
+
         if_stmt = suite.parent
         if if_stmt is None:
             return False
@@ -991,6 +1054,7 @@ class EmptyLineTracker:
                 and (self.semantic_leading_comment is None or before)
             ):
                 self.semantic_leading_comment = block
+
         # `or before` means this decorator already has an empty line before
         elif not current_line.is_decorator or before:
             self.semantic_leading_comment = None
@@ -1046,6 +1110,7 @@ class EmptyLineTracker:
         previous_block = self.previous_block
         if not previous_block:
             return False
+
         if (
             len(previous_block.original_line.leaves) != 1
             or not previous_block.original_line.is_docstring
@@ -1054,15 +1119,18 @@ class EmptyLineTracker:
             or current_line.is_def
         ):
             return False
+
         while previous_block := previous_block.previous_block:
             if not previous_block.original_line.is_comment:
                 return False
+
         return True
 
     def _maybe_empty_lines(self, current_line: Line) -> tuple[int, int]:
         max_allowed = 1
         if current_line.depth == 0:
             max_allowed = 1 if self.mode.is_pyi else 2
+
         overload_groups = (
             self.mode.is_pyi and Preview.pyi_overload_group_blank_lines in self.mode
         )
@@ -1090,6 +1158,7 @@ class EmptyLineTracker:
                 )
             ):
                 before = min(before, max_allowed)
+
             first_leaf.prefix = ""
         else:
             before = 0
@@ -1101,6 +1170,7 @@ class EmptyLineTracker:
         previous_def = None
         while self.previous_defs and self.previous_defs[-1].depth >= depth:
             previous_def = self.previous_defs.pop()
+
         if current_line.is_def or current_line.is_class:
             self.previous_defs.append(current_line)
 
@@ -1111,6 +1181,7 @@ class EmptyLineTracker:
         if current_line.is_docstring:
             if self.previous_line.is_class:
                 return 0, 1
+
             if self.previous_line.opens_block and self.previous_line.is_def:
                 return 0, 0
 
@@ -1229,6 +1300,7 @@ class EmptyLineTracker:
         ):
             if self.previous_line.is_import and self.previous_line.depth == 0:
                 return 2, 0
+
             # Comments right before the class belong to it, as they do for a
             # class Black formats, so the empty lines go before the comments.
             slc = self.semantic_leading_comment
@@ -1269,7 +1341,47 @@ class EmptyLineTracker:
         ):
             return (before or 1), 0
 
+        if (
+            Preview.blank_line_before_dedent in self.mode
+            and previous_def is None
+            and self.previous_line is not None
+            and self.previous_line.depth > depth
+            and not current_line.is_fmt_pass_converted()
+            and not self.previous_line.is_fmt_pass_converted()
+            and current_line.leaves
+            and current_line.leaves[0].value not in (")", "]", "}")
+            and self.previous_line.leaves
+            and self.previous_line.leaves[0].value not in (")", "]", "}")
+            and not self._line_continues_logical_block(current_line)
+        ):
+            # Insert one blank line before an indentation decrease, except
+            # before lines that continue the logical block (else, elif,
+            # except, finally, case). One blank line is used even at module
+            # level. Defs and classes are handled above and keep their own
+            # blank-line rules, so they never reach this check.
+            return 1, 0
+
         return before, 0
+
+    @staticmethod
+    def _line_continues_logical_block(line: Line) -> bool:
+        """Check if a line continues the logical block of the previous line.
+
+        `else`, `elif`, `except` and `finally` continue an if/try/for/while
+        statement, and a `case` clause continues a `match` statement, so no
+        blank line is inserted before them when the indentation decreases.
+        """
+        if not line.leaves:
+            return False
+
+        first = line.leaves[0].value
+        if first in ("else", "elif", "except", "finally"):
+            return True
+
+        # A `case` clause always ends with a colon; a variable or attribute
+        # named `case` does not, so only treat colon-terminated lines as
+        # match cases.
+        return first == "case" and line.leaves[-1].type == token.COLON
 
     def _maybe_empty_lines_for_class_or_def(
         self, current_line: Line, before: int, user_had_newline: bool
@@ -1283,6 +1395,7 @@ class EmptyLineTracker:
             if self.mode.is_pyi and current_line.is_stub_class:
                 # Insert an empty line after a decorated stub class
                 return 0, 1
+
             return 0, 0
 
         if self.previous_line.depth < current_line.depth and (
@@ -1290,6 +1403,7 @@ class EmptyLineTracker:
         ):
             if self.mode.is_pyi:
                 return 0, 0
+
             return 1 if user_had_newline else 0, 0
 
         comment_to_add_newlines: LinesBlock | None = None
@@ -1321,6 +1435,7 @@ class EmptyLineTracker:
                     newlines = 0
                 else:
                     newlines = 1
+
             # Don't inspect only the previous line if it's part of the body of the
             # preceding statement. We always want a blank line after something with a
             # body.
@@ -1396,6 +1511,7 @@ class EmptyLineTracker:
                 )
             ):
                 newlines = 0
+
         if comment_to_add_newlines is not None:
             previous_block = comment_to_add_newlines.previous_block
             if previous_block is not None:
@@ -1403,6 +1519,7 @@ class EmptyLineTracker:
                     max(comment_to_add_newlines.before, newlines) - previous_block.after
                 )
                 newlines = 0
+
         return newlines, 0
 
 
@@ -1447,6 +1564,7 @@ def append_leaves(
             index = search_start.get(id(parent), 0)
             while index < len(children) and children[index] is not old_leaf:
                 index += 1
+
             if index < len(children):
                 # set_child swaps the child in place (the old one keeps the same
                 # position), so the next sibling to replace is always further on.
@@ -1456,6 +1574,7 @@ def append_leaves(
                 # The resume hint missed (unexpected ordering); fall back to the
                 # full scan so behaviour is unchanged.
                 replace_child(old_leaf, new_leaf)
+
         new_line.append(new_leaf, preformatted=preformatted)
 
         for comment_leaf in old_line.comments_after(old_leaf):
@@ -1473,6 +1592,7 @@ def is_line_short_enough(line: Line, *, mode: Mode, line_str: str = "") -> bool:
 
     if line.contains_standalone_comments():
         return False
+
     if "\n" not in line_str:
         # No multiline strings (MLS) present
         return str_width(line_str) <= mode.line_length
@@ -1504,6 +1624,7 @@ def is_line_short_enough(line: Line, *, mode: Mode, line_str: str = "") -> bool:
                 commas.append(0)
             elif leaf.bracket_depth + 1 < len(commas):
                 had_comma = commas.pop()
+
             if (
                 had_comma is not None
                 and multiline_string is not None
@@ -1527,7 +1648,9 @@ def is_line_short_enough(line: Line, *, mode: Mode, line_str: str = "") -> bool:
                 # by more than one from a leaf to the next
                 while leaf.bracket_depth >= len(commas):
                     commas.append(0)
+
                 commas[leaf.bracket_depth] += 1
+
         if max_level_to_update != math.inf:
             max_level_to_update = min(max_level_to_update, leaf.bracket_depth)
 
@@ -1542,9 +1665,11 @@ def is_line_short_enough(line: Line, *, mode: Mode, line_str: str = "") -> bool:
             ):
                 # Keep ternary and dictionary values parenthesized
                 return False
+
             if len(multiline_string_contexts) > 0:
                 # >1 multiline string cannot fit on a single line - force split
                 return False
+
             multiline_string = leaf
             ctx: LN = leaf
             # fetch the leaf components of the MLS in the AST. An ancestor is
@@ -1562,6 +1687,7 @@ def is_line_short_enough(line: Line, *, mode: Mode, line_str: str = "") -> bool:
                 multiline_string_contexts.append(ctx)
                 if ctx.parent is None:
                     break
+
                 ctx = ctx.parent
 
     # May not have a triple-quoted multiline string at all,
@@ -1618,12 +1744,14 @@ def _is_annotated_assignment(head: Line) -> bool:
     for leaf in head.leaves:
         if not leaf.value:
             continue
+
         if leaf.type in OPENING_BRACKETS:
             depth += 1
         elif leaf.type in CLOSING_BRACKETS:
             depth -= 1
         elif leaf.type == token.COLON and depth == 0:
             return True
+
     return False
 
 
@@ -1662,6 +1790,7 @@ def is_symmetric_collection_binop(line: Line, line_length: int) -> bool:
     def is_collection_display(opening: Leaf, closing: Leaf) -> bool:
         if (opening.type, closing.type) not in collection_display:
             return False
+
         return opening.type != token.LPAR or (
             opening.parent is not None
             and is_tuple(opening.parent)
@@ -1691,8 +1820,10 @@ def is_symmetric_collection_binop(line: Line, line_length: int) -> bool:
         # End-of-line comments do not determine whether the operand itself fits.
         for index, leaf in enumerate(leaves):
             rendered += leaf.value if index == 0 else str(leaf)
+
         if "\n" in rendered:
             return None
+
         return str_width(rendered)
 
     left_width = rendered_width(0, delimiter_index)
@@ -1762,6 +1893,7 @@ def can_omit_invisible_parens(
     if rhs.opening_bracket.type == token.LPAR and not rhs.opening_bracket.value:
         if rhs.head.comments.get(id(rhs.opening_bracket)):
             return False
+
         # The same goes for a comment inside parens around the assignment target.
         if (
             _has_comment_in_invisible_target_parens(rhs.head)
@@ -1813,8 +1945,10 @@ def can_omit_invisible_parens(
     for leaf in reversed(line.leaves):
         if closing_bracket and leaf is closing_bracket.opening_bracket:
             closing_bracket = None
+
         if leaf.type == STANDALONE_COMMENT and not closing_bracket:
             return False
+
         if (
             not closing_bracket
             and leaf.type in CLOSING_BRACKETS
@@ -1851,6 +1985,7 @@ def can_omit_invisible_parens(
         tail_line_length = 4 * line.depth + 4
         for _index, _leaf, leaf_length in line.enumerate_with_length():
             tail_line_length += leaf_length
+
         if tail_line_length <= line_length:
             return True
 
@@ -1872,6 +2007,7 @@ def can_omit_invisible_parens(
             # the with statement. `rhs.head` is the `with (` part on the previous
             # line.
             return False
+
         if (
             Preview.symmetric_collection_operations in mode
             and is_symmetric_collection_binop(line, line_length)
@@ -1879,6 +2015,7 @@ def can_omit_invisible_parens(
             # Retaining the optional parentheses lets the delimiter splitter put
             # each display operand on its own line instead of exploding just one.
             return False
+
         if (
             Preview.wrap_comprehension_in in mode
             and max_priority > DOT_PRIORITY
@@ -1895,6 +2032,7 @@ def can_omit_invisible_parens(
             # Retaining the optional parentheses lets delimiter_split break at
             # the operator instead of exploding one operand.
             return False
+
         # Otherwise it may also read better, but we don't do it today and requires
         # careful considerations for all possible cases. See
         # https://github.com/psf/black/issues/2156.
@@ -1952,6 +2090,7 @@ def _can_omit_opening_paren(line: Line, *, first: Leaf, line_length: int) -> boo
     for _index, leaf, leaf_length in line.enumerate_with_length():
         if leaf.type in CLOSING_BRACKETS and leaf.opening_bracket is first:
             remainder = True
+
         if remainder:
             length += leaf_length
             if length > line_length:

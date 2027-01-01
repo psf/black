@@ -158,11 +158,13 @@ def test_format_cell_formats_formatted_cell_once() -> None:
     ):
         with pytest.raises(NothingChanged):
             format_cell('foo = "a";', fast=False, mode=JUPYTER_MODE)
+
     assert format_once.call_count == 1
     check.assert_not_called()
     # A cell that changes is still checked.
     with patch("black.check_stability_and_equivalence") as check:
         assert format_cell('foo ="a";', fast=False, mode=JUPYTER_MODE) == 'foo = "a";'
+
     check.assert_called_once()
 
 
@@ -569,6 +571,7 @@ def test_invalid_escape_sequence_does_not_warn(src: str, expected: str) -> None:
     with warnings.catch_warnings(record=True) as shown:
         warnings.simplefilter("always")
         result = format_cell(src, fast=False, mode=JUPYTER_MODE)
+
     assert result == expected
     assert not shown
 
@@ -976,6 +979,7 @@ def test_skip_source_first_line_ignored_for_ipynb_string(
     src = json.dumps(notebook, indent=indent)
     if "-" not in args:
         args = [*args, "--code", src]
+
     result = runner.invoke(
         main,
         [*args, "-q", "--skip-source-first-line", f"--config={EMPTY_CONFIG}"],

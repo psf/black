@@ -54,26 +54,36 @@ def build_headers(args: argparse.Namespace) -> dict[str, str]:
     headers = {"X-Protocol-Version": "1"}
     if args.line_length is not None:
         headers["X-Line-Length"] = str(args.line_length)
+
     if args.pyi:
         headers["X-Python-Variant"] = "pyi"
     elif args.target_versions:
         headers["X-Python-Variant"] = ",".join(args.target_versions)
+
     if args.skip_source_first_line:
         headers["X-Skip-Source-First-Line"] = "yes"
+
     if args.skip_string_normalization:
         headers["X-Skip-String-Normalization"] = "yes"
+
     if args.skip_magic_trailing_comma:
         headers["X-Skip-Magic-Trailing-Comma"] = "yes"
+
     if args.preview:
         headers["X-Preview"] = "yes"
+
     if args.unstable:
         headers["X-Unstable"] = "yes"
+
     if args.enable_unstable_features:
         headers["X-Enable-Unstable-Feature"] = ",".join(args.enable_unstable_features)
+
     if args.ignore_fmt_comments:
         headers["X-Ignore-Fmt-Comments"] = "yes"
+
     if args.fast:
         headers["X-Fast-Or-Safe"] = "fast"
+
     return headers
 
 
@@ -91,8 +101,10 @@ def request_format(
         with urllib.request.urlopen(request, timeout=timeout) as response:
             if response.status == 204:
                 return None
+
             if response.status != 200:
                 raise BlackdError(f"blackd returned unexpected HTTP {response.status}")
+
             formatted: bytes = response.read()
             return formatted
     except urllib.error.HTTPError as e:
@@ -101,8 +113,10 @@ def request_format(
                 body = e.read().decode("utf-8", "replace").strip()
             except (http.client.HTTPException, OSError) as exc:
                 raise BlackdError(f"blackd returned HTTP {e.code}: {exc!r}") from None
+
         if e.code == 400:
             raise BlackdError(body) from None
+
         raise BlackdError(f"blackd returned HTTP {e.code}: {body}") from None
     except urllib.error.URLError as e:
         raise BlackdError(f"cannot reach blackd at {url}: {e.reason}") from None
@@ -125,6 +139,7 @@ def splitlines_no_ff(source: str) -> list[str]:
     result = [match[0] for match in LINE_RE.finditer(source)]
     if result[-1] == "":
         result.pop(-1)
+
     return result
 
 
@@ -139,6 +154,7 @@ def diff(a: str, b: str, a_name: str, b_name: str) -> str:
         else:
             lines.append(line + "\n")
             lines.append("\\ No newline at end of file\n")
+
     return "".join(lines)
 
 
@@ -155,13 +171,16 @@ def format_one(src: str, args: argparse.Namespace, headers: dict[str, str]) -> R
         else:
             with open(src, "rb") as f:
                 data = f.read()
+
         # Match black's handling of LF, CRLF and bare CR before decoding.
         lines = (part for line in io.BytesIO(data) for part in line.splitlines(True))
         if args.skip_source_first_line:
             next(lines, None)
+
         encoding = tokenize.detect_encoding(lines.__next__)[0]
         if not args.pyi and not args.target_versions and src.endswith(".pyi"):
             headers = {**headers, "X-Python-Variant": "pyi"}
+
         then = datetime.now(timezone.utc)
         formatted = request_format(args.url, data, encoding, headers, args.timeout)
     except (OSError, SyntaxError, BlackdError) as e:
@@ -176,6 +195,7 @@ def format_one(src: str, args: argparse.Namespace, headers: dict[str, str]) -> R
             # Like black, keep the byte order mark in the source's first line instead
             # of writing it before the diff's header.
             encoding = "utf-8"
+
         now = datetime.now(timezone.utc)
         # Label stdin the way black does.
         if src == "-":
@@ -188,6 +208,7 @@ def format_one(src: str, args: argparse.Namespace, headers: dict[str, str]) -> R
             a_name = b_name = os.fsencode(src).decode("ascii", errors="surrogateescape")
         else:
             a_name = b_name = src
+
         return Result(
             src,
             Changed.YES,
@@ -199,14 +220,17 @@ def format_one(src: str, args: argparse.Namespace, headers: dict[str, str]) -> R
             ),
             encoding=encoding,
         )
+
     if src == "-":
         return Result(src, Changed.YES, stdout=formatted)
+
     if not args.check:
         try:
             with open(src, "wb") as f:
                 f.write(formatted)
         except OSError as e:
             return Result(src, Changed.ERROR, message=str(e))
+
     return Result(src, Changed.YES)
 
 
@@ -226,13 +250,17 @@ def report(results: Sequence[Result], check: bool) -> str:
         )
     else:
         verbs = ("reformatted", "left unchanged", "failed to reformat")
+
     parts = []
     if changed:
         parts.append(f"{plural(changed, 'file')} {verbs[0]}")
+
     if unchanged:
         parts.append(f"{plural(unchanged, 'file')} {verbs[1]}")
+
     if failed:
         parts.append(f"{plural(failed, 'file')} {verbs[2]}")
+
     return ", ".join(parts) + "."
 
 
@@ -346,15 +374,20 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     args = parser.parse_args(argv)
     if args.workers < 1:
         parser.error("--workers must be at least 1")
+
     if args.line_length is not None and args.line_length < 1:
         parser.error("--line-length must be at least 1")
+
     if not math.isfinite(args.timeout) or args.timeout <= 0:
         parser.error("--timeout must be a positive finite number")
+
     if args.src.count("-") > 1:
         parser.error("- (stdin) can only be passed once")
+
     for version in args.target_versions:
         if not TARGET_VERSION_RE.fullmatch(version):
             parser.error(f"invalid target version {version!r}, expected e.g. py312")
+
     return args
 
 
@@ -369,11 +402,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     for result in results:
         if result.stdout and not (args.check or args.diff):
             sys.stdout.buffer.write(result.stdout)
+
         if result.changed is Changed.ERROR:
             print(
                 f"error: cannot format {result.src}: {result.message}", file=sys.stderr
             )
             continue
+
         if result.diff:
             stdout_buffer = getattr(sys.stdout, "buffer", None)
             if stdout_buffer is None:
@@ -385,6 +420,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 stdout_buffer.write(
                     result.diff.encode(result.encoding, errors="surrogateescape")
                 )
+
         if not args.quiet and result.changed is Changed.YES and result.src != "-":
             verb = "would reformat" if args.check or args.diff else "reformatted"
             print(f"{verb} {result.src}", file=sys.stderr)
@@ -394,6 +430,8 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if any(r.changed is Changed.ERROR for r in results):
         return 123
+
     if args.check and any(r.changed is Changed.YES for r in results):
         return 1
+
     return 0

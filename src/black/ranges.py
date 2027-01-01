@@ -29,6 +29,7 @@ def parse_line_ranges(line_ranges: Sequence[str]) -> list[tuple[int, int]]:
                 "Incorrect --line-ranges format, expect 'START-END', found"
                 f" {lines_str!r}"
             )
+
         try:
             start = int(parts[0])
             end = int(parts[1])
@@ -43,12 +44,15 @@ def parse_line_ranges(line_ranges: Sequence[str]) -> list[tuple[int, int]]:
                     "Incorrect --line-ranges value, "
                     f"expect positive integers, found {lines_str!r}"
                 )
+
             if start > end:
                 raise ValueError(
                     "Incorrect --line-ranges value, expect START <= END, "
                     f"found {lines_str!r}"
                 )
+
             lines.append((start, end))
+
     return lines
 
 
@@ -69,19 +73,24 @@ def sanitized_lines(
     """
     if not src_contents:
         return []
+
     good_lines = []
     src_line_count = src_contents.count("\n")
     if not src_contents.endswith("\n"):
         src_line_count += 1
+
     for start, end in lines:
         if start > src_line_count:
             continue
+
         # line-ranges are 1-based
         start = max(start, 1)
         if end < start:
             continue
+
         end = min(end, src_line_count)
         good_lines.append((start, end))
+
     return good_lines
 
 
@@ -164,6 +173,7 @@ def adjusted_lines(
         ):
             # Protect against invalid inputs.
             continue
+
         start_mapping = lines_mappings[start_mapping_index]
         end_mapping = lines_mappings[end_mapping_index]
         if start_mapping.is_changed_block:
@@ -173,14 +183,17 @@ def adjusted_lines(
             new_start = (
                 start - start_mapping.original_start + start_mapping.modified_start
             )
+
         if end_mapping.is_changed_block:
             # When the line falls into a changed block, expands to the whole block.
             new_end = end_mapping.modified_end
         else:
             new_end = end - end_mapping.original_start + end_mapping.modified_start
+
         new_range = (new_start, new_end)
         if is_valid_line_range(new_range):
             new_lines.append(new_range)
+
     return new_lines
 
 
@@ -260,6 +273,7 @@ class _NodeReplacements:
         cached = self._taken_prefixes.get(id(first))
         if cached is not None:
             return cached
+
         prefix = first.prefix
         first.prefix = ""
         # Immediate conversion replaced the whole run with a freshly built
@@ -280,14 +294,17 @@ class _NodeReplacements:
         first_parent = first.parent
         if first_parent is None or id(first) in self._recorded:
             return
+
         for node in run:
             self._recorded.add(id(node))
             for leaf in node.leaves():
                 if leaf.type == NEWLINE:
                     self.covered_newlines.add(id(leaf))
+
             parent = node.parent
             if parent is not None:
                 self._entry(parent)[2].add(id(node))
+
         self._entry(first_parent)[1][id(first)] = standalone
 
     def apply(self) -> None:
@@ -303,6 +320,7 @@ class _NodeReplacements:
                     child.parent = None
                 else:
                     new_children.append(child)
+
             parent.children = new_children
             parent.invalidate_sibling_maps()
 
@@ -314,6 +332,7 @@ def _contains_standalone_comment(node: LN) -> bool:
         for child in node.children:
             if _contains_standalone_comment(child):
                 return True
+
         return False
 
 
@@ -356,6 +375,7 @@ class _TopLevelStatementsVisitor(Visitor[None]):
         newline_leaf = last_leaf(node)
         if not newline_leaf:
             return
+
         assert (
             newline_leaf.type == NEWLINE
         ), f"Unexpectedly found leaf.type={newline_leaf.type}"
@@ -366,6 +386,7 @@ class _TopLevelStatementsVisitor(Visitor[None]):
         if _is_body_on_clause_line(ancestor):
             # Not the last clause; it's converted with its clause line by line.
             return
+
         if not _get_line_range(ancestor).intersection(self._lines_set):
             _convert_node_to_standalone_comment(
                 ancestor, self._replacements, self._lines_set, self._mode
@@ -379,6 +400,7 @@ class _TopLevelStatementsVisitor(Visitor[None]):
         # here.
         if _contains_standalone_comment(node):
             return
+
         # Find the semantic parent of this suite. For `async_stmt` and
         # `async_funcdef`, the ASYNC token is defined on a separate level by the
         # grammar (and `# fmt: skip` on the header folds `async` into a preceding
@@ -390,6 +412,7 @@ class _TopLevelStatementsVisitor(Visitor[None]):
             and semantic_parent.parent.type in {syms.async_stmt, syms.async_funcdef}
         ):
             semantic_parent = semantic_parent.parent
+
         if semantic_parent is not None and not _get_line_range(
             semantic_parent
         ).intersection(self._lines_set):
@@ -408,10 +431,12 @@ def _convert_unchanged_line_by_line(
             # We only consider "unwrapped lines", which are divided by the NEWLINE
             # token.
             continue
+
         if id(leaf) in replacements.covered_newlines:
             # This NEWLINE is inside a run already scheduled for conversion (e.g.
             # a second decorator on a stacked decorator block).
             continue
+
         if leaf.parent and leaf.parent.type == syms.match_stmt:
             # The `suite` node is defined as:
             #   match_stmt: "match" subject_expr ':' NEWLINE INDENT case_block+ DEDENT
@@ -422,6 +447,7 @@ def _convert_unchanged_line_by_line(
             while prev_sibling:
                 nodes_to_ignore.insert(0, prev_sibling)
                 prev_sibling = prev_sibling.prev_sibling
+
             if not _get_line_range(nodes_to_ignore).intersection(lines_set):
                 _convert_nodes_to_standalone_comment(
                     nodes_to_ignore,
@@ -445,9 +471,11 @@ def _convert_unchanged_line_by_line(
                 # NOTE: Multiple suite nodes can exist as siblings in e.g. `if_stmt`.
                 nodes_to_ignore.insert(0, parent_sibling)
                 parent_sibling = parent_sibling.prev_sibling
+
             if leaf.parent.type == syms.simple_stmt:
                 # A body on its clause's line is checked with the clause.
                 nodes_to_ignore.extend(leaf.parent.children[:-1])
+
             # Special case for `async_stmt` and `async_funcdef` where the ASYNC
             # token is on the grandparent node.
             grandparent = leaf.parent.parent
@@ -458,6 +486,7 @@ def _convert_unchanged_line_by_line(
                 and grandparent.prev_sibling.type == ASYNC
             ):
                 nodes_to_ignore.insert(0, grandparent.prev_sibling)
+
             if not _get_line_range(nodes_to_ignore).intersection(lines_set):
                 _convert_nodes_to_standalone_comment(
                     nodes_to_ignore,
@@ -474,11 +503,13 @@ def _convert_unchanged_line_by_line(
                 targets = list(ancestor.children)
             else:
                 targets = [ancestor]
+
             for target in targets:
                 if not _get_line_range(target).intersection(lines_set):
                     _convert_node_to_standalone_comment(
                         target, replacements, lines_set, mode
                     )
+
     replacements.apply()
 
 
@@ -510,7 +541,9 @@ def _str_with_standalone_comments(*nodes: LN, mode: Mode) -> str:
             )
         ):
             text += "\n"
+
         parts.append(text)
+
     return "".join(parts)
 
 
@@ -534,10 +567,12 @@ def _convert_node_to_standalone_comment(
     parent = node.parent
     if not parent or replacements.is_recorded(node):
         return
+
     first = first_leaf(node)
     last = last_leaf(node)
     if not first or not last:
         return
+
     if first is last:
         # This can happen on the following edge cases:
         # 1. A block of `# fmt: off/on` code except the `# fmt: on` is placed
@@ -547,6 +582,7 @@ def _convert_node_to_standalone_comment(
         # isn't easy. These cases are also badly formatted code, so it isn't
         # too bad we reformat them.
         return
+
     # The prefix contains comments and indentation whitespaces. They are
     # reformatted accordingly to the correct indentation level.
     # This also means the indentation will be changed on the unchanged lines, and
@@ -587,10 +623,12 @@ def _convert_nodes_to_standalone_comment(
     """Convert nodes to STANDALONE_COMMENT by modifying the tree inline."""
     if not nodes:
         return
+
     parent = nodes[0].parent
     first = first_leaf(nodes[0])
     if not parent or not first or replacements.is_recorded(nodes[0]):
         return
+
     first_lineno = first.lineno
     prefix = replacements.take_prefix(first)
     value = _str_with_standalone_comments(*nodes, mode=mode)
@@ -598,6 +636,7 @@ def _convert_nodes_to_standalone_comment(
     if newline.prefix:
         value += newline.prefix
         newline.prefix = ""
+
     replacements.record(
         list(nodes),
         Leaf(
@@ -626,6 +665,7 @@ def _get_line_range(node_or_nodes: LN | list[LN]) -> set[int]:
         nodes = node_or_nodes
         if not nodes:
             return set()
+
         first = first_leaf(nodes[0])
         last = last_leaf(nodes[-1])
         if first and last:
@@ -728,6 +768,7 @@ def _calculate_lines_mappings(
     matching_blocks = []
     if prefix:
         matching_blocks.append(difflib.Match(0, 0, prefix))
+
     matching_blocks.extend(
         difflib.Match(block.a + prefix, block.b + prefix, block.size)
         for block in matcher.get_matching_blocks()
@@ -737,6 +778,7 @@ def _calculate_lines_mappings(
         matching_blocks.append(
             difflib.Match(original_middle_end, modified_middle_end, suffix)
         )
+
     matching_blocks.append(difflib.Match(len(original_lines), len(modified_lines), 0))
     lines_mappings: list[_LinesMapping] = []
     # matching_blocks is a sequence of "same block of code ranges", see
@@ -771,6 +813,7 @@ def _calculate_lines_mappings(
                     is_changed_block=True,
                 )
             )
+
         if i < len(matching_blocks) - 1:
             lines_mappings.append(
                 _LinesMapping(
@@ -781,6 +824,7 @@ def _calculate_lines_mappings(
                     is_changed_block=False,
                 )
             )
+
     return lines_mappings
 
 
@@ -795,5 +839,7 @@ def _find_lines_mapping_index(
         mapping = lines_mappings[index]
         if mapping.original_start <= original_line <= mapping.original_end:
             return index
+
         index += 1
+
     return index

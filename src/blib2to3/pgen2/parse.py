@@ -22,7 +22,6 @@ from . import grammar, token, tokenize
 if TYPE_CHECKING:
     from blib2to3.pgen2.driver import TokenProxy
 
-
 Convert = Callable[[Grammar, RawNode], Node | Leaf]
 StackNode = NL | list[NL] | None
 StackEntry = tuple["CompiledDFA", int, int, StackNode]
@@ -66,8 +65,10 @@ def _compile_grammar(grammar: Grammar) -> dict[int, CompiledDFA]:
                     can_accept = True
                 elif i != 0 and i not in raw_trans:
                     raw_trans[i] = newstate
+
             accept_only = can_accept and len(arcs) == 1
             raw_states.append((raw_trans, can_accept, accept_only))
+
         raw_dfas[sym] = raw_states
 
     # Second pass: precompute full deterministic push chains down to the
@@ -90,11 +91,15 @@ def _compile_grammar(grammar: Grammar) -> dict[int, CompiledDFA]:
                         if isinstance(next_action, int):
                             if not cur_raw[next_action][2]:
                                 steps.append((compiled[cur_sym], next_action, cur_sym))
+
                             break
+
                         next_sym, cur_next_state = next_action
                         if not cur_raw[cur_next_state][2]:
                             steps.append((compiled[cur_sym], cur_next_state, cur_sym))
+
                         cur_sym = next_sym
+
                     if steps:
                         prefix_entries: tuple[StackEntry, ...] = tuple(
                             (st_dfa, st_state, st_type, None)
@@ -103,10 +108,12 @@ def _compile_grammar(grammar: Grammar) -> dict[int, CompiledDFA]:
                         trans[ilabel] = (parent_next_state, prefix_entries, steps[-1])
                     else:
                         trans[ilabel] = (parent_next_state, (), None)
+
             c_states.append((trans, can_accept, accept_only))
 
     if len(_COMPILED_GRAMMARS) > 16:
         _COMPILED_GRAMMARS.clear()
+
     _COMPILED_GRAMMARS[gid] = (grammar, compiled)
     return compiled
 
@@ -260,6 +267,7 @@ class Parser:
         """
         if start is None:
             start = self.grammar.start
+
         # Each stack entry is a tuple: (dfa, state, sym_type, children).
         # children is None (0 children), an NL (1 child), or list[NL] (2+ children).
         self.stack: list[StackEntry] = [(self._compiled_dfas[start], 0, start, None)]
@@ -277,6 +285,7 @@ class Parser:
             kw = gr.keywords.get(value)
             if kw is not None:
                 return self._addtoken(kw, type, value, context)
+
             soft_kw = gr.soft_keywords.get(value)
             if soft_kw is not None and self.last_token in _SOFT_KEYWORD_PREV_TOKENS:
                 assert type in gr.tokens
@@ -285,11 +294,13 @@ class Parser:
                 ilabel_opt = gr.tokens.get(type)
                 if ilabel_opt is None:
                     raise ParseError("bad token", type, value, context)
+
                 return self._addtoken(ilabel_opt, type, value, context)
         else:
             ilabel_opt = gr.tokens.get(type)
             if ilabel_opt is None:
                 raise ParseError("bad token", type, value, context)
+
             return self._addtoken(ilabel_opt, type, value, context)
 
         # If there are multiple states which we can advance (only
@@ -347,6 +358,7 @@ class Parser:
                             popped = children
                         else:
                             popped = Node(sym_type, [])
+
                         if stack:
                             p_dfa, p_state, p_type, p_children = stack[-1]
                             if p_children is None:
@@ -362,6 +374,7 @@ class Parser:
                                 )
                         else:
                             self.rootnode = popped
+
                     if not stack:
                         # Done parsing, but another token is input
                         raise ParseError("too much input", type, value, context)
@@ -392,19 +405,23 @@ class Parser:
                             stack[-1] = (dfa, newstate, -1, None)
                             if prefix_entries:
                                 stack.extend(prefix_entries)
+
                             stack.append((last_dfa, last_state, -1, None))
                         else:
                             stack[-1] = (dfa, newstate, sym_type, children)
                             if prefix_entries:
                                 stack.extend(prefix_entries)
+
                             stack.append((
                                 last_dfa,
                                 last_state,
                                 last_type,
                                 Leaf(type, value or "", context=context),
                             ))
+
                         self.last_token = type
                         return False
+
                     if is_backtracking:
                         stack[-1] = (dfa, newstate, -1, None)
                     else:
@@ -416,6 +433,7 @@ class Parser:
                             stack[-1] = (dfa, newstate, sym_type, children)
                         else:
                             stack[-1] = (dfa, newstate, sym_type, [children, newnode])
+
                 # Pop while we are in an accept-only state
                 state = newstate
                 while dfa[state][2]:
@@ -427,6 +445,7 @@ class Parser:
                             popped = pop_children
                         else:
                             popped = Node(pop_type, [])
+
                         if stack:
                             p_dfa, p_state, p_type, p_children = stack[-1]
                             if p_children is None:
@@ -442,10 +461,13 @@ class Parser:
                                 )
                         else:
                             self.rootnode = popped
+
                     if not stack:
                         # Done parsing!
                         return True
+
                     dfa, state, _, _ = stack[-1]
+
                 # Done with this token
                 self.last_token = type
                 return False

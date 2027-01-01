@@ -57,6 +57,7 @@ def _assert_format_equal(expected: str, actual: str) -> None:
         expected_out: str = ""
         if conftest.PRINT_FULL_TREE:
             out("Expected tree:", fg="green")
+
         try:
             exp_node = black.lib2to3_parse(expected)
             bdv = DebugVisitor(print_output=conftest.PRINT_FULL_TREE)
@@ -64,8 +65,10 @@ def _assert_format_equal(expected: str, actual: str) -> None:
             expected_out = "\n".join(bdv.list_output)
         except Exception as ve:
             err(str(ve))
+
         if conftest.PRINT_FULL_TREE:
             out("Actual tree:", fg="red")
+
         try:
             exp_node = black.lib2to3_parse(actual)
             bdv = DebugVisitor(print_output=conftest.PRINT_FULL_TREE)
@@ -73,6 +76,7 @@ def _assert_format_equal(expected: str, actual: str) -> None:
             actual_out = "\n".join(bdv.list_output)
         except Exception as ve:
             err(str(ve))
+
         if conftest.PRINT_TREE_DIFF:
             out("Tree Diff:")
             out(
@@ -117,6 +121,7 @@ def assert_format(
             new_mode = replace(mode, unstable=False, preview=False)
         else:
             new_mode = replace(mode, preview=not mode.preview)
+
         _assert_format_inner(
             source,
             None,
@@ -134,6 +139,7 @@ def assert_format(
         raise FormatFailure(
             f"Black crashed formatting this case in {text} mode."
         ) from e
+
     # Similarly, setting line length to 1 is a good way to catch
     # stability bugs. Some tests are known to be broken in preview mode with line length
     # of 1 though, and have marked that with a flag --no-preview-line-length-1
@@ -171,6 +177,7 @@ def _assert_format_inner(
     actual = black.format_str(source, mode=mode, lines=lines)
     if expected is not None:
         _assert_format_equal(expected, actual)
+
     # It's not useful to run safety checks if we're expecting no changes anyway. The
     # assertion right above will raise if reality does actually make changes. This just
     # avoids wasted CPU cycles.
@@ -180,6 +187,7 @@ def _assert_format_inner(
         # when checking modern code on older versions.
         if minimum_version is None or sys.version_info >= minimum_version:
             black.assert_equivalent(source, actual)
+
         black.assert_stable(source, actual, mode=mode, lines=lines)
 
 
@@ -209,6 +217,7 @@ def get_case_path(
     case_path = get_base_dir(data) / subdir_name / name
     if not name.endswith(ALLOWED_SUFFIXES):
         case_path = case_path.with_suffix(suffix)
+
     assert case_path.is_file(), f"{case_path} is not a file."
     return case_path
 
@@ -296,6 +305,7 @@ def parse_mode(flags_line: str) -> TestCaseArgs:
         lines = parse_line_ranges(args.line_ranges)
     else:
         lines = []
+
     return TestCaseArgs(
         mode=mode,
         fast=args.fast,
@@ -308,6 +318,7 @@ def parse_mode(flags_line: str) -> TestCaseArgs:
 def read_data_from_file(file_name: Path) -> tuple[TestCaseArgs, str, str]:
     with open(file_name, encoding="utf8") as test:
         lines = test.readlines()
+
     _input: list[str] = []
     _output: list[str] = []
     result = _input
@@ -321,16 +332,20 @@ def read_data_from_file(file_name: Path) -> tuple[TestCaseArgs, str, str]:
                 # line is important to make the line ranges match what you see in the
                 # test file.
                 result.append(line)
+
             continue
+
         line = line.replace(EMPTY_LINE, "")
         if line.rstrip() == "# output":
             result = _output
             continue
 
         result.append(line)
+
     if _input and not _output:
         # If there's no output marker, treat the entire file as already pre-formatted.
         _output = _input[:]
+
     return mode, "".join(_input).strip() + "\n", "".join(_output).strip() + "\n"
 
 
@@ -343,6 +358,7 @@ def read_jupyter_notebook(subdir_name: str, name: str, data: bool = True) -> str
 def read_jupyter_notebook_from_file(file_name: Path) -> str:
     with open(file_name, mode="rb") as fd:
         content_bytes = fd.read()
+
     return content_bytes.decode()
 
 

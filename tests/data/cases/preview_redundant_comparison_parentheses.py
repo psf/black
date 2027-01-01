@@ -118,7 +118,6 @@ is_missing = offloadable_content_blocks(result=tool_result, store=FileSystemStor
 )
 
 # output
-
 # Issue #2581 exact repro
 assert (
     name.rfc4514_string({NameOID.COMMON_NAME: "CommonName", NameOID.EMAIL_ADDRESS: "E"})
@@ -234,6 +233,7 @@ if (
     in self.allowed
 ):
     pass
+
 is_missing = (
     offloadable_content_blocks(result=tool_result, store=FileSystemStore(root=tmp))
     is None

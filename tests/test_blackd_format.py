@@ -124,6 +124,7 @@ def test_format_one_infers_pyi_from_filename(
 def test_invalid_arguments(argv: list[str]) -> None:
     with pytest.raises(SystemExit) as exc:
         blackd_format.parse_args(argv)
+
     assert exc.value.code == 2
 
 
@@ -131,6 +132,7 @@ def test_unreachable_server(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
+
     src = tmp_path / "a.py"
     src.write_bytes(UNFORMATTED.encode())
 
@@ -444,6 +446,7 @@ def test_diff_uses_filesystem_encoding_for_filename(
     out = capsysbinary.readouterr().out
     for prefix in (b"--- ", b"+++ "):
         assert prefix + os.fsencode(src) + b"\t" in out
+
     assert b'+x = "\xe9"\n' in out
     assert src.read_bytes() == source
 

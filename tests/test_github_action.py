@@ -26,6 +26,7 @@ def action_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> MagicMock:
         "OUTPUT_FILE": "",
     }.items():
         monkeypatch.setenv(name, value)
+
     runner = MagicMock(return_value=subprocess.CompletedProcess([], 0, stdout=""))
     monkeypatch.setattr(subprocess, "run", runner)
     return runner

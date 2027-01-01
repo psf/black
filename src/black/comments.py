@@ -102,6 +102,7 @@ def generate_comments(
             )
         else:
             yield Leaf(pc.type, pc.value, prefix=prefix)
+
     normalize_trailing_prefix(leaf, comments[-1].consumed if comments else 0)
 
 
@@ -123,22 +124,26 @@ def _list_comments_cached(
             # the line above. It only stays in the prefix so code written back as
             # is keeps it; for comments it counts as an empty line.
             full_line = line = ""
+
         if not line:
             nlines += 1
             if "\f" in full_line:
                 form_feed = True
+
         if not line.startswith("#"):
             # Escaped newlines outside of a comment are not really newlines at
             # all. We treat a single-line comment following an escaped newline
             # as a simple trailing comment.
             if line.endswith("\\"):
                 ignored_lines += 1
+
             continue
 
         if index == ignored_lines and not is_endmarker:
             comment_type = token.COMMENT  # simple trailing comment
         else:
             comment_type = STANDALONE_COMMENT
+
         comment = make_comment(line, mode=mode)
         result.append(
             ProtoComment(
@@ -153,6 +158,7 @@ def _list_comments_cached(
         )
         form_feed = False
         nlines = 0
+
     return result
 
 
@@ -160,6 +166,7 @@ def list_comments(prefix: str, *, is_endmarker: bool, mode: Mode) -> list[ProtoC
     """Return a list of :class:`ProtoComment` objects parsed from the given `prefix`."""
     if not prefix or "#" not in prefix:
         return []
+
     return _list_comments_cached(prefix, is_endmarker=is_endmarker, mode=mode)
 
 
@@ -199,12 +206,14 @@ def make_comment(content: str, mode: Mode) -> str:
 
     if content[0] == "#":
         content = content[1:]
+
     if (
         content
         and content[0] == "\N{NO-BREAK SPACE}"
         and not is_type_comment_string("# " + content.lstrip(), mode=mode)
     ):
         content = " " + content[1:]  # Replace NBSP by a simple space
+
     if (
         content
         and "\N{NO-BREAK SPACE}" not in content
@@ -215,6 +224,7 @@ def make_comment(content: str, mode: Mode) -> str:
 
     if content and content[0] not in COMMENT_EXCEPTIONS:
         content = " " + content
+
     return "#" + content
 
 
@@ -289,6 +299,7 @@ def _is_valid_standalone_fmt_comment(
     # Treat STANDALONE_COMMENT nodes as whitespace for check
     if is_fmt_off and prev.type not in WHITESPACE and prev.type != STANDALONE_COMMENT:
         return False
+
     if is_fmt_skip and prev.type in WHITESPACE:
         return False
 
@@ -313,6 +324,7 @@ def _handle_comment_only_fmt_block(
     for idx, c in enumerate(all_comments):
         if fmt_off_idx is None and contains_fmt_directive(c.value, mode, FMT_OFF):
             fmt_off_idx = idx
+
         if (
             fmt_off_idx is not None
             and idx > fmt_off_idx
@@ -338,6 +350,7 @@ def _handle_comment_only_fmt_block(
         # Python keeps the comments of a nested f-string in the string, along with
         # their trailing whitespace
         comment_value = comment.original_line.lstrip()
+
     hidden_value = comment_value + "\n" + content_between_and_fmt_on
 
     if hidden_value.endswith("\n"):
@@ -362,6 +375,7 @@ def _handle_comment_only_fmt_block(
     fmt_off_prefix = original_prefix.split(comment.value)[0]
     if "\n" in fmt_off_prefix:
         fmt_off_prefix = fmt_off_prefix.split("\n")[-1]
+
     standalone_comment_prefix += fmt_off_prefix
 
     # Update leaf prefix
@@ -385,8 +399,10 @@ def _handle_comment_only_fmt_block(
         and node.parent.type not in {syms.expr_stmt, syms.simple_stmt}
     ):
         node = node.parent
+
     if node.parent is None or node.parent.type != syms.expr_stmt:
         node = leaf
+
     parent = node.parent
     assert parent is not None, "INTERNAL ERROR: fmt: on/off handling (prefix only)"
 
@@ -461,6 +477,7 @@ def convert_one_fmt_off_pair(
                     leaf, comment, previous_consumed, mode
                 ):
                     return idx
+
                 continue
 
             # Need actual nodes to process
@@ -490,7 +507,9 @@ def _is_attached(leaf: Leaf, root: Node) -> bool:
     while current is not None:
         if current is root:
             return True
+
         current = current.parent
+
     return False
 
 
@@ -505,6 +524,7 @@ def _remove_preceding_newline_for_comment(result: str) -> str:
         newline_before_comment + 1 :
     ].lstrip().startswith("#"):
         return result[:newline_before_comment] + result[newline_before_comment + 1 :]
+
     return result
 
 
@@ -532,6 +552,7 @@ def _is_fmt_off_region_before_newline(leaf: Leaf, mode: Mode) -> bool:
     node: LN | None = leaf
     while node is not None and node.next_sibling is None:
         node = node.parent
+
     if node is None or node.next_sibling is None:
         return False
 
@@ -547,14 +568,18 @@ def _needs_newline_after(hidden: Leaf, next_node: LN | None, mode: Mode) -> bool
     """
     if next_node is None:
         return True
+
     if hidden.fmt_pass_converted_first_leaf is None:
         # A comment-only fmt:off/on block ends with the `# fmt: on` comment
         return True
+
     if isinstance(next_node, Leaf) and next_node.type == STANDALONE_COMMENT:
         return True
+
     if _is_fmt_off_region_before_newline(hidden, mode):
         # The newline is already in the prefix of the next leaf
         return False
+
     # The newline ends a trailing comment, like `B,  # fmt: skip` in a class header:
     # it was taken along with the comment from the prefix of `)`
     return "\n" in next_node.prefix or "#" in str(hidden).rpartition("\n")[2]
@@ -566,7 +591,9 @@ def _is_in_fstring(leaf: Leaf) -> bool:
     while node is not None:
         if node.type in {syms.fstring, syms.tstring}:
             return True
+
         node = node.parent
+
     return False
 
 
@@ -596,9 +623,12 @@ def _is_kept_as_text(leaf: Leaf) -> bool:
                 for child in field.children:
                     if child is node:
                         return True
+
                     if child.type in {token.BANG, token.COLON}:
                         break
+
         node = field
+
     return False
 
 
@@ -633,6 +663,7 @@ def _handle_regular_fmt_block(
         node_str = str(node)
         if not node_str.endswith("\n") and _needs_newline_after(node, next_node, mode):
             node_str += "\n"
+
         return node_str
 
     parts = []
@@ -659,19 +690,23 @@ def _handle_regular_fmt_block(
                             if _is_fmt_off_region_before_newline(n, mode):
                                 # The newline is in the prefix of the next leaf
                                 return result
+
                             if (
                                 isinstance(next_node, Leaf)
                                 and next_node.type in CLOSING_BRACKETS
                                 and "\n" in n.value
                             ):
                                 result = _remove_preceding_newline_for_comment(result)
+
                             # The newline ends a trailing comment. A skipped block
                             # that ends in code, like the `)` of an inner
                             # `(  # fmt: skip` block, is followed by its own source.
                             last_line = result.rpartition("\n")[2]
                             if not result.endswith("\n") and "#" in last_line:
                                 result += "\n"
+
                             return result
+
                         return str(n)
                     else:
                         # For nested nodes, recursively process children
@@ -707,6 +742,7 @@ def _handle_regular_fmt_block(
             hidden_value += "".join(eof_node.prefix for eof_node in eof_nodes)
             for eof_node in eof_nodes:
                 eof_node.prefix = ""
+
     comment_lineno = leaf.lineno - comment.newlines
     leaf_is_ignored = any(
         ignored is leaf
@@ -733,6 +769,7 @@ def _handle_regular_fmt_block(
             fmt_off_prefix = prefix.split(comment.value)[0]
             if "\n" in fmt_off_prefix:
                 fmt_off_prefix = fmt_off_prefix.split("\n")[-1]
+
         standalone_comment_prefix += fmt_off_prefix
         hidden_value = comment_value + "\n" + hidden_value
 
@@ -760,6 +797,7 @@ def _handle_regular_fmt_block(
             and ignored_parent is not None
         ):
             search_hints[id(ignored_parent)] = index
+
         if first_idx is None:
             first_idx = index
 
@@ -795,6 +833,7 @@ def _take_comments_ending_fmt_off(last_ignored: LN, mode: Mode) -> str:
     node: LN | None = last_ignored
     while node is not None and node.next_sibling is None:
         node = node.parent
+
     if node is None or node.next_sibling is None:
         return ""
 
@@ -808,7 +847,9 @@ def _take_comments_ending_fmt_off(last_ignored: LN, mode: Mode) -> str:
         if contains_fmt_directive(comment.value, mode, FMT_ON):
             fmt_on = True
             break
+
         consumed = comment.consumed
+
     if not consumed or not (fmt_on or next_leaf.type in CLOSING_BRACKETS):
         return ""
 
@@ -833,15 +874,19 @@ def _get_endmarker_and_dedents(node: LN) -> tuple[Leaf | None, list[Leaf]]:
         if sibling is None:
             current = current.parent
             continue
+
         if sibling.type == token.DEDENT:
             assert isinstance(sibling, Leaf)
             dedents.append(sibling)
             current = sibling
             continue
+
         if sibling.type == token.ENDMARKER:
             assert isinstance(sibling, Leaf)
             return sibling, dedents
+
         return None, []
+
     return None, []
 
 
@@ -856,6 +901,7 @@ def generate_ignored_nodes(
     if contains_fmt_directive(comment.value, mode, FMT_SKIP):
         yield from _generate_ignored_nodes_from_fmt_skip(leaf, comment, mode)
         return
+
     container: LN | None = container_of(leaf)
     open_brackets = 0
     while container is not None and container.type != token.ENDMARKER:
@@ -872,7 +918,9 @@ def generate_ignored_nodes(
                         # we include this closing bracket in the ignored nodes.
                         # The alternative is to fail the formatting.
                         yield child
+
                     return
+
                 if (
                     child.type == token.INDENT
                     and index < len(container.children) - 1
@@ -883,23 +931,28 @@ def generate_ignored_nodes(
                     # This means `# fmt: on` is placed right after an indentation
                     # level, and we shouldn't swallow the previous INDENT token.
                     return
+
                 if children_contains_fmt_on(child, mode=mode):
                     return
+
                 yield child
         else:
             if container.type == token.DEDENT and container.next_sibling is None:
                 # This can happen when there is no matching `# fmt: on` comment at the
                 # same level as `# fmt: on`. We need to keep this DEDENT.
                 return
+
             if Preview.end_fmt_off_at_closing_bracket in mode:
                 if container.type in CLOSING_BRACKETS:
                     if not open_brackets:
                         # This closes the brackets that `# fmt: off` is in. Without a
                         # `# fmt: on`, the region ends at the end of the brackets.
                         return
+
                     open_brackets -= 1
                 elif container.type in OPENING_BRACKETS:
                     open_brackets += 1
+
             yield container
             container = container.next_sibling
 
@@ -975,9 +1028,11 @@ def _get_compound_statement_header(
         and id(compound_stmt.prev_sibling) not in covered
     ):
         header_leaves.append(compound_stmt.prev_sibling)
+
     for child in compound_stmt.children:
         if child is body_node:
             break
+
         if child.type in (STANDALONE_COMMENT, syms.suite, syms.simple_stmt):
             # An earlier clause's body, or an earlier clause/comment block already
             # hidden into a STANDALONE_COMMENT. This clause's header starts after it.
@@ -991,6 +1046,7 @@ def _get_compound_statement_header(
             header_leaves.extend(
                 leaf for leaf in child.leaves() if id(leaf) not in covered
             )
+
     return header_leaves
 
 
@@ -1001,7 +1057,9 @@ def _find_closest_previous_sibling(node: LN) -> LN | None:
         prev_sibling = current.prev_sibling
         if prev_sibling is not None:
             return prev_sibling
+
         current = current.parent
+
     return None
 
 
@@ -1044,6 +1102,7 @@ def _generate_ignored_nodes_from_fmt_skip(
         while parent_sibling is not None and parent_sibling.type != syms.suite:
             ignored_nodes.insert(0, parent_sibling)
             parent_sibling = parent_sibling.prev_sibling
+
         # Special case for `async_stmt` where the ASYNC token is on the
         # grandparent node.
         grandparent = parent.parent
@@ -1053,6 +1112,7 @@ def _generate_ignored_nodes_from_fmt_skip(
             and grandparent.prev_sibling.type == token.ASYNC
         ):
             ignored_nodes.insert(0, grandparent.prev_sibling)
+
         yield from iter(ignored_nodes)
     elif prev_sibling is not None:
         # Generates the nodes to be ignored by `fmt: skip`.
@@ -1127,6 +1187,7 @@ def _generate_ignored_nodes_from_fmt_skip(
                     current_node.prefix, is_endmarker=False, mode=mode
                 ):
                     current_node.prefix = ""
+
                 break
 
             if current_node.type == token.DEDENT:
@@ -1191,6 +1252,7 @@ def _generate_ignored_nodes_from_fmt_skip(
                     open_brackets += 1
                 elif ignored_leaf.type in CLOSING_BRACKETS and open_brackets:
                     open_brackets -= 1
+
         if open_brackets:
             statement: LN = leaf
             while statement.parent is not None and statement.parent.type not in (
@@ -1198,6 +1260,7 @@ def _generate_ignored_nodes_from_fmt_skip(
                 syms.suite,
             ):
                 statement = statement.parent
+
             ignored_nodes = [statement]
 
         leaf_is_ignored = any(
@@ -1217,6 +1280,7 @@ def _generate_ignored_nodes_from_fmt_skip(
                     consumed -= 2
                 elif leaf.prefix[:consumed].endswith(("\n", "\r")):
                     consumed -= 1
+
             leaf.prefix = leaf.prefix[consumed:]
 
         yield from ignored_nodes
@@ -1232,6 +1296,7 @@ def is_fmt_on(container: LN, mode: Mode) -> bool:
             fmt_on = True
         elif contains_fmt_directive(comment.value, mode, FMT_OFF):
             fmt_on = False
+
     return fmt_on
 
 

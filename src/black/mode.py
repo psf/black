@@ -295,6 +295,7 @@ class Preview(Enum):
     split_standalone_boolean_expressions = auto()
     split_async_function_arguments_before_type_parameters = auto()
     wrap_long_string_return_type = auto()
+    blank_line_before_dedent = auto()
 
 
 UNSTABLE_FEATURES: set[Preview] = {
@@ -331,8 +332,10 @@ class Mode:
         """
         if self.unstable:
             return True
+
         if feature in self.enabled_features:
             return True
+
         return self.preview and feature not in UNSTABLE_FEATURES
 
     def get_cache_key(self) -> str:
@@ -343,10 +346,12 @@ class Mode:
             )
         else:
             version_str = "-"
+
         if len(version_str) > _MAX_CACHE_KEY_PART_LENGTH:
             version_str = sha256(version_str.encode()).hexdigest()[
                 :_MAX_CACHE_KEY_PART_LENGTH
             ]
+
         features_and_magics = (
             ",".join(sorted(f.name for f in self.enabled_features))
             + "@"

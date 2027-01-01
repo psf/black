@@ -32,7 +32,6 @@ if TYPE_CHECKING:
     from _pytest.mark.structures import MarkDecorator
     from _pytest.nodes import Node
 
-
 ALL_POSSIBLE_OPTIONAL_MARKERS = StashKey[frozenset[str]]()
 ENABLED_OPTIONAL_MARKERS = StashKey[frozenset[str]]()
 
@@ -91,6 +90,7 @@ def pytest_configure(config: "Config") -> None:
     passed_args = config.getoption("run_optional")
     if passed_args:
         ot_run.update(itertools.chain.from_iterable(a.split(",") for a in passed_args))
+
     ot_run |= {no(excluded) for excluded in ot_markers - ot_run}
     ot_markers |= {no(m) for m in ot_markers}
 
@@ -116,6 +116,7 @@ def pytest_collection_modifyitems(config: "Config", items: "list[Node]") -> None
             optional_markers_on_test & enabled_optional_markers
         ):
             continue
+
         log.info("skipping non-requested optional: %s", item)
         item.add_marker(skip_mark(frozenset(optional_markers_on_test)))
 
@@ -130,4 +131,5 @@ def skip_mark(tests: frozenset[str]) -> "MarkDecorator":
 def no(name: str) -> str:
     if name.startswith("no_"):
         return name[len("no_") :]
+
     return "no_" + name

@@ -172,17 +172,20 @@ async def handle(
                 status=400,
                 text=f"Invalid value for {FAST_OR_SAFE_HEADER}: {fast_or_safe}",
             )
+
         fast = fast_or_safe == "fast"
         try:
             mode = parse_mode(request.headers)
         except HeaderError as e:
             return web.Response(status=400, text=e.args[0])
+
         req_bytes = await request.read()
         charset = request.charset if request.charset is not None else "utf8"
         try:
             req_str = req_bytes.decode(charset)
         except (UnicodeError, LookupError) as e:
             return web.Response(status=400, headers=headers, text=str(e))
+
         then = datetime.now(timezone.utc)
 
         header = ""
@@ -266,6 +269,7 @@ def parse_mode(headers: MultiMapping[str]) -> black.Mode:
         raise HeaderError(
             f"Invalid value for {LINE_LENGTH_HEADER}: {headers.get(LINE_LENGTH_HEADER)}"
         ) from None
+
     if line_length < 1:
         raise HeaderError(f"{LINE_LENGTH_HEADER} must be a positive integer")
 
@@ -327,8 +331,10 @@ def parse_python_variant_header(value: str) -> tuple[bool, set[black.TargetVersi
             version = version.strip()
             if version.startswith("py"):
                 version = version[len("py") :]
+
             if not version:
                 raise InvalidVariantHeader("expected e.g. '3.7', 'py3.5'")
+
             if "." in version:
                 major_str, *rest = version.split(".")
                 if len(rest) > 1 and (
@@ -338,10 +344,12 @@ def parse_python_variant_header(value: str) -> tuple[bool, set[black.TargetVersi
             else:
                 major_str = version[0]
                 rest = [version[1:]] if len(version) > 1 else []
+
             try:
                 major = int(major_str)
                 if major not in (2, 3):
                     raise InvalidVariantHeader("major version must be 2 or 3")
+
                 if len(rest) > 0:
                     minor = int(rest[0])
                     if major == 2:
@@ -349,12 +357,15 @@ def parse_python_variant_header(value: str) -> tuple[bool, set[black.TargetVersi
                 else:
                     # Default to lowest supported minor version.
                     minor = 7 if major == 2 else 3
+
                 version_str = f"PY{major}{minor}"
                 if major == 3 and not hasattr(black.TargetVersion, version_str):
                     raise InvalidVariantHeader(f"3.{minor} is not supported")
+
                 versions.add(black.TargetVersion[version_str])
             except (KeyError, ValueError):
                 raise InvalidVariantHeader("expected e.g. '3.7', 'py3.5'") from None
+
         return False, versions
 
 

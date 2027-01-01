@@ -69,6 +69,7 @@ class TokenProxy:
             finally:
                 self._lookahead_start = start
                 self._lookahead_position = position
+
             return
 
         self._lookahead_start = 0
@@ -92,6 +93,7 @@ class TokenProxy:
             while point >= len(eaten_tokens):
                 token = next(self._tokens)
                 eaten_tokens.append(token)
+
             return token
 
     def __iter__(self) -> "TokenProxy":
@@ -119,6 +121,7 @@ class TokenProxy:
                 break
         else:
             token = next(self._tokens)
+
         self._counter += 1
         return token
 
@@ -138,6 +141,7 @@ class Driver:
         self.grammar = grammar
         if logger is None:
             logger = logging.getLogger(__name__)
+
         self.logger = logger
 
     def parse_tokens(self, tokens: Iterable[TokenInfo], debug: bool = False) -> NL:
@@ -163,23 +167,29 @@ class Driver:
                     prefix += "\n" * (s_lineno - lineno)
                     lineno = s_lineno
                     column = 0
+
                 if column < s_column:
                     prefix += line_text[column:s_column]
                     column = s_column
+
             if type in (tokenize.COMMENT, tokenize.NL):
                 prefix += value
                 lineno, column = end
                 if value.endswith("\n"):
                     lineno += 1
                     column = 0
+
                 continue
+
             if type == token.OP:
                 type = grammar.opmap[value]
+
             if debug:
                 assert type is not None
                 self.logger.debug(
                     "%s %r (prefix=%r)", token.tok_name[type], value, prefix
                 )
+
             if type == token.INDENT:
                 indent_columns.append(len(value))
                 _prefix = prefix + value
@@ -188,13 +198,17 @@ class Driver:
             elif type == token.DEDENT:
                 _indent_col = indent_columns.pop()
                 prefix, _prefix = self._partially_consume_prefix(prefix, _indent_col)
+
             if p.addtoken(cast(int, type), value, (prefix, start)):
                 if debug:
                     self.logger.debug("Stop.")
+
                 break
+
             prefix = ""
             if type in {token.INDENT, token.DEDENT}:
                 prefix = _prefix
+
             lineno, column = end
             # FSTRING_MIDDLE and TSTRING_MIDDLE are the only token that can end with a
             # newline, and `end` will point to the next line. For that case, don't
@@ -209,6 +223,7 @@ class Driver:
             # We never broke out -- EOF is too soon (how can this happen???)
             assert start is not None
             raise parse.ParseError("incomplete input", type, value, (prefix, start))
+
         assert p.rootnode is not None
         return p.rootnode
 
@@ -244,6 +259,7 @@ class Driver:
             else:
                 # indent is finished
                 wait_for_nl = True
+
         return "".join(lines), current_line
 
 
@@ -251,6 +267,7 @@ def _generate_pickle_name(gt: Path, cache_dir: Path | None = None) -> str:
     head, tail = os.path.splitext(gt)
     if tail == ".txt":
         tail = ""
+
     name = head + tail + ".".join(map(str, sys.version_info)) + ".pickle"
     if cache_dir:
         return os.path.join(cache_dir, os.path.basename(name))
@@ -293,6 +310,7 @@ def load_grammar(
         except OSError:
             # Ignore error, caching is not vital.
             pass
+
     return g_generated
 
 
@@ -300,8 +318,10 @@ def _newer(a: str, b: str) -> bool:
     """Inquire whether file a was written since file b."""
     if not os.path.exists(a):
         return False
+
     if not os.path.exists(b):
         return True
+
     return os.path.getmtime(a) >= os.path.getmtime(b)
 
 
@@ -323,9 +343,11 @@ def main(*args: str) -> bool:
     """
     if not args:
         args = tuple(sys.argv[1:])
+
     logging.basicConfig(level=logging.INFO, stream=sys.stdout, format="%(message)s")
     for gt in args:
         load_grammar(gt, save=True, force=True)
+
     return True
 
 

@@ -37,6 +37,7 @@ def type_repr(type_num: int) -> str | int:
             val = getattr(pygram.python_symbols, name)
             if type(val) == int:
                 _type_reprs[val] = name
+
     return _type_reprs.setdefault(type_num, type_num)
 
 
@@ -77,6 +78,7 @@ class Base:
         """
         if self.__class__ is not other.__class__:
             return NotImplemented
+
         return self._eq(other)
 
     @property
@@ -119,12 +121,14 @@ class Base:
         assert new is not None
         if not isinstance(new, list):
             new = [new]
+
         parent = self.parent
         for i, ch in enumerate(parent.children):
             if ch is self:
                 break
         else:
             raise AssertionError((parent.children, self, new))
+
         # Splice the new children in place of `self` and keep the cached sibling
         # maps valid without rebuilding them, which would be O(len(children)) per
         # call and quadratic when many children are replaced while siblings are
@@ -133,6 +137,7 @@ class Base:
         parent.children[i : i + 1] = new
         for x in new:
             x.parent = parent
+
         self.parent = None
 
     def get_lineno(self) -> int | None:
@@ -141,7 +146,9 @@ class Base:
         while not isinstance(node, Leaf):
             if not node.children:
                 return None
+
             node = node.children[0]
+
         return node.lineno
 
     def remove(self, search_start: int = 0) -> int | None:
@@ -166,6 +173,7 @@ class Base:
                     self.parent._remove_from_sibling_maps(self)
                     self.parent = None
                     return i
+
         return None
 
     @property
@@ -179,6 +187,7 @@ class Base:
 
         if self.parent.next_sibling_map is None:
             self.parent.update_sibling_maps()
+
         assert self.parent.next_sibling_map is not None
         return self.parent.next_sibling_map[id(self)]
 
@@ -193,6 +202,7 @@ class Base:
 
         if self.parent.prev_sibling_map is None:
             self.parent.update_sibling_maps()
+
         assert self.parent.prev_sibling_map is not None
         return self.parent.prev_sibling_map[id(self)]
 
@@ -211,6 +221,7 @@ class Base:
     def depth(self) -> int:
         if self.parent is None:
             return 0
+
         return 1 + self.parent.depth()
 
 
@@ -243,6 +254,7 @@ class Node(Base):
         for ch in self.children:
             assert ch.parent is None, repr(ch)
             ch.parent = self
+
         self.invalidate_sibling_maps()
         if prefix is not None:
             self.prefix = prefix
@@ -291,6 +303,7 @@ class Node(Base):
         """
         if not self.children:
             return ""
+
         return self.children[0].prefix
 
     @prefix.setter
@@ -345,6 +358,7 @@ class Node(Base):
         next_map = self.next_sibling_map
         if prev_map is None or next_map is None:
             return
+
         before = self.children[i - 1] if i > 0 else None
         after = self.children[i + 1] if i + 1 < len(self.children) else None
         prev_map[id(child)] = before
@@ -359,9 +373,11 @@ class Node(Base):
         next_map = self.next_sibling_map
         if prev_map is None or next_map is None:
             return
+
         if id(child) not in prev_map:
             self.invalidate_sibling_maps()
             return
+
         before = prev_map.pop(id(child))
         after = next_map.pop(id(child))
         next_map[id(before)] = after
@@ -374,9 +390,11 @@ class Node(Base):
         next_map = self.next_sibling_map
         if prev_map is None or next_map is None:
             return
+
         if id(old) not in prev_map:
             self.invalidate_sibling_maps()
             return
+
         before = prev_map.pop(id(old))
         after = next_map.pop(id(old))
         prev_map[id(child)] = before
@@ -391,9 +409,11 @@ class Node(Base):
         next_map = self.next_sibling_map
         if prev_map is None or next_map is None:
             return
+
         if id(old) not in prev_map:
             self.invalidate_sibling_maps()
             return
+
         before = prev_map.pop(id(old))
         after = next_map.pop(id(old))
         previous = before
@@ -401,6 +421,7 @@ class Node(Base):
             prev_map[id(child)] = previous
             next_map[id(previous)] = child
             previous = child
+
         next_map[id(previous)] = after
         if after is not None:
             prev_map[id(after)] = previous
@@ -415,6 +436,7 @@ class Node(Base):
             _prev[id(current)] = previous
             _next[id(previous)] = current
             previous = current
+
         _next[id(current)] = None
 
 
@@ -485,10 +507,12 @@ class Leaf(Base):
             self._prefix = ""
             self.lineno = 0
             self.column = 0
+
         self.type = type
         self.value = value
         if prefix is not None:
             self._prefix = prefix
+
         self.children = []
         self.opening_bracket = opening_bracket
         self.fmt_pass_converted_first_leaf = fmt_pass_converted_first_leaf
@@ -565,6 +589,7 @@ def convert(gr: Grammar, raw_node: RawNode) -> NL:
         assert children is not None
         if len(children) == 1:
             return children[0]
+
         return Node(type, children)
     else:
         return Leaf(type, value or "", context=context)

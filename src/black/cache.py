@@ -36,6 +36,7 @@ def get_cache_dir(cache_dir: Path | None = None) -> Path:
     default_cache_dir = user_cache_dir("black")
     if cache_dir is None:
         cache_dir = Path(os.environ.get("BLACK_CACHE_DIR") or default_cache_dir)
+
     cache_dir = cache_dir / __version__
     return cache_dir
 
@@ -52,6 +53,7 @@ def _cache_key(src: Path, resolved: Path) -> str:
     # with a different suffix needs its own entry. NUL cannot occur in a path.
     if src.suffix != resolved.suffix:
         return f"{resolved}\0{src.suffix}"
+
     return str(resolved)
 
 
@@ -75,6 +77,7 @@ class Cache:
             # Likely file too long; see #4172 and #4174
             err(f"Unable to read cache file {cache_file} due to {e}")
             return cls(mode, cache_file)
+
         if not exists:
             return cls(mode, cache_file)
 
@@ -117,10 +120,12 @@ class Cache:
         st = res_src.stat()
         if st.st_size != old.st_size:
             return True
+
         if st.st_mtime != old.st_mtime:
             new_hash = Cache.hash_digest(res_src)
             if new_hash != old.hash:
                 return True
+
         return False
 
     def filtered_cached(self, sources: Iterable[Path]) -> tuple[set[Path], set[Path]]:
@@ -136,6 +141,7 @@ class Cache:
                 changed.add(src)
             else:
                 done.add(src)
+
         return changed, done
 
     def record(self, source: Path, data: FileData) -> None:
@@ -156,6 +162,7 @@ class Cache:
                     k: (*v,) for k, v in self.file_data.items()
                 }
                 pickle.dump(data, f, protocol=4)
+
             os.replace(f.name, self.cache_file)
         except OSError:
             if tmp_name is not None:

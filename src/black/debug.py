@@ -41,6 +41,7 @@ class DebugVisitor(Visitor[T]):
                 # We don't have to handle prefixes for `Node` objects since
                 # that delegates to the first child anyway.
                 self.out(f" {node.prefix!r}", fg="green", bold=False, nl=False)
+
             self.out(f" {node.value!r}", fg="blue", bold=False)
 
     @classmethod
@@ -52,4 +53,5 @@ class DebugVisitor(Visitor[T]):
         v: DebugVisitor[None] = DebugVisitor()
         if isinstance(code, str):
             code = lib2to3_parse(code)
+
         list(v.visit(code))

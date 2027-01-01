@@ -26,12 +26,14 @@ class ParserGenerator:
         if stream is None:
             stream = open(filename, encoding="utf-8")
             close_stream = stream.close
+
         self.filename = filename
         self.generator = tokenize.tokenize(stream.read())
         self.gettoken()  # Initialize lookahead
         self.dfas, self.startsymbol = self.parse()
         if close_stream is not None:
             close_stream()
+
         self.first = {}  # map from symbol name to set of tokens
         self.addfirstsets()
 
@@ -45,6 +47,7 @@ class ParserGenerator:
             i = 256 + len(c.symbol2number)
             c.symbol2number[name] = i
             c.number2symbol[i] = name
+
         for name in names:
             dfa = self.dfas[name]
             states = []
@@ -52,11 +55,15 @@ class ParserGenerator:
                 arcs = []
                 for label, next in sorted(state.arcs.items()):
                     arcs.append((self.make_label(c, label), dfa.index(next)))
+
                 if state.isfinal:
                     arcs.append((0, dfa.index(state)))
+
                 states.append(arcs)
+
             c.states.append(states)
             c.dfas[c.symbol2number[name]] = (states, self.make_first(c, name))
+
         c.start = c.symbol2number[self.startsymbol]
         return c
 
@@ -68,6 +75,7 @@ class ParserGenerator:
             ilabel = self.make_label(c, label)
             ##assert ilabel not in first # XXX failed on <> ... !=
             first[ilabel] = 1
+
         return first
 
     def make_label(self, c: PgenGrammar, label: str) -> int:
@@ -127,6 +135,7 @@ class ParserGenerator:
         for name in names:
             if name not in self.first:
                 self.calcfirst(name)
+
             # print name, self.first[name].keys()
 
     def calcfirst(self, name: str) -> None:
@@ -145,11 +154,13 @@ class ParserGenerator:
                     self.calcfirst(label)
                     fset = self.first[label]
                     assert fset is not None
+
                 totalset.update(fset)
                 overlapcheck[label] = fset
             else:
                 totalset[label] = 1
                 overlapcheck[label] = {label: 1}
+
         inverse: dict[str, str] = {}
         for label, itsfirst in overlapcheck.items():
             for symbol in itsfirst:
@@ -158,7 +169,9 @@ class ParserGenerator:
                         f"rule {name} is ambiguous; {symbol} is in the first sets of"
                         f" {label} as well as {inverse[symbol]}"
                     )
+
                 inverse[symbol] = label
+
         self.first[name] = totalset
 
     def parse(self) -> tuple[dict[str, list["DFAState"]], str]:
@@ -168,6 +181,7 @@ class ParserGenerator:
         while self.type != token.ENDMARKER:
             while self.type == token.NEWLINE:
                 self.gettoken()
+
             # RULE: NAME ':' RHS NEWLINE
             name = self.expect(token.NAME)
             self.expect(token.OP, ":")
@@ -183,6 +197,7 @@ class ParserGenerator:
             # print name, oldlen, newlen
             if startsymbol is None:
                 startsymbol = name
+
         assert startsymbol is not None
         return dfas, startsymbol
 
@@ -203,6 +218,7 @@ class ParserGenerator:
             assert isinstance(state, NFAState)
             if state in base:
                 return
+
             base[state] = 1
             for label, next in state.arcs:
                 if label is None:
@@ -215,6 +231,7 @@ class ParserGenerator:
                 for label, next in nfastate.arcs:
                     if label is not None:
                         addclosure(next, arcs.setdefault(label, {}))
+
             for label, nfaset in sorted(arcs.items()):
                 for st in states:
                     if st.nfaset == nfaset:
@@ -222,7 +239,9 @@ class ParserGenerator:
                 else:
                     st = DFAState(nfaset, finish)
                     states.append(st)
+
                 state.addarc(st, label)
+
         return states  # List of DFAState instances; first one is start
 
     def simplify_dfa(self, dfa: list["DFAState"]) -> None:
@@ -243,6 +262,7 @@ class ParserGenerator:
                         del dfa[j]
                         for state in dfa:
                             state.unifystate(state_j, state_i)
+
                         changes = True
                         break
 
@@ -261,6 +281,7 @@ class ParserGenerator:
                 a, z = self.parse_alt()
                 aa.addarc(a)
                 z.addarc(zz)
+
             return aa, zz
 
     def parse_alt(self) -> tuple["NFAState", "NFAState"]:
@@ -270,6 +291,7 @@ class ParserGenerator:
             c, d = self.parse_item()
             b.addarc(c)
             b = d
+
         return a, b
 
     def parse_item(self) -> tuple["NFAState", "NFAState"]:
@@ -285,6 +307,7 @@ class ParserGenerator:
             value = self.value
             if value not in ("+", "*"):
                 return a, z
+
             self.gettoken()
             z.addarc(a)
             if value == "+":
@@ -313,6 +336,7 @@ class ParserGenerator:
     def expect(self, type: int, value: Any | None = None) -> str:
         if self.type != type or (value is not None and self.value != value):
             self.raise_error(f"expected {type}/{value}, got {self.type}/{self.value}")
+
         value = self.value
         self.gettoken()
         return value
@@ -321,6 +345,7 @@ class ParserGenerator:
         tup = next(self.generator)
         while tup[0] in (tokenize.COMMENT, tokenize.NL):
             tup = next(self.generator)
+
         self.type, self.value, self.begin, self.end, self.line = tup
         # print token.tok_name[self.type], repr(self.value)
 
@@ -371,13 +396,16 @@ class DFAState:
         assert isinstance(other, DFAState)
         if self.isfinal != other.isfinal:
             return False
+
         # Can't just return self.arcs == other.arcs, because that
         # would invoke this method recursively, with cycles...
         if len(self.arcs) != len(other.arcs):
             return False
+
         for label, next in self.arcs.items():
             if next is not other.arcs.get(label):
                 return False
+
         return True
 
     __hash__: Any = None  # For Py3 compatibility.

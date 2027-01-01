@@ -58,6 +58,7 @@ class BlackDTestCase(AioHTTPTestCase):
             result = CliRunner().invoke(blackd.main, [])
             if result.exception is not None:
                 raise result.exception
+
             self.assertEqual(result.exit_code, 0)
 
     async def get_application(self) -> web.Application:
@@ -419,7 +420,9 @@ class BlackDTestCase(AioHTTPTestCase):
                 for _ in range(20):
                     if started.is_set():
                         break
+
                     await asyncio.sleep(0.01)
+
                 self.assertTrue(started.is_set())
 
                 task2 = asyncio.create_task(

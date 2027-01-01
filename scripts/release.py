@@ -87,6 +87,7 @@ def get_git_tags(include_pre: bool = False) -> list[str]:
     if not cp.stdout:
         LOG.error(f"Returned no git tags; stderr: {cp.stderr}")
         raise NoGitTagsError
+
     git_tags = cp.stdout.splitlines()
     return sorted(
         (t for t in git_tags if is_valid_version(t, include_pre)),
@@ -130,6 +131,7 @@ class SourceFiles:
         versions = get_git_tags()
         if versions:
             return versions[0]
+
         return None
 
     def get_next_version(self) -> str:
@@ -143,6 +145,7 @@ class SourceFiles:
         current_version = self.get_current_version()
         if not current_version or not current_version.startswith(base_calver):
             return f"{base_calver}0"
+
         return f"{base_calver}{Version(current_version).micro + 1}"
 
     def get_prerelease_version(self) -> str:
@@ -157,6 +160,7 @@ class SourceFiles:
         if not last_prerelease:
             LOG.debug("No previous prerelease, defaulting to 1")
             return f"{base}1"
+
         LOG.debug("Found previous prerelease")
         pre = Version(last_prerelease).pre
         return f"{base}{pre[1] + 1 if pre else 1}"
@@ -179,6 +183,7 @@ class SourceFiles:
         current_version = self.get_current_version()
         if not current_version:
             return
+
         next_version = self.get_next_version()
 
         for doc_path in self.version_doc_paths:
@@ -310,6 +315,7 @@ def main() -> int:
             changes = sf.get_changelog()
             if not changes:
                 return 1
+
             print(changes)
             return 0
         case None:

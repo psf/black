@@ -87,6 +87,7 @@ def cache_dir(exists: bool = True) -> Iterator[Path]:
         cache_dir = Path(workspace)
         if not exists:
             cache_dir = cache_dir / "new"
+
         with patch("black.cache.CACHE_DIR", cache_dir):
             yield cache_dir
 
@@ -96,6 +97,7 @@ def cache_files(cache: black.Cache, *sources: Path) -> None:
     for src in sources:
         data = cache.get_file_data(src.stat().st_mtime, src.read_bytes())
         cache.record(src, data)
+
     cache.write()
 
 
@@ -137,6 +139,7 @@ def invokeBlack(
     runner = BlackRunner()
     if ignore_config:
         args = ["--verbose", "--config", str(THIS_DIR / "empty.toml"), *args]
+
     result = runner.invoke(black.main, args, catch_exceptions=False)
     assert result.stdout_bytes is not None
     assert result.stderr_bytes is not None
@@ -183,6 +186,7 @@ def test_docstring_doctests_remain_executable(
                     docstring, {}, node.name, "example.py", 0
                 )
                 runner.run(test, out=output.write)
+
         assert runner.tries == attempted
         assert runner.failures == 0, output.getvalue()
 
@@ -380,6 +384,7 @@ class BlackTestCase(BlackBaseTestCase):
             actual = tmp_file.read_text(encoding="utf-8")
         finally:
             os.unlink(tmp_file)
+
         self.assertFormatEqual(expected, actual)
 
     @patch("black.dump_to_file", dump_to_stderr)
@@ -398,12 +403,14 @@ class BlackTestCase(BlackBaseTestCase):
                 # https://github.com/psf/black/pull/3348
                 with open(tmp_file, "wb") as f:
                     f.write(nl.encode("utf-8"))
+
             try:
                 self.assertFalse(ff(tmp_file, write_back=black.WriteBack.YES))
                 with open(tmp_file, "rb") as f:
                     actual = f.read().decode("utf-8")
             finally:
                 os.unlink(tmp_file)
+
             self.assertFormatEqual(expected, actual)
 
     def test_piping(self) -> None:
@@ -498,12 +505,14 @@ class BlackTestCase(BlackBaseTestCase):
         contents = diff("x = 1\n", "x = 1  \n", "old", "new")
         with patch.dict(os.environ, {"NO_COLOR": ""}):
             colored = color_diff(contents)
+
         assert unstyle(colored) == contents
         assert "\033[32m+x = 1\033[41m  \033[0m" in colored
         # Context lines and lines without trailing whitespace are unchanged.
         contents = diff("a = 1\nb = 2\n", "a = 1\nb = 3\n", "old", "new")
         with patch.dict(os.environ, {"NO_COLOR": ""}):
             colored = color_diff(contents)
+
         assert unstyle(colored) == contents
         assert "\033[32m+b = 3\033[0m" in colored
         assert "\033[31m-b = 2\033[0m" in colored
@@ -522,6 +531,7 @@ class BlackTestCase(BlackBaseTestCase):
             result = BlackRunner().invoke(
                 black.main, args, input=BytesIO(source.encode("utf-8"))
             )
+
         actual = result.output
         self.assertNotIn("\033[", actual)
 
@@ -582,6 +592,7 @@ class BlackTestCase(BlackBaseTestCase):
             actual = tmp_file.read_text(encoding="utf-8")
         finally:
             os.unlink(tmp_file)
+
         self.assertFormatEqual(expected, actual)
         with patch("black.dump_to_file", dump_to_stderr):
             black.assert_equivalent(source, actual)
@@ -602,6 +613,7 @@ class BlackTestCase(BlackBaseTestCase):
             self.assertEqual(result.exit_code, 0)
         finally:
             os.unlink(tmp_file)
+
         actual = result.stdout
         actual = diff_header.sub(DETERMINISTIC_HEADER, actual)
         if expected != actual:
@@ -624,6 +636,7 @@ class BlackTestCase(BlackBaseTestCase):
             )
         finally:
             os.unlink(tmp_file)
+
         actual = result.output
         # We check the contents of the diff in `test_expression_diff`. All
         # we need to check here is that color codes exist in the result.
@@ -745,6 +758,7 @@ class BlackTestCase(BlackBaseTestCase):
             output = io.StringIO(newline="")
             with patch("sys.stdout", output):
                 ff(test_file, mode=mode, write_back=black.WriteBack.DIFF)
+
             actual = output.getvalue()
             self.assertIn(" Header will be skipped\r\n-i = [1,2,3]\r\n", actual)
             self.assertNotIn("\r\r\n", actual)
@@ -812,6 +826,7 @@ class BlackTestCase(BlackBaseTestCase):
             self.assertEqual(result.exit_code, 0)
         finally:
             os.unlink(tmp_file)
+
         actual = result.stdout
         actual = diff_header.sub(DETERMINISTIC_HEADER, actual)
         actual = actual.rstrip() + "\n"  # the diff output has a trailing space
@@ -844,6 +859,7 @@ class BlackTestCase(BlackBaseTestCase):
         self.assertFormatEqual(expected, actual)
         if sys.version_info >= (3, 15):
             black.assert_equivalent(source, actual)
+
         black.assert_stable(source, actual, DEFAULT_MODE)
         self.invokeBlack([str(source_path), "--target-version", "py315", "--fast"])
 
@@ -883,6 +899,7 @@ class BlackTestCase(BlackBaseTestCase):
                 force_exclude=None,
                 stdin_filename=None,
             )
+
         assert not any(
             mock_args[1].startswith("is a symbolic link that points outside")
             for _, mock_args, _ in report.path_ignored.mock_calls
@@ -1115,6 +1132,7 @@ class BlackTestCase(BlackBaseTestCase):
             src.write_text("x = 1\n", encoding="utf-8")
             with patch.dict(os.environ, {"GITHUB_OUTPUT": str(output_file)}):
                 self.invokeBlack([str(src)])
+
             content = output_file.read_text(encoding="utf-8")
             self.assertIn("is_formatted=false\n", content)
 
@@ -1122,6 +1140,7 @@ class BlackTestCase(BlackBaseTestCase):
             src.write_text("x =   1\n", encoding="utf-8")
             with patch.dict(os.environ, {"GITHUB_OUTPUT": str(output_file)}):
                 self.invokeBlack([str(src), "--quiet"])
+
             content = output_file.read_text(encoding="utf-8")
             self.assertIn("is_formatted=true\n", content)
 
@@ -1129,6 +1148,7 @@ class BlackTestCase(BlackBaseTestCase):
             src.write_text("x =   1\n", encoding="utf-8")
             with patch.dict(os.environ, {"GITHUB_OUTPUT": str(output_file)}):
                 self.invokeBlack([str(src), "--check"], exit_code=1)
+
             content = output_file.read_text(encoding="utf-8")
             self.assertIn("is_formatted=true\n", content)
 
@@ -1234,6 +1254,7 @@ class BlackTestCase(BlackBaseTestCase):
         report.done(Path("f1"), black.Changed.YES)
         with patch.dict(os.environ, {"NO_COLOR": "1"}):
             output = str(report)
+
         self.assertEqual(output, unstyle(output))
 
     def test_report_ignores_empty_no_color(self) -> None:
@@ -1241,11 +1262,13 @@ class BlackTestCase(BlackBaseTestCase):
         report.done(Path("f1"), black.Changed.YES)
         with patch.dict(os.environ, {"NO_COLOR": ""}):
             output = str(report)
+
         self.assertIn("\033[", output)
 
     def test_lib2to3_parse(self) -> None:
         with self.assertRaises(black.InvalidInput) as exc_info:
             black.lib2to3_parse("invalid syntax")
+
         error = exc_info.exception
         restored_error = pickle.loads(pickle.dumps(error))
         self.assertEqual((error.lineno, error.column), (1, 8))
@@ -1282,6 +1305,7 @@ class BlackTestCase(BlackBaseTestCase):
                             for st_dfa, st_state, _, st_child in prefix_entries:
                                 self.assertFalse(st_dfa[st_state][2])
                                 self.assertIsNone(st_child)
+
                             if last_step is not None:
                                 last_dfa, last_state, _ = last_step
                                 self.assertFalse(last_dfa[last_state][2])
@@ -1317,6 +1341,7 @@ class BlackTestCase(BlackBaseTestCase):
                     # f"The full node is\n{node!r}"
                 ),
             )
+
         # skip the '# output' comment at the top of the output part
         for relaxed_test in relaxed.split("##")[1:]:
             node = black.lib2to3_parse(relaxed_test)
@@ -1497,10 +1522,12 @@ class BlackTestCase(BlackBaseTestCase):
 
         with patch("black.debug.out", out):
             DebugVisitor.show(source)
+
         actual = "\n".join(out_lines) + "\n"
         log_name = ""
         if expected != actual:
             log_name = black.dump_to_file(*out_lines)
+
         self.assertEqual(
             expected,
             actual,
@@ -1512,12 +1539,15 @@ class BlackTestCase(BlackBaseTestCase):
         empty = ""
         with self.assertRaises(black.NothingChanged):
             black.format_file_contents(empty, mode=mode, fast=False)
+
         just_nl = "\n"
         with self.assertRaises(black.NothingChanged):
             black.format_file_contents(just_nl, mode=mode, fast=False)
+
         same = "j = [1, 2, 3]\n"
         with self.assertRaises(black.NothingChanged):
             black.format_file_contents(same, mode=mode, fast=False)
+
         different = "j = [1,2,3]"
         expected = same
         actual = black.format_file_contents(different, mode=mode, fast=False)
@@ -1525,6 +1555,7 @@ class BlackTestCase(BlackBaseTestCase):
         invalid = "return if you can"
         with self.assertRaises(black.InvalidInput) as e:
             black.format_file_contents(invalid, mode=mode, fast=False)
+
         self.assertEqual(
             str(e.exception),
             "cannot parse: 1:7\n"
@@ -1535,6 +1566,7 @@ class BlackTestCase(BlackBaseTestCase):
         just_crlf = "\r\n"
         with self.assertRaises(black.NothingChanged):
             black.format_file_contents(just_crlf, mode=mode, fast=False)
+
         just_whitespace_nl = "\n\t\n \n\t \n \t\n\n"
         actual = black.format_file_contents(just_whitespace_nl, mode=mode, fast=False)
         self.assertEqual("\n", actual)
@@ -1602,6 +1634,7 @@ class BlackTestCase(BlackBaseTestCase):
                 (workspace / "two.py").resolve(),
             ]:
                 f.write_text('print("hello")\n', encoding="utf-8")
+
             self.invokeBlack([str(workspace)])
 
     @event_loop()
@@ -1665,6 +1698,7 @@ class BlackTestCase(BlackBaseTestCase):
                 symlink.symlink_to("nonexistent.py")
             except (OSError, NotImplementedError) as e:
                 self.skipTest(f"Can't create symlinks: {e}")
+
             self.invokeBlack([str(workspace.resolve())])
 
     def test_single_file_force_pyi(self) -> None:
@@ -1680,6 +1714,7 @@ class BlackTestCase(BlackBaseTestCase):
             assert not pyi_cache.is_changed(path)
             normal_cache = black.Cache.read(DEFAULT_MODE, workspace)
             assert normal_cache.is_changed(path)
+
         self.assertFormatEqual(expected, actual)
         black.assert_equivalent(contents, actual)
         black.assert_stable(contents, actual, pyi_mode)
@@ -1696,10 +1731,12 @@ class BlackTestCase(BlackBaseTestCase):
             ]
             for path in paths:
                 path.write_text(contents, encoding="utf-8")
+
             self.invokeBlack([str(p) for p in paths] + ["--pyi"])
             for path in paths:
                 actual = path.read_text(encoding="utf-8")
                 self.assertEqual(actual, expected)
+
             # verify cache with --pyi is separate
             pyi_cache = black.Cache.read(pyi_mode, workspace)
             normal_cache = black.Cache.read(reg_mode, workspace)
@@ -1730,6 +1767,7 @@ class BlackTestCase(BlackBaseTestCase):
             assert not py36_cache.is_changed(path)
             normal_cache = black.Cache.read(reg_mode, workspace)
             assert normal_cache.is_changed(path)
+
         self.assertEqual(actual, expected)
 
     @event_loop()
@@ -1744,10 +1782,12 @@ class BlackTestCase(BlackBaseTestCase):
             ]
             for path in paths:
                 path.write_text(source, encoding="utf-8")
+
             self.invokeBlack([str(p) for p in paths] + PY36_ARGS)
             for path in paths:
                 actual = path.read_text(encoding="utf-8")
                 self.assertEqual(actual, expected)
+
             # verify cache with --target-version is separate
             pyi_cache = black.Cache.read(py36_mode, workspace)
             normal_cache = black.Cache.read(reg_mode, workspace)
@@ -1902,6 +1942,7 @@ class BlackTestCase(BlackBaseTestCase):
                     # It's `format_stdin_to_stdout()` calling `io.TextIOWrapper()`,
                     # return our mock object.
                     return output
+
                 # It's something else (i.e. `decode_bytes()`) calling
                 # `io.TextIOWrapper()`, pass through to the original implementation.
                 # See discussion in https://github.com/psf/black/pull/2489
@@ -1923,6 +1964,7 @@ class BlackTestCase(BlackBaseTestCase):
                     )
                 except io.UnsupportedOperation:
                     pass  # StringIO does not support detach
+
                 assert (
                     output.getvalue() == expected
                 ), f"incorrect formatting of {repr(content)}"
@@ -1934,6 +1976,7 @@ class BlackTestCase(BlackBaseTestCase):
             changed = black.format_stdin_to_stdout(
                 fast=False, write_back=black.WriteBack.YES, mode=DEFAULT_MODE
             )
+
         self.assertTrue(changed)
         self.assertEqual(output.getvalue(), 'message = "café"\n')
         self.assertFalse(source.closed)
@@ -1953,6 +1996,7 @@ class BlackTestCase(BlackBaseTestCase):
                 changed = black.format_stdin_to_stdout(
                     fast=True, content=src, write_back=write_back, mode=DEFAULT_MODE
                 )
+
             self.assertTrue(changed)
             self.assertEqual(output.getvalue(), expected)
             self.assertFalse(output.closed)
@@ -1963,6 +2007,7 @@ class BlackTestCase(BlackBaseTestCase):
                 black.format_stdin_to_stdout(
                     fast=True, content=src, write_back=write_back, mode=DEFAULT_MODE
                 )
+
             actual = unstyle(output.getvalue())
             self.assertIn("-print ( 'hello' )\n", actual)
             self.assertIn('+print("hello")\n', actual)
@@ -1979,6 +2024,7 @@ class BlackTestCase(BlackBaseTestCase):
                 mode=DEFAULT_MODE,
                 report=report,
             )
+
         self.assertEqual(output.getvalue(), "x = 1\n")
         report.failed.assert_not_called()
 
@@ -1995,12 +2041,14 @@ class BlackTestCase(BlackBaseTestCase):
                         mode=DEFAULT_MODE,
                         write_back=black.WriteBack.DIFF,
                     )
+
                 self.assertTrue(changed)
                 actual = output.getvalue()
                 self.assertIn(f"-x = ( 1 ){nl}", actual)
                 self.assertIn(f"+x = 1{nl}", actual)
                 if nl == "\n":
                     self.assertNotIn("\r\n", actual)
+
                 self.assertFalse(output.closed)
                 # The file itself is left untouched.
                 self.assertEqual(test_file.read_bytes(), f"x = ( 1 ){nl}".encode())
@@ -2018,6 +2066,7 @@ class BlackTestCase(BlackBaseTestCase):
                 self.assertIn(
                     prefix + os.fsencode(test_file) + b"\t", result.stdout_bytes
                 )
+
             self.assertIn(b'+x = "\xe9"\n', result.stdout_bytes)
             self.assertEqual(test_file.read_bytes(), source)
 
@@ -2699,6 +2748,7 @@ class BlackTestCase(BlackBaseTestCase):
         def flaky_resolve(self: Path, strict: bool = False) -> Path:
             if "network-drive" in str(self):
                 raise PermissionError(5, "Access is denied", str(self))
+
             return real_resolve(self, strict=strict)
 
         with TemporaryDirectory() as workspace:
@@ -2730,6 +2780,7 @@ class BlackTestCase(BlackBaseTestCase):
         def flaky_resolve(self: Path, strict: bool = False) -> Path:
             if "network-drive" in str(self):
                 raise PermissionError(5, "Access is denied", str(self))
+
             return real_resolve(self, strict=strict)
 
         with TemporaryDirectory() as workspace:
@@ -2779,6 +2830,7 @@ class BlackTestCase(BlackBaseTestCase):
     def test_is_filesystem_root_error_handling(self) -> None:
         with patch.object(Path, "resolve", side_effect=OSError("permission denied")):
             self.assertFalse(black.files.is_filesystem_root(Path("/")))
+
         with patch.object(Path, "resolve", side_effect=RuntimeError("symlink loop")):
             self.assertFalse(black.files.is_filesystem_root(Path("/")))
 
@@ -2865,6 +2917,7 @@ class BlackTestCase(BlackBaseTestCase):
             def invoke(args: list[str]) -> tuple[int, str]:
                 for path in (project1 / "a.py", project2 / "b.py"):
                     path.write_text("x=1\n", encoding="utf-8")
+
                 result = runner.invoke(
                     black.main,
                     [str(project1), str(project2), *args],
@@ -3013,6 +3066,7 @@ class BlackTestCase(BlackBaseTestCase):
             self.assertEqual(result.exit_code, 0)
         finally:
             os.unlink(tmp_file)
+
         actual = result.stdout
         actual = diff_header.sub(DETERMINISTIC_HEADER, actual)
         self.assertEqual(actual, expected)
@@ -3590,6 +3644,7 @@ class BlackTestCase(BlackBaseTestCase):
             func_src = f'def f():\n    """{"a" * 10}{line_break}{"b" * 90}"""\n'
             with self.assertRaises(black.NothingChanged):
                 black.format_file_contents(func_src, fast=False, mode=DEFAULT_MODE)
+
             assert docstring_value(
                 black.format_str(func_src, mode=DEFAULT_MODE)
             ) == docstring_value(func_src)
@@ -3884,6 +3939,7 @@ class TestCaching:
         sources = [source_dir / "one.py"]
         if multiple_files:
             sources.append(source_dir / "two.py")
+
         for source in sources:
             source.write_text("print('hello')", encoding="utf-8")
 
@@ -4092,10 +4148,12 @@ class TestCaching:
                 contents = read_bytes(path)
                 if path == src:
                     src.write_text("x  =  2\n", encoding="utf-8")
+
                 return contents
 
             with patch.object(Path, "read_bytes", read_then_edit):
                 invokeBlack([str(src), "--check"])
+
             invokeBlack([str(src), "--check"], exit_code=1)
 
     def test_cache_single_file_edited_after_writing(self) -> None:
@@ -4108,6 +4166,7 @@ class TestCaching:
             def write_then_edit(*args: Any, **kwargs: Any) -> Iterator[Any]:
                 with original_open(*args, **kwargs) as f:
                     yield f
+
                 src.write_text("x  =  2\n", encoding="utf-8")
 
             def patched_open(file: Any, *args: Any, **kwargs: Any) -> Any:
@@ -4116,6 +4175,7 @@ class TestCaching:
 
             with patch("builtins.open", patched_open):
                 invokeBlack([str(src)])
+
             invokeBlack([str(src), "--check"], exit_code=1)
 
     @event_loop()
@@ -4152,6 +4212,7 @@ class TestCaching:
                 cmd = [str(src), "--diff"]
                 if color:
                     cmd.append("--color")
+
                 invokeBlack(cmd)
                 cache_file = get_cache_file(mode, workspace)
                 assert cache_file.exists() is False
@@ -4169,6 +4230,7 @@ class TestCaching:
             cmd = [str(src), "--diff"]
             if color:
                 cmd.append("--color")
+
             invokeBlack(cmd)
             cache = black.Cache.read(mode, workspace)
             assert not cache.is_changed(src)
@@ -4184,6 +4246,7 @@ class TestCaching:
             cmd = ["--config", str(THIS_DIR / "empty.toml"), str(src), "--diff"]
             if color:
                 cmd.append("--color")
+
             result = BlackRunner().invoke(black.main, cmd)
             assert result.exit_code == 0
             assert "1 file would be left unchanged" in result.stderr
@@ -4206,6 +4269,7 @@ class TestCaching:
             cmd = ["--config", str(THIS_DIR / "empty.toml"), "--diff", str(workspace)]
             if color:
                 cmd.append("--color")
+
             result = BlackRunner().invoke(black.main, cmd)
             assert result.exit_code == 0
             expected = "1 file would be reformatted, 1 file would be left unchanged."
@@ -4221,12 +4285,14 @@ class TestCaching:
             for tag in range(0, 4):
                 src = (workspace / f"test{tag}.py").resolve()
                 src.write_text("print('hello')", encoding="utf-8")
+
             with patch(
                 "black.concurrency.Manager", wraps=multiprocessing.Manager
             ) as mgr:
                 cmd = ["--diff", str(workspace)]
                 if color:
                     cmd.append("--color")
+
                 invokeBlack(cmd, exit_code=0)
                 # this isn't quite doing what we want, but if it _isn't_
                 # called then we cannot be using the lock it provides
@@ -4252,6 +4318,7 @@ class TestCaching:
             args = [str(src), "--line-ranges=1-1"]
             if check:
                 args.append("--check")
+
             invokeBlack(args)
             assert black.Cache.read(mode).is_changed(src)
             # A full check must still see the unformatted second line.
@@ -4429,6 +4496,7 @@ class TestCaching:
                     asyncio.get_running_loop().call_soon(
                         os.kill, os.getpid(), signal.SIGINT
                     )
+
                 return future
 
         mode = DEFAULT_MODE
@@ -4443,6 +4511,7 @@ class TestCaching:
             args = ["--config", str(THIS_DIR / "empty.toml"), "--workers", workers]
             if output:
                 args.append(output)
+
             result = BlackRunner().invoke(black.main, [*args, str(workspace)])
             assert result.exit_code == 1
             assert "Aborting..." in result.stderr
@@ -4505,6 +4574,7 @@ class TestCaching:
                 raise AssertionError(
                     f"Unhandled field type: {field.type} for field {field.name}"
                 )
+
             modes = [replace(DEFAULT_MODE, **{field.name: value}) for value in values]
             keys = [mode.get_cache_key() for mode in modes]
             assert len(set(keys)) == len(modes)
@@ -5008,6 +5078,7 @@ class TestFileCollection:
                         force_exclude=r"^/generated/",
                         expected=[],
                     )
+
                 assert_collected_sources(
                     src=["-"],
                     root=root,
@@ -5212,6 +5283,7 @@ class TestFileCollection:
             ]
             if verbose:
                 args.insert(0, "--verbose")
+
             result = BlackRunner().invoke(black.main, args)
 
             assert result.exit_code == 0, result.stderr
@@ -5306,6 +5378,7 @@ class TestDeFactoAPI:
             "black.linegen.right_hand_split", wraps=black.linegen.right_hand_split
         ) as mock_rhs:
             black.format_str(code, mode=black.Mode())
+
         assert mock_rhs.call_count < 2 * n
 
 
@@ -5424,6 +5497,7 @@ class TestASTSafety(BlackBaseTestCase):
         major, minor = sys.version_info[:2]
         if major < 3 or (major == 3 and minor < 12):
             pytest.skip("relies on 3.12+ syntax")
+
         # https://github.com/psf/black/issues/4268
         self.check_ast_equivalence(
             """print(f"{"|".join([a,b,c])}")""",
@@ -5450,6 +5524,7 @@ class TestASTSafety(BlackBaseTestCase):
         max_target = max(TargetVersion, key=lambda tv: tv.value)
         if sys.version_info[1] >= max_target.value:
             pytest.skip("no target version higher than runtime available")
+
         target_name = f"py3{sys.version_info[1] + 1}"
         code = "x = 1\n"
         args = ["--target-version", target_name, "--code", code]
@@ -5461,6 +5536,7 @@ class TestASTSafety(BlackBaseTestCase):
         max_target = max(TargetVersion, key=lambda tv: tv.value)
         if sys.version_info[1] >= max_target.value:
             pytest.skip("no target version higher than runtime available")
+
         target_name = f"py3{sys.version_info[1] + 1}"
         code = "x = 1\n"
         args = ["--fast", "--target-version", target_name, "--code", code]
@@ -5501,6 +5577,7 @@ class TestASTSafety(BlackBaseTestCase):
         max_target = max(TargetVersion, key=lambda tv: tv.value)
         if sys.version_info[1] >= max_target.value:
             pytest.skip("no target version higher than runtime available")
+
         future_target = TargetVersion[f"PY3{sys.version_info[1] + 1}"]
         mode = Mode(target_versions={future_target})
         with patch.object(
@@ -5510,6 +5587,7 @@ class TestASTSafety(BlackBaseTestCase):
         ):
             with pytest.raises(ASTSafetyError) as exc_info:
                 black.check_stability_and_equivalence("x = 1\n", "x = 1\n", mode=mode)
+
             assert "INTERNAL ERROR" not in str(exc_info.value)
 
 
@@ -5540,8 +5618,10 @@ def tracefunc(
     while funcname.startswith("@"):
         func_sig_lineno += 1
         funcname = black_source_lines[func_sig_lineno].strip()
+
     if "black/__init__.py" in filename:
         print(f"{' ' * stack}{lineno}:{funcname}")
+
     return tracefunc
 
 
@@ -5560,6 +5640,7 @@ def test_cache_stat_error_is_a_miss(tmp_path: Path) -> None:
     cache_file = get_cache_file(DEFAULT_MODE, tmp_path)
     with patch.object(type(cache_file), "exists", side_effect=OSError("too long")):
         cache = black.Cache.read(DEFAULT_MODE, tmp_path)
+
     assert cache.file_data == {}
 
 

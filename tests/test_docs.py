@@ -25,6 +25,7 @@ def check_feature_list(
             f"Could not find the {label} features list in {DOCS_PATH}. Ensure the"
             " preview-features label is present."
         )
+
     num_blank_lines_seen = 0
     seen_preview_feature_names = set()
     for line in islice(lines, start_index + 1, None):
@@ -32,7 +33,9 @@ def check_feature_list(
             num_blank_lines_seen += 1
             if num_blank_lines_seen == 3:
                 break
+
             continue
+
         if line.startswith("- "):
             match = re.search(r"^- `([a-z\d_]+)`", line)
             if match:
@@ -60,8 +63,10 @@ def test_feature_lists_are_up_to_date() -> None:
     repo_root = Path(__file__).parent.parent
     if not (repo_root / "docs").exists():
         pytest.skip("docs not found")
+
     with (repo_root / DOCS_PATH).open(encoding="utf-8") as f:
         future_style = f.readlines()
+
     preview_error = check_feature_list(
         future_style,
         {feature.name for feature in set(Preview) - UNSTABLE_FEATURES},

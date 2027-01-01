@@ -147,6 +147,7 @@ def read_pyproject_toml(
 
     if not config:
         return None
+
     spellcheck_pyproject_toml_keys(ctx, list(config), value)
 
     target_version = config.get("target_version")
@@ -199,6 +200,7 @@ def read_pyproject_toml(
     default_map: dict[str, Any] = {}
     if ctx.default_map:
         default_map.update(ctx.default_map)
+
     default_map.update(config)
 
     ctx.default_map = default_map
@@ -241,6 +243,7 @@ def _target_versions_exceed_runtime(
     """
     if not target_versions:
         return False
+
     min_target_minor = min(tv.value for tv in target_versions)
     return min_target_minor > sys.version_info[1]
 
@@ -271,6 +274,7 @@ def re_compile_maybe_verbose(regex: str) -> Pattern[str]:
     """
     if "\n" in regex:
         regex = "(?x)" + regex
+
     compiled: Pattern[str] = re.compile(regex)
     return compiled
 
@@ -653,9 +657,11 @@ def main(
             + "\n\n'SRC' and 'code' cannot be passed simultaneously."
         )
         ctx.exit(1)
+
     if not src and code is None:
         out(main.get_usage(ctx) + "\n\nOne of 'SRC' or 'code' is required.")
         ctx.exit(1)
+
     if show_files and code is not None:
         out(main.get_usage(ctx) + "\n\n'--show-files' cannot be used with 'code'.")
         ctx.exit(1)
@@ -719,6 +725,7 @@ def main(
                 out("Using configuration from project root.", fg="blue")
             else:
                 out(f"Using configuration in '{config}'.", fg="blue")
+
             if ctx.default_map:
                 for param, value in ctx.default_map.items():
                     out(f"{param}: {value}")
@@ -734,6 +741,7 @@ def main(
             f" the running version `{__version__}`!"
         )
         ctx.exit(1)
+
     if ipynb and pyi:
         err("Cannot pass both `pyi` and `ipynb` flags!")
         ctx.exit(1)
@@ -748,7 +756,9 @@ def main(
             and config is not None
         ):
             cache_dir = _resolve_or_absolute(Path(config)).parent / cache_dir
+
         cache_dir = get_cache_dir(cache_dir)
+
     if not no_cache:
         try:
             cache_dir.mkdir(parents=True, exist_ok=True)
@@ -760,13 +770,16 @@ def main(
                     "Disabling the cache.",
                     fg="blue",
                 )
+
     if not no_cache:
         pygram.initialize(cache_dir)
+
     if target_version:
         versions = set(target_version)
     else:
         # We'll autodetect later.
         versions = set()
+
     mode = Mode(
         target_versions=versions,
         line_length=line_length,
@@ -865,8 +878,10 @@ def main(
         if not sources:
             if verbose or not quiet:
                 out("No Python files are present to be formatted. Nothing to do 😴")
+
             if "GITHUB_OUTPUT" in os.environ:
                 report.write_github_outputs(Path(os.environ["GITHUB_OUTPUT"]))
+
             ctx.exit(0)
 
         if len(sources) == 1:
@@ -876,6 +891,7 @@ def main(
             if lines and src_path.suffix == ".ipynb":
                 err("Cannot use --line-ranges with ipynb files.")
                 ctx.exit(1)
+
             reformat_one(
                 src=src_path,
                 fast=fast,
@@ -903,17 +919,21 @@ def main(
     if verbose or not quiet:
         if code is None and (verbose or report.change_count or report.failure_count):
             out()
+
         out(error_msg if report.return_code else "All done! ✨ 🍰 ✨")
         if code is None:
             click.echo(str(report), err=True)
+
     if "GITHUB_OUTPUT" in os.environ:
         report.write_github_outputs(Path(os.environ["GITHUB_OUTPUT"]))
+
     ctx.exit(report.return_code)
 
 
 def _stdin_path(stdin_filename: str | None) -> Path:
     if stdin_filename:
         return Path(f"{STDIN_PLACEHOLDER}{Path(stdin_filename)}")
+
     return Path("-")
 
 
@@ -950,6 +970,7 @@ def get_sources(
                     "--stdin-filename matches the --force-exclude regular expression",
                 )
                 continue
+
             is_stdin = True
         else:
             path = Path(s)
@@ -969,6 +990,7 @@ def get_sources(
             if resolves_outside_root_or_cannot_stat(path, src_root, report):
                 if verbose:
                     out(f'Skipping invalid source: "{path}"', fg="red")
+
                 continue
 
             root_relative_path = best_effort_relative_path(path, src_root).as_posix()
@@ -991,6 +1013,7 @@ def get_sources(
 
             if verbose:
                 out(f'Found input source: "{path}"', fg="blue")
+
             sources.add(path)
             if not is_stdin and not path.is_absolute():
                 absolute_aliases.add(path.absolute())
@@ -1014,6 +1037,7 @@ def get_sources(
                     src_root: get_gitignore(root),
                     path: get_gitignore(path),
                 }
+
             sources.update(
                 gen_python_files(
                     path.iterdir(),
@@ -1031,6 +1055,7 @@ def get_sources(
         elif s == "-":
             if verbose:
                 out("Found input source stdin", fg="blue")
+
             sources.add(path)
         else:
             err(f"invalid path: {s}")
@@ -1063,10 +1088,12 @@ def reformat_code(
             content=content, fast=fast, write_back=write_back, mode=mode, lines=lines
         ):
             changed = Changed.YES
+
         report.done(path, changed)
     except Exception as exc:
         if report.verbose:
             traceback.print_exc()
+
         report.failed(path, exc, line_offset=int(mode.skip_source_first_line))
 
 
@@ -1107,6 +1134,7 @@ def reformat_one(
                 mode = replace(mode, is_pyi=True)
             elif src.suffix == ".ipynb":
                 mode = replace(mode, is_ipynb=True)
+
             if format_stdin_to_stdout(
                 fast=fast, write_back=write_back, mode=mode, lines=lines
             ):
@@ -1118,6 +1146,7 @@ def reformat_one(
                 cache = Cache.read(mode)
             else:
                 cache = Cache.read(mode, cache_dir)
+
             if cache is not None and not cache.is_changed(src):
                 changed = Changed.CACHED
             else:
@@ -1126,15 +1155,18 @@ def reformat_one(
                 )
                 if was_changed:
                     changed = Changed.YES
+
                 # Formatting only some lines doesn't make the whole file formatted, and
                 # the cache key doesn't include the line ranges, so don't record it.
                 if cache is not None and file_data is not None and not lines:
                     cache.record(src, file_data)
                     cache.write()
+
         report.done(src, changed)
     except Exception as exc:
         if report.verbose:
             traceback.print_exc()
+
         report.failed(src, exc, line_offset=int(mode.skip_source_first_line))
 
 
@@ -1148,6 +1180,7 @@ def _decode_source(
         match = re.search(rb"\r\n|[\r\n]", src)
         end = match.end() if match else len(src)
         header, src = src[:end], src[end:]
+
     return header, *decode_bytes(src, mode)
 
 
@@ -1203,6 +1236,7 @@ def _format_file_in_place(
         raise ValueError(
             f"File '{src}' cannot be parsed as valid Jupyter notebook."
         ) from None
+
     src_contents, dst_contents, newline = _prepend_header(
         header.decode(encoding), src_contents, dst_contents, newline
     )
@@ -1213,6 +1247,7 @@ def _format_file_in_place(
             f.write(dst_bytes)
             f.flush()
             dst_mtime = os.fstat(f.fileno()).st_mtime
+
         return True, Cache.get_file_data(dst_mtime, dst_bytes)
 
     if write_back in (WriteBack.DIFF, WriteBack.COLOR_DIFF):
@@ -1227,6 +1262,7 @@ def _format_file_in_place(
             # Pass the filename bytes through the source codec unchanged so
             # patch can find the file even if its name isn't in that encoding.
             name = os.fsencode(src).decode("ascii", errors="surrogateescape")
+
         src_name = f"{name}\t{then}"
         dst_name = f"{name}\t{now}"
         if mode.is_ipynb:
@@ -1305,6 +1341,7 @@ def format_stdin_to_stdout(
             # appending `newline` would write e.g. "\r\r\n" for CRLF input.
             if dst and dst[-1] != "\n" and dst[-1] != "\r":
                 dst += "\n"
+
             _write_to_stdout(dst, encoding=encoding, newline=newline)
         elif write_back in (WriteBack.DIFF, WriteBack.COLOR_DIFF) and src != dst:
             now = datetime.now(timezone.utc)
@@ -1322,8 +1359,10 @@ def format_stdin_to_stdout(
                     newline,
                 )
                 d = diff(src, dst, src_name, dst_name)
+
             if write_back == WriteBack.COLOR_DIFF:
                 d = color_diff(d)
+
             _write_to_stdout(
                 d,
                 encoding=encoding,
@@ -1338,6 +1377,7 @@ def _prepend_header(
     """Keep the skipped line's own terminator when writing the formatted body."""
     if not header:
         return src, dst, newline
+
     if newline != "\n" and header.endswith(newline):
         # The writer will restore the original line ending.
         header = header[: -len(newline)] + "\n"
@@ -1346,6 +1386,7 @@ def _prepend_header(
         src = src.replace("\n", newline)
         dst = dst.replace("\n", newline)
         newline = "\n"
+
     return header + src, header + dst, newline
 
 
@@ -1357,6 +1398,7 @@ def _diff_line_endings(
     # line. Keep the existing universal-newline handling for such files.
     if original is None or b"\r\n" not in original or re.search(rb"\r(?!\n)", original):
         return src, dst, newline
+
     # Translating the whole patch adds a CR to an unterminated final line.
     return original.decode(encoding), dst.replace("\n", newline), "\n"
 
@@ -1369,6 +1411,7 @@ def _separate_bom(encoding: str) -> tuple[str, str]:
     """
     if encoding == "utf-8-sig":
         return "\ufeff", "utf-8"
+
     return "", encoding
 
 
@@ -1386,6 +1429,7 @@ def _write_to_stdout(
     if buffer is None:
         if newline != "\n":
             content = content.replace("\n", newline)
+
         stream = wrap_stream_for_windows(sys.stdout) if wrap_for_windows else sys.stdout
         stream.write(content)
         return
@@ -1443,7 +1487,9 @@ def check_stability_and_equivalence(
                 "failed to verify equivalence of the formatted output:"
                 f" {_version_mismatch_message(mode.target_versions)}"
             ) from None
+
         raise
+
     if not is_stable:
         assert_stable(src_contents, dst_contents, mode=mode, lines=lines)
 
@@ -1468,6 +1514,7 @@ def format_file_contents(
         dst_contents, is_stable = _format_str_with_stability(
             src_contents, mode=mode, lines=lines
         )
+
     if src_contents == dst_contents:
         raise NothingChanged
 
@@ -1476,6 +1523,7 @@ def format_file_contents(
         check_stability_and_equivalence(
             src_contents, dst_contents, mode=mode, lines=lines, is_stable=is_stable
         )
+
     return dst_contents
 
 
@@ -1504,6 +1552,7 @@ def format_cell(src: str, *, fast: bool, mode: Mode) -> str:
     except ModuleNotFoundError as exc:
         if exc.name not in {"tokenize_rt", "IPython"}:
             raise
+
         raise ModuleNotFoundError(
             'Missing Jupyter dependencies. Run `pip install "black[jupyter]"`.',
             name=exc.name,
@@ -1511,14 +1560,17 @@ def format_cell(src: str, *, fast: bool, mode: Mode) -> str:
     except (SyntaxError, tokenize.TokenError, UnicodeEncodeError):
         # A lone surrogate in the JSON source cannot be tokenized or parsed as UTF-8.
         raise NothingChanged from None
+
     # Format the cell like a file, which ends with a newline. Otherwise the first
     # pass always changes the cell, so formatted cells are formatted twice.
     if not masked_src.endswith("\n"):
         masked_src += "\n"
+
     masked_dst = format_str(masked_src, mode=mode)
     # An unchanged cell needs no checks, as in format_file_contents().
     if not fast and masked_dst != masked_src:
         check_stability_and_equivalence(masked_src, masked_dst, mode=mode)
+
     dst_without_trailing_semicolon = unmask_cell(masked_dst, replacements)
     try:
         dst = put_trailing_semicolon_back(
@@ -1527,9 +1579,11 @@ def format_cell(src: str, *, fast: bool, mode: Mode) -> str:
     except tokenize.TokenError:
         # Python 3.11 sees the `;` in `!find . -exec rm {} \;` as a trailing semicolon
         raise NothingChanged from None
+
     dst = dst.rstrip("\r\n")
     if dst == src:
         raise NothingChanged from None
+
     return dst
 
 
@@ -1546,6 +1600,7 @@ def validate_metadata(nb: MutableMapping[str, Any]) -> None:
         # `language_info` is only written once a kernel has run, so fall back to
         # the kernel's declared language.
         language = metadata.get("kernelspec", {}).get("language", None)
+
     if language is not None and language != "python":
         raise NothingChanged from None
 
@@ -1568,14 +1623,17 @@ def format_ipynb_string(src_contents: str, *, fast: bool, mode: Mode) -> FileCon
         for cell in nb["cells"]:
             if cell.get("cell_type") != "code":
                 continue
+
             source = cell["source"]
             # Joining a JSON object would silently discard its values.
             if not isinstance(source, (str, list)):
                 raise TypeError
+
             code_cells.append((cell, "".join(source)))
     except (AttributeError, KeyError, TypeError):
         # For example, version 3 notebooks keep their cells in "worksheets".
         raise ValueError("Not a valid version 4 Jupyter notebook.") from None
+
     for cell, src in code_cells:
         try:
             dst = format_cell(src, fast=fast, mode=mode)
@@ -1584,6 +1642,7 @@ def format_ipynb_string(src_contents: str, *, fast: bool, mode: Mode) -> FileCon
         else:
             cell["source"] = dst.splitlines(keepends=True)
             modified = True
+
     if modified:
         indent_match = re.search(r"\n([ \t]+)\"", src_contents)
         indent = indent_match.group(1) if indent_match else 1
@@ -1592,6 +1651,7 @@ def format_ipynb_string(src_contents: str, *, fast: bool, mode: Mode) -> FileCon
         dst_contents = dst_contents.encode("utf-8", "backslashreplace").decode("utf-8")
         if trailing_newline:
             dst_contents = dst_contents + "\n"
+
         return dst_contents
     else:
         raise NothingChanged
@@ -1641,11 +1701,13 @@ def _format_str_with_stability(
         lines = sanitized_lines(lines, src_contents)
         if not lines:
             return src_contents, True  # Nothing to format
+
         # Keep the ranges exactly as the caller asked for them. `lines` is
         # narrowed below to follow the code through the first pass, but deciding
         # whether a dropped trailing blank line was selected has to be done
         # against the original request.
         requested_lines = lines
+
     dst_contents = _format_str_once(src_contents, mode=mode, lines=lines)
     is_stable = src_contents == dst_contents
     # Forced second pass to work around optional trailing commas (becoming
@@ -1662,6 +1724,7 @@ def _format_str_with_stability(
                     src_contents, dst_contents, requested_lines
                 )
                 return dst_contents, True
+
         try:
             second_pass = _format_str_once(dst_contents, mode=mode, lines=lines)
         except InvalidInput as exc:
@@ -1687,12 +1750,15 @@ def _format_str_with_stability(
                 exc.details,
             )
             raise
+
         is_stable = second_pass == dst_contents
         dst_contents = second_pass
+
     if requested_lines:
         dst_contents = _restore_unselected_trailing_blank_lines(
             src_contents, dst_contents, requested_lines
         )
+
     # Range adjustments and trailing blank line restoration can change the input
     # or output independently of the formatting pass, so don't reuse its evidence.
     return dst_contents, is_stable and not requested_lines
@@ -1717,6 +1783,7 @@ def _restore_unselected_trailing_blank_lines(
         for line_number, line in enumerate(suffix, start=first_suffix_line)
     ):
         return dst_contents + "".join(suffix)
+
     return dst_contents
 
 
@@ -1771,17 +1838,22 @@ def _format_str_once(
             current_line, mode=mode, features=split_line_features
         ):
             block.content_lines.append(str(line))
+
     if dst_blocks:
         dst_blocks[-1].after = 0
+
     dst_contents = []
     for block in dst_blocks:
         dst_contents.extend(block.all_lines())
+
     if not dst_contents:
         if "\n" in normalized_contents:
             return newline_type
+
     dst = "".join(dst_contents)
     if not mode.is_ipynb:
         dst = _keep_encoding_declaration_ignored(normalized_contents, dst)
+
     return dst.replace("\n", newline_type)
 
 
@@ -1798,6 +1870,7 @@ def _declared_encoding(contents: str) -> str | None:
         )
     except SyntaxError:
         return None
+
     return encoding
 
 
@@ -1813,6 +1886,7 @@ def _keep_encoding_declaration_ignored(src_contents: str, dst_contents: str) -> 
         retained = "\n" * blank_lines + dst_contents
         if _declared_encoding(retained) == src_encoding:
             return retained
+
     return dst_contents
 
 
@@ -2082,6 +2156,7 @@ def _contains_asexpr(node: Node | Leaf) -> bool:
             return _contains_asexpr(node.children[1])
     elif node.type == syms.testlist_gexp:
         return any(_contains_asexpr(child) for child in node.children)
+
     return False
 
 
@@ -2199,6 +2274,7 @@ def assert_stable(
         # ranges. Hence for now, we skip the stable check.
         # See https://github.com/psf/black/issues/4033 for context.
         return
+
     # We shouldn't call format_str() here, because that formats the string
     # twice and may hide a bug where we bounce back and forth between two
     # versions.
