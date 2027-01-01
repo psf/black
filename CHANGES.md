@@ -193,7 +193,7 @@
 - Speed up formatting changed Python files in safe mode by avoiding a redundant
   stability check when formatting has already converged (#5753)
 - Speed up parsing files that frequently use `match` and `case` (#6034)
-- Speed up finding files in large projects and checking them against the cache (#6077)
+- Speed up finding files in large projects and checking them against the cache (#6099)
 
 ### Output
 
