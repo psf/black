@@ -1267,6 +1267,24 @@ class BlackTestCase(BlackBaseTestCase):
         black.lib2to3_parse(py3_only)
         black.lib2to3_parse(py3_only, {TargetVersion.PY36})
 
+    def test_get_grammars(self) -> None:
+        from black.parsing import get_grammars
+        from blib2to3.pygram import python_grammar, python_grammar_soft_keywords
+
+        base, soft = python_grammar, python_grammar_soft_keywords
+        for versions, expected in (
+            (set(), [base, soft]),
+            ({TargetVersion.PY36}, [base]),
+            ({TargetVersion.PY36, TargetVersion.PY37}, [base]),
+            ({TargetVersion.PY39}, [base]),
+            ({TargetVersion.PY36, TargetVersion.PY310}, [base, soft]),
+            ({TargetVersion.PY39, TargetVersion.PY310}, [base, soft]),
+            ({TargetVersion.PY310, TargetVersion.PY311}, [soft]),
+        ):
+            with self.subTest(versions=versions):
+                # Files that need the last grammar are first parsed with all others
+                self.assertEqual(get_grammars(versions), expected)
+
     def test_pgen2_precompiled_push_chains(self) -> None:
         from black.parsing import get_grammars
         from blib2to3.pgen2 import parse as pgen2_parse
