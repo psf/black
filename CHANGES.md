@@ -113,6 +113,8 @@
   and `# fmt: skip` (#5994)
 - Fix crash with `--skip-magic-trailing-comma` on a comment before a long generator in
   parentheses that is the only argument of a call and has a trailing comma (#5996)
+- Preserve call parentheses around a single string argument under `string_processing`,
+  such as `f"{a}"("b")`, `t"{a=}"("y")`, `1j("a")`, or `...("a")` (#5973)
 
 ### Configuration
 
