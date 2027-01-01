@@ -12,6 +12,7 @@ from typing import NamedTuple, Self
 from platformdirs import user_cache_dir
 
 from _black_version import version as __version__
+from black.files import resolve_directory_entry
 from black.mode import Mode
 from black.output import err
 
@@ -109,7 +110,7 @@ class Cache:
 
     def is_changed(self, source: Path) -> bool:
         """Check if source has changed compared to cached version."""
-        res_src = source.resolve()
+        res_src = resolve_directory_entry(source)
         old = self.file_data.get(_cache_key(source, res_src))
         if old is None:
             return True
@@ -140,7 +141,7 @@ class Cache:
 
     def record(self, source: Path, data: FileData) -> None:
         """Remember that `source` is formatted as long as it still matches `data`."""
-        self.file_data[_cache_key(source, source.resolve())] = data
+        self.file_data[_cache_key(source, resolve_directory_entry(source))] = data
 
     def write(self) -> None:
         """Write a new cache file."""
