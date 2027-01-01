@@ -194,7 +194,7 @@
   stability check when formatting has already converged (#5753)
 - Speed up parsing files that frequently use `match` and `case` (#6034)
 - Speed up formatting files that use `match` or `type` statements by no longer parsing
-  them twice with the same grammar when no target version is set (#XXXX)
+  them twice with the same grammar when no target version is set (#6116)
 
 ### Output
 
