@@ -2201,6 +2201,25 @@ class BlackTestCase(BlackBaseTestCase):
                     self.assertEqual(result.stdout_bytes, expected)
                     self.assertEqual(path.read_bytes(), b"x = 1\n")
 
+    def test_stdin_decode_error_echoes_source(self) -> None:
+        for flags, contents in (
+            ([], b'name = "caf\xe9"\n'),
+            ([], b'# coding: utf-8\r\nname = "caf\xe9"'),
+            ([], b"# coding: uft-8\nx=1\n"),
+            # The skipped first line has to come back as well.
+            (["-x"], b'#!/usr/bin/env python\r\nname = "caf\xe9"\n'),
+        ):
+            for options in ([], ["--check"], ["--diff"]):
+                with self.subTest(contents=contents, options=options):
+                    result = BlackRunner().invoke(
+                        black.main,
+                        ["--config", str(EMPTY_CONFIG), *flags, *options, "-"],
+                        input=BytesIO(contents),
+                    )
+                    self.assertEqual(result.exit_code, 123)
+                    self.assertIn("cannot format", result.stderr)
+                    self.assertEqual(result.stdout_bytes, b"" if options else contents)
+
     def test_force_excluded_stdin_is_echoed_unchanged(self) -> None:
         # Content passed through stdin for a file that `--force-exclude` excludes is
         # written back byte for byte, whatever its line endings or encoding.
