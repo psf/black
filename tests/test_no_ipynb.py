@@ -11,6 +11,18 @@ pytestmark = pytest.mark.no_jupyter
 runner = CliRunner()
 
 
+@pytest.mark.parametrize("use_code", [False, True])
+def test_explicit_ipynb_reports_missing_dependencies(use_code: bool) -> None:
+    source = get_case_path("jupyter", "notebook_trailing_newline.ipynb").read_text(
+        encoding="utf-8"
+    )
+    args = ["--code", source] if use_code else ["-"]
+    result = runner.invoke(main, ["--ipynb", *args], input=source)
+    assert result.exit_code == 123
+    assert 'pip install "black[jupyter]"' in result.output
+    assert "No module named" not in result.output
+
+
 def test_ipynb_diff_with_no_change_single() -> None:
     jupyter_dependencies_are_installed.cache_clear()
     path = get_case_path("jupyter", "notebook_trailing_newline.ipynb")

@@ -261,6 +261,11 @@ Store Black's cache in the specified directory. This option takes precedence ove
 
 Show (or do not show) colored diff. Only applies when `--diff` is given.
 
+With `--color`, trailing whitespace on added and removed lines is highlighted with a red
+background, so a removed line ending in a space is visibly different from the added line
+without it. The diff text itself is unchanged: stripping the ANSI codes gives back the
+plain diff.
+
 #### `--line-ranges`
 
 When specified, _Black_ will try its best to only format these lines.
@@ -406,7 +411,7 @@ $ printf 'def broken(:\n' > example.py
 $ black --quiet example.py
 error: cannot parse: example.py:1:11
     def broken(:
-              ^
+               ^
 ParseError: bad input
 ```
 
@@ -424,7 +429,7 @@ src/_black_version.py wasn't modified on disk since last run.
 src/black/__main__.py wasn't modified on disk since last run.
 error: cannot parse: src/black_primer/cli.py:5:6
     mport asyncio
-         ^
+          ^
 ParseError: bad input
 reformatted src/black_primer/lib.py
 reformatted src/blackd/__init__.py
@@ -503,7 +508,7 @@ plus a short summary.
 $ black src/
 error: cannot parse: src/black_primer/cli.py:5:6
     mport asyncio
-         ^
+          ^
 ParseError: bad input
 reformatted src/black_primer/lib.py
 reformatted src/blackd/__init__.py

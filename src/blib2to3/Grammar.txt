@@ -166,7 +166,11 @@ atom: ('(' [yield_expr|testlist_gexp] ')' |
        '`' testlist1 '`' |
        NAME | NUMBER | (STRING | fstring | tstring)+ | '.' '.' '.')
 listmaker: (namedexpr_test|star_expr) ( old_comp_for | (',' (namedexpr_test|star_expr))* [','] )
-testlist_gexp: (namedexpr_test|star_expr) ( old_comp_for | (',' (namedexpr_test|star_expr))* [','] )
+testlist_gexp: (namedexpr_test|gexp_star) ( old_comp_for | (',' (namedexpr_test|star_expr))* [','] )
+# Unlike star_expr, the element that a generator expression unpacks can be any
+# expression, e.g. (*a or b for a in c). The first element of a tuple is parsed with
+# this rule too, because the parser can't tell the two apart at that point.
+gexp_star: '*' test
 lambdef: 'lambda' [varargslist] ':' test
 trailer: '(' [arglist] ')' | '[' subscriptlist ']' | '.' NAME
 subscriptlist: (subscript|subscript_star) (',' (subscript|subscript_star))* [',']
@@ -176,7 +180,9 @@ subscript: test [':=' test] | [test] ':' [test] [sliceop]
 sliceop: ':' [test]
 exprlist: (expr|star_expr) (',' (expr|star_expr))* [',']
 testlist: test (',' test)* [',']
-dictsetmaker: ( ((test ':' asexpr_test | '**' expr)
+# The first '**' takes a test, not an expr, because a dict comprehension can unpack
+# any expression, e.g. {**a or b for a in c}.
+dictsetmaker: ( ((test ':' asexpr_test | '**' test)
                  (comp_for | (',' (test ':' asexpr_test | '**' expr))* [','])) |
                 ((test [':=' test] | star_expr)
                (comp_for | (',' (test [':=' test] | star_expr))* [','])) )

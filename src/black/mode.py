@@ -61,6 +61,8 @@ class Feature(Enum):
     UNPACKING_IN_COMPREHENSIONS = 24
     BARE_SET_SUBSCRIPT_WALRUSES = 25
     FORCE_OPTIONAL_PARENTHESES = 50
+    # Set while splitting a line whose last element goes on after a comment
+    FORBID_TRAILING_COMMA = 52
 
     # __future__ flags
     FUTURE_ANNOTATIONS = 51
@@ -348,7 +350,7 @@ class Mode:
         features_and_magics = (
             ",".join(sorted(f.name for f in self.enabled_features))
             + "@"
-            + ",".join(sorted(self.python_cell_magics))
+            + ",".join(map(repr, sorted(self.python_cell_magics)))
         )
         features_and_magics = sha256(features_and_magics.encode()).hexdigest()[
             :_MAX_CACHE_KEY_PART_LENGTH
