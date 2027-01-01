@@ -295,6 +295,7 @@ class Preview(Enum):
     split_standalone_boolean_expressions = auto()
     split_async_function_arguments_before_type_parameters = auto()
     wrap_long_string_return_type = auto()
+    fix_unary_power_paren_split = auto()
 
 
 UNSTABLE_FEATURES: set[Preview] = {

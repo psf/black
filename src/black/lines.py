@@ -28,6 +28,7 @@ from black.nodes import (
     is_tuple,
     is_type_comment,
     is_type_ignore_comment,
+    is_unary_power_paren,
     is_with_or_async_with_stmt,
     last_leaf,
     make_simple_prefix,
@@ -1937,6 +1938,15 @@ def can_omit_invisible_parens(
             # Additional wrapping of a multiline string in this situation is
             # unnecessary.
             return True
+
+        if Preview.fix_unary_power_paren_split in mode and is_unary_power_paren(last):
+            # The trailing parens were added around a power expression under
+            # a unary operator (e.g. `+(a ** b)`), not written by the user,
+            # so they are not a split point that justifies omitting the
+            # optional parens: omitting them would split the line differently
+            # from the same expression with any other operator (e.g. `//`).
+            # See #1735.
+            return False
 
         if _can_omit_closing_paren(line, last=last, line_length=line_length):
             return True

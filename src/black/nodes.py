@@ -568,6 +568,40 @@ def is_arith_like(node: LN) -> bool:
     }
 
 
+def is_unary_power_paren(leaf: Leaf) -> bool:
+    """Whether `leaf` closes the parens around a power expression under a
+    unary operator, as added by `visit_factor` (e.g. `+(a ** b)`).
+
+    Such parens are not a split point the user wrote: they only make the
+    precedence of the unary operator explicit. They must therefore not count
+    as a trailing bracket when deciding whether optional parens around the
+    enclosing expression can be omitted, or the line splits differently from
+    the same expression with any other operator (e.g. `//`). See #1735.
+    """
+    if leaf.type != token.RPAR:
+        return False
+    lpar = getattr(leaf, "opening_bracket", None)
+    if lpar is None:
+        return False
+    atom = lpar.parent
+    if not isinstance(atom, Node) or atom.type != syms.atom:
+        return False
+    if len(atom.children) != 3:
+        return False
+    power = atom.children[1]
+    if (
+        not isinstance(power, Node)
+        or power.type != syms.power
+        or len(power.children) != 3
+        or power.children[1].type != token.DOUBLESTAR
+    ):
+        return False
+    factor = atom.parent
+    if not isinstance(factor, Node) or factor.type != syms.factor:
+        return False
+    return len(factor.children) == 2 and factor.children[1] is atom
+
+
 def is_simple_exponentiation(node: LN) -> bool:
     """Whether whitespace around `**` should be removed."""
 

@@ -42,6 +42,10 @@ Currently, the following features are included in the preview style:
   the right-hand side of indexed assignments (e.g. `x[key] = expr`) when the subscripted
   target is too long to fit on one line and the expression fits on the tail line.
   ([see below](labels/fix-unnecessary-parens-indexed-assignment))
+- `fix_unary_power_paren_split`: Keep the parentheses around a long expression when it
+  ends in a power expression under a unary operator (e.g. `+(a ** b)`), so it splits the
+  same way as the same expression with any other operator (e.g. `//`).
+  ([see below](labels/fix-unary-power-paren-split))
 - `pyi_blank_line_after_function_docstring`: In `.pyi` stub files, enforce a blank line
   after a function or method body that consists of a docstring.
   ([see below](labels/pyi-blank-line-after-function-docstring))
@@ -607,6 +611,45 @@ dictionary_of_arrays["long_key_name_for_the_example"][
 
 Assignments whose target fits on one line are not affected: wrapping the right-hand side
 in parentheses remains the preferred style there.
+
+(labels/fix-unary-power-paren-split)=
+
+### Splitting lines ending in a unary power expression
+
+A unary operator applied to a power expression is always parenthesized, e.g. `+a ** +b`
+becomes `+(a ** +b)`. When such an expression ends a long line, Black previously treated
+those parentheses as a split point and dropped the parentheses around the whole
+expression, so the line split differently from the same line with any other operator.
+With this feature enabled, the parentheses around the whole expression are kept:
+
+```python
+# Before (with --preview off)
+assert StrCalc.calculate_string(
+    "+{num_l}**+{num_r}".format(num_l=num_l, num_r=num_r)
+) == +(num_l**+num_r)
+assert (
+    StrCalc.calculate_string(
+        "+{num_l}//+{num_r}".format(num_l=num_l, num_r=num_r)
+    )
+    == +num_l // +num_r
+)
+```
+
+```python
+# After (with --preview)
+assert (
+    StrCalc.calculate_string(
+        "+{num_l}**+{num_r}".format(num_l=num_l, num_r=num_r)
+    )
+    == +(num_l**+num_r)
+)
+assert (
+    StrCalc.calculate_string(
+        "+{num_l}//+{num_r}".format(num_l=num_l, num_r=num_r)
+    )
+    == +num_l // +num_r
+)
+```
 
 (labels/pyi-blank-line-after-function-docstring)=
 
