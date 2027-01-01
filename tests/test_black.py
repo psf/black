@@ -2184,16 +2184,18 @@ class BlackTestCase(BlackBaseTestCase):
                     self.assertEqual(path.read_bytes(), b"x = 1\n")
 
     def test_stdin_decode_error_echoes_source(self) -> None:
-        for contents in (
-            b'name = "caf\xe9"\n',
-            b'# coding: utf-8\r\nname = "caf\xe9"',
-            b"# coding: uft-8\nx=1\n",
+        for flags, contents in (
+            ([], b'name = "caf\xe9"\n'),
+            ([], b'# coding: utf-8\r\nname = "caf\xe9"'),
+            ([], b"# coding: uft-8\nx=1\n"),
+            # The skipped first line has to come back as well.
+            (["-x"], b'#!/usr/bin/env python\r\nname = "caf\xe9"\n'),
         ):
             for options in ([], ["--check"], ["--diff"]):
                 with self.subTest(contents=contents, options=options):
                     result = BlackRunner().invoke(
                         black.main,
-                        ["--config", str(EMPTY_CONFIG), *options, "-"],
+                        ["--config", str(EMPTY_CONFIG), *flags, *options, "-"],
                         input=BytesIO(contents),
                     )
                     self.assertEqual(result.exit_code, 123)
