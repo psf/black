@@ -28,6 +28,8 @@
   fields with nested braces, preceding escaped braces, or multiline expressions (#5793)
 - Fix Jupyter notebook cells with CRLF line endings ending in a stray carriage return
   after formatting (#5920)
+- Preserve CRLF in Jupyter cells that start with an IPython magic or shell command
+  (#6114)
 - Skip Jupyter notebook cells ending in an invalid standalone or double semicolon
   instead of failing to reinstate the semicolon or mutating invalid syntax (#5878)
 - Fix unparseable output for an annotated assignment whose target starts with a
