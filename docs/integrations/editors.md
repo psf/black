@@ -230,6 +230,9 @@ Configuration:
 - `g:black_quiet` (defaults to `0`)
 - `g:black_preview` (defaults to `0`)
 
+A `target-version` in the project's `pyproject.toml`, or one inferred from its
+`requires-python`, takes priority over `g:black_target_version`.
+
 #### Installation
 
 This plugin **requires Vim 7.0+ built with Python 3.11+ support**. It needs Python 3.11
