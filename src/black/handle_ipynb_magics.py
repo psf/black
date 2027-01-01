@@ -203,8 +203,7 @@ def mask_cell(src: str) -> tuple[str, list[Replacement]]:
     transformer_manager = TransformerManager()
     # A side effect of the following transformation is that it also removes any
     # empty lines at the beginning of the cell.
-    # Older IPython versions include the CR in the magic's arguments.
-    transformed = transformer_manager.transform_cell(src.replace("\r\n", "\n"))
+    transformed = transformer_manager.transform_cell(src)
     transformed, cell_magic_replacements = replace_cell_magics(transformed)
     replacements += cell_magic_replacements
     transformed = transformer_manager.transform_cell(transformed)
@@ -217,9 +216,10 @@ def mask_cell(src: str) -> tuple[str, list[Replacement]]:
         # Multi-line magic, or IPython syntax that wouldn't be put back as written,
         # e.g. `obj?` would become `?obj` and `>>>` prompts would be removed.
         raise NothingChanged
-    # Keep the original first line ending for Black's newline detection.
-    if re.match(r"[^\r\n]*\r\n", src):
-        transformed = transformed.replace("\n", "\r\n")
+    # IPython can rewrite the first line ending, which Black uses for the cell.
+    if src.partition("\n")[0].endswith("\r"):
+        first, _, rest = transformed.partition("\n")
+        transformed = first.removesuffix("\r") + "\r\n" + rest
     return transformed, replacements
 
 
@@ -293,7 +293,8 @@ def replace_cell_magics(src: str) -> tuple[str, list[Replacement]]:
     cell_magic_finder.visit(tree)
     if cell_magic_finder.cell_magic is None:
         return src, replacements
-    header = cell_magic_finder.cell_magic.header
+    # Older IPython versions include the CR from CRLF in the magic itself.
+    header = cell_magic_finder.cell_magic.header.removesuffix("\r")
     mask = get_token(src, header)
     replacements.append(Replacement(mask=mask, src=header))
     return f"{mask}\n{cell_magic_finder.cell_magic.body}", replacements
@@ -332,7 +333,7 @@ def replace_magics(src: str) -> tuple[str, list[Replacement]]:
                 )
             col_offset, magic = (
                 offsets_and_magics[0].col_offset,
-                offsets_and_magics[0].magic,
+                offsets_and_magics[0].magic.removesuffix("\r"),
             )
             mask = get_token(src, magic, existing_tokens)
             replacements.append(Replacement(mask=mask, src=magic))
