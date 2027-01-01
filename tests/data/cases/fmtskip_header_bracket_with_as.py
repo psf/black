@@ -1,3 +1,4 @@
+# flags: --minimum-version=3.9
 # Regression tests for https://github.com/psf/black/issues/5863.
 # `# fmt: skip` on the opening bracket of a `with` header hid the first context
 # manager in a STANDALONE_COMMENT, leaving a lone `as` suffix behind.
