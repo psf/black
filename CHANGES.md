@@ -58,6 +58,8 @@
   such as `(a  # comment` followed by `) = call(b)` (#6051)
 - Fix crash when removing redundant parentheses would put multiple `# type: ignore`
   comments on the same line before consecutive brackets, such as `f(a)(b)` (#6063)
+- Fix crash on a multiline string in a dictionary or slice in a return annotation, such
+  as `-> Annotated[Item, Body({}, example={"a": """` ... `"""})]` (#6075)
 
 ### Preview style
 
@@ -155,8 +157,12 @@
   running, and fix a crash if a file was deleted in the meantime (#6054)
 - Skip invalid `.gitignore` files when formatting explicit files or standard input, or
   when using `--exclude` (#5963)
+- Format a file only once when it is passed by relative path as well as through a
+  directory, as in `black . example.py` (#6016)
 - Fix `--skip-source-first-line` and blackd's `X-Skip-Source-First-Line` skipping the
   entire input when lines end in a bare carriage return (#5983)
+- Fix Black and `blackd-format` failing to read an encoding declaration in files that
+  use bare carriage returns as line endings (#6033)
 - Reject non-string values for `include`, `exclude`, `extend-exclude`, and
   `force-exclude` in `pyproject.toml` before converting them to strings (#6029)
 
@@ -211,6 +217,8 @@
   Jupyter notebooks (#5915)
 - Explain why a JSON file that isn't a version 4 Jupyter notebook, such as a version 3
   notebook, can't be formatted, instead of only reporting `'cells'` (#5982)
+- Reject notebook code cells with a JSON object as their source instead of formatting
+  only its keys and losing its values (#6068)
 - Fix `--diff` output that `patch` and `git apply` reject for files that start with a
   UTF-8 byte order mark, also in `blackd-format` (#5981)
 - Fix `--diff --color` showing changed lines starting with `--` or `++` in bold as file
@@ -224,6 +232,9 @@
   also in `blackd-format` (#5995)
 - Fix `--diff` patches for CRLF files without a final newline and files with mixed LF
   and CRLF line endings (#6027)
+- Highlight trailing whitespace on added and removed lines with a red background in
+  `--diff --color` output, so a removed line ending in a space is visibly different from
+  the added line without it (#6066)
 
 ### _Blackd_
 

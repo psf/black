@@ -952,6 +952,7 @@ def get_sources(
 ) -> set[Path]:
     """Compute the set of files to be formatted."""
     sources: set[Path] = set()
+    absolute_aliases: set[Path] = set()
 
     assert (
         root is None or root.is_absolute()
@@ -1014,6 +1015,8 @@ def get_sources(
                 out(f'Found input source: "{path}"', fg="blue")
 
             sources.add(path)
+            if not is_stdin and not path.is_absolute():
+                absolute_aliases.add(path.absolute())
         elif path.is_dir():
             path = src_root / best_effort_relative_path(path, src_root)
             if path != src_root:
@@ -1057,6 +1060,8 @@ def get_sources(
         else:
             err(f"invalid path: {s}")
 
+    # A directory listed after a relative file can add its absolute path.
+    sources.difference_update(absolute_aliases)
     return sources
 
 
@@ -1614,11 +1619,17 @@ def format_ipynb_string(src_contents: str, *, fast: bool, mode: Mode) -> FileCon
     nb = json.loads(src_contents)
     try:
         validate_metadata(nb)
-        code_cells = [
-            (cell, "".join(cell["source"]))
-            for cell in nb["cells"]
-            if cell.get("cell_type", None) == "code"
-        ]
+        code_cells = []
+        for cell in nb["cells"]:
+            if cell.get("cell_type") != "code":
+                continue
+
+            source = cell["source"]
+            # Joining a JSON object would silently discard its values.
+            if not isinstance(source, (str, list)):
+                raise TypeError
+
+            code_cells.append((cell, "".join(source)))
     except (AttributeError, KeyError, TypeError):
         # For example, version 3 notebooks keep their cells in "worksheets".
         raise ValueError("Not a valid version 4 Jupyter notebook.") from None
@@ -1890,35 +1901,24 @@ def decode_bytes(
     Use the keyword only encoding_overwrite argument if the bytes are encoded
     differently to their possible encoding magic comment.
     """
-    srcbuf = io.BytesIO(src)
-
-    # Still use detect encoding even if overwrite set because otherwise lines
-    # might be different
-    encoding, lines = tokenize.detect_encoding(srcbuf.readline)
+    # Binary readline() would include the rest of a CR-only file in the
+    # encoding declaration. Only scan the lines detect_encoding requests.
+    lines = (part for line in io.BytesIO(src) for part in line.splitlines(True))
+    encoding, read_lines = tokenize.detect_encoding(lines.__next__)
     if encoding_overwrite is not None:
         encoding = encoding_overwrite
 
-    if not lines:
+    if not read_lines:
         return "", encoding, "\n"
 
-    if lines[0][-2:] == b"\r\n":
-        if b"\r" in lines[0][:-2]:
-            newline = "\r"
-        else:
-            newline = "\r\n"
-    elif lines[0][-1:] == b"\n":
-        if b"\r" in lines[0][:-1]:
-            newline = "\r"
-        else:
-            newline = "\n"
+    if read_lines[0].endswith(b"\r\n"):
+        newline = "\r\n"
+    elif read_lines[0].endswith(b"\r"):
+        newline = "\r"
     else:
-        if b"\r" in lines[0]:
-            newline = "\r"
-        else:
-            newline = "\n"
+        newline = "\n"
 
-    srcbuf.seek(0)
-    with io.TextIOWrapper(srcbuf, encoding) as tiow:
+    with io.TextIOWrapper(io.BytesIO(src), encoding) as tiow:
         return tiow.read(), encoding, newline
 
 
