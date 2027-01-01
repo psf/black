@@ -1495,6 +1495,10 @@ def format_cell(src: str, *, fast: bool, mode: Mode) -> str:
     could potentially be automagics or multi-line magics, which
     are currently not supported.
     """
+    newline = "\r\n" if "\r\n" in src else "\n"
+    # IPython magic masking splits on LF. Normalize first so CRLF does not
+    # become part of the replacement text, then restore the original style.
+    src = src.replace("\r\n", "\n").replace("\r", "\n")
     validate_cell(src, mode)
     try:
         src_without_trailing_semicolon, has_trailing_semicolon = (
@@ -1528,7 +1532,9 @@ def format_cell(src: str, *, fast: bool, mode: Mode) -> str:
         # Python 3.11 sees the `;` in `!find . -exec rm {} \;` as a trailing semicolon
         raise NothingChanged from None
     dst = dst.rstrip("\r\n")
-    if dst == src:
+    if newline != "\n":
+        dst = dst.replace("\n", newline)
+    if dst == src.replace("\r\n", "\n").replace("\r", "\n").replace("\n", newline):
         raise NothingChanged from None
     return dst
 
