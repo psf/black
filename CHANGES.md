@@ -113,8 +113,8 @@
   and `# fmt: skip` (#5994)
 - Fix crash with `--skip-magic-trailing-comma` on a comment before a long generator in
   parentheses that is the only argument of a call and has a trailing comma (#5996)
-- Fix crash on a comment between a long string and an operator, such as `+` or `in`, when
-  using the unstable `string_processing` feature (#6112)
+- Fix crash on a comment between a long string and an operator, such as `+` or `in`,
+  when using the unstable `string_processing` feature (#6112)
 
 ### Configuration
 
