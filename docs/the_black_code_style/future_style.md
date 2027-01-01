@@ -77,6 +77,10 @@ Currently, the following features are included in the preview style:
   binary operators, comparisons, or comprehensions) inside brackets that contain a
   standalone comment if the expression fits within the line length limit.
   ([see below](labels/keep-commented-expressions-together))
+- `avoid_parens_for_unbreakable_rhs`: Avoid adding unnecessary parentheses around
+  unbreakable right-hand side expressions even when they would fit on the indented line,
+  such as a long string returned from a function.
+  ([see below](labels/avoid-parens-for-unbreakable-rhs))
 - `avoid_parens_for_unbreakable_rhs_in_assignments`: Avoid adding unnecessary
   parentheses around unbreakable right-hand side expressions in assignments (such as
   annotated assignments or subscript targets) when the expression cannot fit within the
@@ -227,6 +231,43 @@ long_variable_name = (
         second_parameter,
     )
 )
+```
+
+(labels/avoid-parens-for-unbreakable-rhs)=
+
+### Avoid unnecessary parentheses for unbreakable right-hand side
+
+When a right-hand side expression is unbreakable (for example a single long string) and
+only slightly exceeds the line length, Black previously wrapped it in parentheses so
+that it fit on the indented line — but a slightly longer expression was left on a single
+long line instead, because wrapping it would not have made it fit. With this feature
+enabled, Black no longer adds those parentheses, so both cases are formatted
+consistently on one line.
+
+For example:
+
+```python
+# Before
+def f(x) -> str:
+    return (
+        f"{x}/b/c/d/d/d/dadfjsadjsaidoaisjdsfjaofjdfijaidfjaodfjaoifjodjafojdoajaaaaa"
+    )
+
+
+def g(x) -> str:
+    return f"{x}/b/c/d/d/d/dadfjsadjsaidoaisjdsfjaofjdfijaidfjaodfjaoifjodjafojdoajaaaaaaaa"
+```
+
+will be formatted consistently:
+
+```python
+# After (with --preview)
+def f(x) -> str:
+    return f"{x}/b/c/d/d/d/dadfjsadjsaidoaisjdsfjaofjdfijaidfjaodfjaoifjodjafojdoajaaaaa"
+
+
+def g(x) -> str:
+    return f"{x}/b/c/d/d/d/dadfjsadjsaidoaisjdsfjaofjdfijaidfjaodfjaoifjodjafojdoajaaaaaaaa"
 ```
 
 (labels/avoid-parens-for-unbreakable-rhs-in-assignments)=
