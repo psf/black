@@ -65,6 +65,8 @@
 
 <!-- Changes that affect Black's preview style -->
 
+- Remove redundant parentheses around tuples in unpacking assignments and `return`
+  statements, such as `a, b = (1, 2)` and `return (d, e)` (#6060)
 - Keep parentheses around single-operator expressions in comprehension `in` clauses
   under `wrap_comprehension_in` instead of exploding an operand (#5856)
 - Fix comments being removed from a dict value in redundant parentheses when the key
