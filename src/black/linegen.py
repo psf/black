@@ -2756,22 +2756,27 @@ def _normalize_comparison_operands(
     """Remove redundant parentheses around operands in a comparison expression."""
     for i in range(0, len(node.children), 2):
         operand = node.children[i]
-        if operand.type == syms.atom and not _is_atom_multiline(
-            operand, ignore_trailing_comments=True
+        if operand.type != syms.atom:
+            continue
+        has_comments = any("#" in leaf.prefix for leaf in operand.leaves())
+        # A multiline operand without comments can be normalized now. Otherwise
+        # line splitting can join it onto one line in one pass, leaving its
+        # parens to be removed in a later pass, so the two passes disagree.
+        if _is_atom_multiline(operand, ignore_trailing_comments=True) and (
+            has_comments or any(leaf.type == token.STRING for leaf in operand.leaves())
         ):
-            maybe_make_parens_invisible_in_atom(
-                operand, parent=node, mode=mode, features=features
-            )
-            if is_atom_with_invisible_parens(operand) and not any(
-                "#" in leaf.prefix for leaf in operand.leaves()
-            ):
-                # Drop the now invisible parens so the operand splits the same way
-                # as one written without parentheses. Otherwise the next pass, which
-                # no longer sees them, can split it differently: parens kept for
-                # being multiline are joined onto one line and only removed then.
-                middle = operand.children[1]
-                middle.prefix = operand.prefix
-                operand.replace(middle)
+            continue
+        maybe_make_parens_invisible_in_atom(
+            operand, parent=node, mode=mode, features=features
+        )
+        if is_atom_with_invisible_parens(operand) and not has_comments:
+            # Drop the now invisible parens so the operand splits the same way
+            # as one written without parentheses. Otherwise the next pass, which
+            # no longer sees them, can split it differently: parens kept for
+            # being multiline are joined onto one line and only removed then.
+            middle = operand.children[1]
+            middle.prefix = operand.prefix
+            operand.replace(middle)
 
 
 def normalize_invisible_parens(
