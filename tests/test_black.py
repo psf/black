@@ -2902,6 +2902,34 @@ class BlackTestCase(BlackBaseTestCase):
         err = stderr.getvalue()
         assert "Ignoring user configuration" in err
 
+    def test_verbose_does_not_crash_when_user_config_unavailable(self) -> None:
+        with TemporaryDirectory() as workspace:
+            root = Path(workspace)
+            config = root / "pyproject.toml"
+            config.write_text("[tool.black]\nline-length = 88\n", encoding="utf-8")
+            target = root / "example.py"
+            target.write_text("x = 1\n", encoding="utf-8")
+            runner = BlackRunner()
+
+            for error in (RuntimeError("no home"), PermissionError("denied")):
+                with (
+                    self.subTest(error=type(error).__name__),
+                    patch("black.find_user_pyproject_toml", side_effect=error),
+                ):
+                    res_explicit = runner.invoke(
+                        black.main, ["-v", "--config", str(config), str(target)]
+                    )
+                    self.assertEqual(res_explicit.exit_code, 0, res_explicit.output)
+                    self.assertIn(
+                        f"Using configuration in '{config}'.", res_explicit.output
+                    )
+
+                    res_root = runner.invoke(black.main, ["-v", str(target)])
+                    self.assertEqual(res_root.exit_code, 0, res_root.output)
+                    self.assertIn(
+                        "Using configuration from project root.", res_root.output
+                    )
+
     @patch(
         "black.files.find_user_pyproject_toml",
         black.files.find_user_pyproject_toml.__wrapped__,
