@@ -167,6 +167,17 @@ def _keep_parens_to_avoid_splits() -> None:
             project.normalized_name.replace("-", "_"),
         )
     )
+    assert (pytester.path / "out.bin").read_bytes() == (
+        b"first|\xef\xbb\xbfliteral|"
+    )
+    if ("aaaaaaaaaaaaaa"
+     "bbbbbbbbbbbbbb") <= (
+        "aaaaaaaaaaaaaaaaaaaaaaa"
+        "bbbbbbbbbbbbbbbbbbbbbbb"
+    ) and x == (
+        other
+    ):
+        pass
 
 # output
 
@@ -328,3 +339,8 @@ def _keep_parens_to_avoid_splits() -> None:
         project.name,
         project.normalized_name.replace("-", "_"),
     )
+    assert (pytester.path / "out.bin").read_bytes() == b"first|\xef\xbb\xbfliteral|"
+    if ("aaaaaaaaaaaaaa" "bbbbbbbbbbbbbb") <= (
+        "aaaaaaaaaaaaaaaaaaaaaaa" "bbbbbbbbbbbbbbbbbbbbbbb"
+    ) and x == other:
+        pass

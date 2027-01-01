@@ -2734,42 +2734,46 @@ def _is_disallowed_comparison_operand(node: LN) -> bool:
     )
 
 
-def _node_has_inner_newline(node: LN) -> bool:
-    if isinstance(node, Leaf):
-        return "\n" in node.prefix
-    return any(_node_has_inner_newline(child) for child in node.children)
-
-
-def _operand_body_is_multiline(operand: LN) -> bool:
-    """Return True if an enclosed operand spans multiple lines inside its inner body."""
-    if not isinstance(operand, Node) or len(operand.children) < 3:
-        return False
-    middle = operand.children[1]
-    if isinstance(middle, Leaf):
-        return False
-    return any(_node_has_inner_newline(child) for child in middle.children[1:])
-
-
-def _comparison_fits_single_line(
+def _comparison_fits_until_first_split(
     node: Node,
     stripped_indices: set[int],
     depth: int,
     line_overhead: int,
     line_length: int,
 ) -> bool:
-    """Return True if stripping parens from `stripped_indices` fits on a single line."""
-    parts = []
+    """Return True if the comparison fits on one line up to its first inner split."""
+    buf: list[str] = []
     for idx, child in enumerate(node.children):
         if (
             idx in stripped_indices
             and isinstance(child, Node)
             and len(child.children) >= 3
         ):
-            text = str(child.children[1])
+            middle = child.children[1]
+            is_str_concat = max_delimiter_priority_in_atom(child) == STRING_PRIORITY
+            operand_parts: list[str] = []
+            for leaf_i, leaf in enumerate(middle.leaves()):
+                if leaf_i > 0 and "\n" in leaf.prefix and not is_str_concat:
+                    if idx > 0:
+                        buf.append(" ")
+                    buf.append("".join(operand_parts))
+                    return (
+                        depth * 4 + line_overhead + len("".join(buf))
+                    ) <= line_length
+                pref = (
+                    " "
+                    if (leaf_i > 0 and ("\n" in leaf.prefix or " " in leaf.prefix))
+                    else ""
+                )
+                operand_parts.append(pref + leaf.value)
+            joined = "".join(operand_parts)
+            text = " ".join(joined.split()) if is_str_concat else joined
         else:
-            text = str(child)
-        parts.append(" ".join(text.split()))
-    return (depth * 4 + line_overhead + len(" ".join(parts))) <= line_length
+            text = " ".join(str(child).split())
+        if idx > 0:
+            buf.append(" ")
+        buf.append(text)
+    return (depth * 4 + line_overhead + len("".join(buf))) <= line_length
 
 
 def _estimate_comparison_line_overhead(node: Node) -> tuple[int, int]:
@@ -2827,34 +2831,29 @@ def _normalize_comparison_operands(
     node: Node, mode: Mode, features: Collection[Feature], depth: int = 0
 ) -> None:
     """Remove redundant parentheses around operands in a comparison expression."""
-    deferred_single_line_multi: list[int] = []
+    deferred: list[int] = []
     for i in range(0, len(node.children), 2):
         operand = node.children[i]
         if operand.type != syms.atom:
             continue
-        if not _is_atom_multiline(operand, ignore_trailing_comments=True):
-            _unwrap_comparison_operand(operand, node, mode, features)
-            continue
-        if any("#" in leaf.prefix for leaf in operand.leaves()):
-            continue
-        if (
-            _operand_body_is_multiline(operand)
-            and max_delimiter_priority_in_atom(operand) != STRING_PRIORITY
+        is_str_concat = max_delimiter_priority_in_atom(operand) == STRING_PRIORITY
+        if not is_str_concat and not _is_atom_multiline(
+            operand, ignore_trailing_comments=True
         ):
             _unwrap_comparison_operand(operand, node, mode, features)
-        else:
-            deferred_single_line_multi.append(i)
+        elif not any("#" in leaf.prefix for leaf in operand.leaves()):
+            deferred.append(i)
 
-    if deferred_single_line_multi:
+    if deferred:
         overhead, extra_depth = _estimate_comparison_line_overhead(node)
-        if _comparison_fits_single_line(
+        if _comparison_fits_until_first_split(
             node,
-            set(deferred_single_line_multi),
+            set(deferred),
             depth + extra_depth,
             overhead,
             mode.line_length,
         ):
-            for i in deferred_single_line_multi:
+            for i in deferred:
                 _unwrap_comparison_operand(node.children[i], node, mode, features)
 
 
