@@ -1243,6 +1243,14 @@ class BlackTestCase(BlackBaseTestCase):
             output = str(report)
         self.assertIn("\033[", output)
 
+    def test_clear_parse_tree(self) -> None:
+        root = black.lib2to3_parse("x = f(1)\n")
+        nodes = list(root.pre_order())
+        root.update_sibling_maps()
+        root.clear()
+        assert all(node.parent is None and not node.children for node in nodes)
+        assert root.prev_sibling_map is root.next_sibling_map is None
+
     def test_lib2to3_parse(self) -> None:
         with self.assertRaises(black.InvalidInput) as exc_info:
             black.lib2to3_parse("invalid syntax")

@@ -273,6 +273,19 @@ class Node(Base):
             self.prefix,
         )
 
+    def clear(self) -> None:
+        """Break parent-child cycles without waiting for cyclic garbage collection."""
+        # Deep expressions can exceed the recursion limit.
+        pending = [self]
+        while pending:
+            node = pending.pop()
+            for child in node.children:
+                child.parent = None
+                if isinstance(child, Node):
+                    pending.append(child)
+            node.children.clear()
+            node.invalidate_sibling_maps()
+
     def pre_order(self) -> Iterator[NL]:
         """Return a pre-order iterator for the tree."""
         # Walk iteratively rather than recursing with `yield from`. The recursive
