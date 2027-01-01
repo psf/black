@@ -111,6 +111,8 @@
   (#6007)
 - Fix crash on a dictionary value over several lines whose last line ends with a comma
   and `# fmt: skip` (#5994)
+- Fix crashes on a comment on its own line next to a string's parentheses or after the
+  `.` of its method call, when using the unstable `string_processing` feature (#5993)
 - Fix crash with `--skip-magic-trailing-comma` on a comment before a long generator in
   parentheses that is the only argument of a call and has a trailing comma (#5996)
 - Fix crash when an operand and the operator after it both have a `# type: ignore`
