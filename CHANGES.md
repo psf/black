@@ -274,7 +274,7 @@
 - Vim plugin: use `g:black_target_version` when `:Black` is run without a
   `target_version` argument (#5991)
 - Vim plugin: use the target versions from `pyproject.toml` (`target-version` or
-  `requires-python`), like the command line does (#PRNUM)
+  `requires-python`), like the command line does (#6110)
 
 ### Documentation
 
