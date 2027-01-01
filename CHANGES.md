@@ -67,6 +67,8 @@
 
 <!-- Changes that affect Black's preview style -->
 
+- Wrap a split positional string argument in parentheses when a neighboring argument
+  starts with a string literal in the unstable `string_processing` style (#5719)
 - Keep parentheses around single-operator expressions in comprehension `in` clauses
   under `wrap_comprehension_in` instead of exploding an operand (#5856)
 - Fix comments being removed from a dict value in redundant parentheses when the key
