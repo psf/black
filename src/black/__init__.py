@@ -1280,8 +1280,14 @@ def format_stdin_to_stdout(
     src_bytes = None
     if content is None:
         src_bytes = sys.stdin.buffer.read()
-        header, src, encoding, newline = _decode_source(src_bytes, mode)
-        header_str = header.decode(encoding)
+        try:
+            header, src, encoding, newline = _decode_source(src_bytes, mode)
+            header_str = header.decode(encoding)
+        except (SyntaxError, UnicodeError, LookupError):
+            # A filter must return the input even if decoding fails before formatting.
+            if write_back == WriteBack.YES:
+                _echo_stdin_unchanged(src_bytes)
+            raise
     else:
         src, encoding, newline = content, "utf-8", "\n"
         if mode.skip_source_first_line and not mode.is_ipynb:
@@ -1402,8 +1408,8 @@ def _write_to_stdout(
     f.detach()
 
 
-def _echo_stdin_unchanged() -> None:
-    """Copy stdin to stdout byte for byte.
+def _echo_stdin_unchanged(data: bytes | None = None) -> None:
+    """Copy stdin to stdout byte for byte, using any data already read.
 
     Going through the text streams instead would fail on input that isn't in their
     encoding (e.g. a latin-1 file) and, on Windows, turn LF line endings into CRLF.
@@ -1411,10 +1417,15 @@ def _echo_stdin_unchanged() -> None:
     in_buffer = getattr(sys.stdin, "buffer", None)
     out_buffer = getattr(sys.stdout, "buffer", None)
     if in_buffer is None or out_buffer is None:
-        sys.stdout.write(sys.stdin.read())
+        text = (
+            sys.stdin.read()
+            if data is None
+            else data.decode("utf-8", errors="surrogateescape")
+        )
+        sys.stdout.write(text)
         return
 
-    out_buffer.write(in_buffer.read())
+    out_buffer.write(in_buffer.read() if data is None else data)
     out_buffer.flush()
 
 
