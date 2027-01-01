@@ -163,6 +163,9 @@
   use bare carriage returns as line endings (#6033)
 - Reject non-string values for `include`, `exclude`, `extend-exclude`, and
   `force-exclude` in `pyproject.toml` before converting them to strings (#6029)
+- Look past a `.git` file (a git submodule or linked worktree marker) when discovering
+  the project root, so a super-project's `pyproject.toml` and its `force-exclude`
+  patterns apply to files inside a submodule (#6067)
 
 ### Packaging
 
