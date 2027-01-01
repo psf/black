@@ -51,6 +51,25 @@ x = (
     == g(c)
 )
 
+x = (
+    f(a)  # type: ignore
+    .b()  # type: ignore
+    == g(c)(d)
+)
+
+x = (
+    f(a)  # type: ignore
+    .b()  # type: ignore
+    + (g or h)(c)
+)
+
+x = (
+    g(c)
+    + f(a)  # type: ignore
+    .b()  # type: ignore
+    + g(c)[d](e)
+)
+
 # Comments in separate brackets don't need the parentheses
 x = f(  # type: ignore[attr-defined]
     a,
@@ -61,6 +80,13 @@ x = f(  # type: ignore[attr-defined]
 x = f(
     a  # type: ignore[arg-type]
 ) + g(  # type: ignore[no-untyped-call]
+    b
+)
+
+x = f(  # type: ignore[attr-defined]
+)(  # type: ignore[no-untyped-call]
+    a
+)(
     b
 )
 
