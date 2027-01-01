@@ -98,6 +98,11 @@ Currently, the following features are included in the preview style:
 - `remove_redundant_comparison_parentheses`: Remove redundant parentheses around
   operands in comparison expressions.
   ([see below](labels/remove-redundant-comparison-parentheses))
+- `omit_invisible_parens_for_leading_trailer`: Omit the invisible parentheses around a
+  comparison (or other single-operator expression) whose left side is a call or
+  subscript, so it splits on the leading trailer's brackets instead of wrapping the
+  whole expression in parentheses.
+  ([see below](labels/omit-invisible-parens-for-leading-trailer))
 - `end_fmt_off_at_closing_bracket`: Correctly indent `# fmt: off` comments inside
   brackets, such as function calls, and fix a crash when one comes right before a lone
   name, number or string.
@@ -837,6 +842,34 @@ foo(
 Parentheses around an implicitly concatenated string that is the only element of a
 collection are kept. Without them, the strings would look like separate elements with a
 missing comma.
+
+(labels/omit-invisible-parens-for-leading-trailer)=
+
+### Omit invisible parentheses for a leading trailer
+
+When a long expression with a single operator (such as a comparison) starts with a call
+or subscript, _Black_ no longer wraps the whole expression in parentheses. Instead it
+splits on the leading trailer's brackets, so similarly structured code breaks the same
+way:
+
+```python
+assert foo == func(loooooooooong_args)
+assert func(loooooooooong_args) == foo
+```
+
+will be formatted as:
+
+```python
+assert foo == func(
+    loooooooooong_args
+)
+assert func(
+    loooooooooong_args
+) == foo
+```
+
+instead of wrapping the second line in parentheses. The parentheses are kept when the
+remainder after the trailer is too long to fit on the closing line.
 
 ## Unstable style
 

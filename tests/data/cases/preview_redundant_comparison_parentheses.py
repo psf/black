@@ -1,5 +1,8 @@
 # flags: --preview
 
+# With omit_invisible_parens_for_leading_trailer (#1840), a comparison
+# whose left side is a call splits on the call's brackets instead of
+# wrapping the whole comparison in parentheses.
 # Issue #2581 exact repro
 assert name.rfc4514_string(
     {NameOID.COMMON_NAME: "CommonName", NameOID.EMAIL_ADDRESS: "E"}
@@ -119,11 +122,13 @@ is_missing = offloadable_content_blocks(result=tool_result, store=FileSystemStor
 
 # output
 
+# With omit_invisible_parens_for_leading_trailer (#1840), a comparison
+# whose left side is a call splits on the call's brackets instead of
+# wrapping the whole comparison in parentheses.
 # Issue #2581 exact repro
-assert (
-    name.rfc4514_string({NameOID.COMMON_NAME: "CommonName", NameOID.EMAIL_ADDRESS: "E"})
-    == "CommonName=Santa Claus,E=santa@northpole.fi"
-)
+assert name.rfc4514_string(
+    {NameOID.COMMON_NAME: "CommonName", NameOID.EMAIL_ADDRESS: "E"}
+) == "CommonName=Santa Claus,E=santa@northpole.fi"
 
 # Literals
 assert a == "str"
@@ -225,16 +230,13 @@ assert ifd.tobytes() == (
 )
 
 # Multiline operands that fit on one line once joined
-assert (
-    offloadable_content_blocks(result=tool_result, store=FileSystemStore(root=tmp_path))
-    == expected
-)
-if (
-    offloadable_content_blocks(result=tool_result, store=FileSystemStore(root=tmp_path))
-    in self.allowed
-):
+assert offloadable_content_blocks(
+    result=tool_result, store=FileSystemStore(root=tmp_path)
+) == expected
+if offloadable_content_blocks(
+    result=tool_result, store=FileSystemStore(root=tmp_path)
+) in self.allowed:
     pass
-is_missing = (
-    offloadable_content_blocks(result=tool_result, store=FileSystemStore(root=tmp))
-    is None
-)
+is_missing = offloadable_content_blocks(
+    result=tool_result, store=FileSystemStore(root=tmp)
+) is None
