@@ -1776,6 +1776,8 @@ def _format_str_once(
     dst_contents = []
     for block in dst_blocks:
         dst_contents.extend(block.all_lines())
+    # All lines are strings now. Release the tree before another pass or file.
+    src_node.clear()
     if not dst_contents:
         if "\n" in normalized_contents:
             return newline_type
