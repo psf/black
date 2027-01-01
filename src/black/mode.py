@@ -280,6 +280,7 @@ class Preview(Enum):
     remove_redundant_subscript_parentheses = auto()
     fix_magic_trailing_comma_trailer_split = auto()
     keep_dict_keys_with_operators = auto()
+    keep_lambda_defaults = auto()
     keep_long_single_imports = auto()
     blank_line_after_stub_method = auto()
     keep_commented_expressions_together = auto()
