@@ -266,8 +266,8 @@
   invalid JSON (#5934)
 - Report an invalid `blackd-format --url` value, such as a malformed IPv6 literal, as an
   error instead of crashing with a traceback (#5949)
-- Process repeated file paths only once in `blackd-format`, avoiding duplicate diffs and
-  concurrent writes to the same file (#5990)
+- Avoid duplicate diffs and concurrent writes in `blackd-format` when a file is passed
+  more than once, including by both relative and absolute paths (#5990, #6107)
 - Keep `blackd-format` processing other files when an HTTP error response is cut short
   (#6038)
 
