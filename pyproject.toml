@@ -171,7 +171,7 @@ build-verbosity = 1
 
 # So these are the environments we target:
 # - Python: CPython 3.11+ only
-# - Architecture (64-bit only): amd64 / x86_64, universal2, and arm64
+# - Architecture (64-bit only): amd64 / x86_64, universal2, arm64, and riscv64
 # - OS: Linux (no musl), Windows, and macOS
 build = "cp31*"
 skip = [
