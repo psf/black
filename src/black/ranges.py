@@ -245,37 +245,19 @@ class _NodeReplacements:
         # was a no-op (`Base.remove` returned None); recording defers the
         # mutation, so we skip such nodes explicitly to keep that behaviour.
         self._recorded: set[int] = set()
-        # A leaf's prefix (indentation, blank lines, comments) moves onto its
-        # STANDALONE_COMMENT. When an inner and an outer node that share the same
-        # first leaf are both converted (a decorator inside a decorated block),
-        # the earlier conversion clears the prefix off the leaf, so the later one
-        # would see an empty prefix. Remember the taken prefix keyed by the leaf
-        # so both conversions reuse the original.
-        self._taken_prefixes: dict[int, str] = {}
+        # NEWLINE leaves whose trailing comment prefix was absorbed into a
+        # clause's STANDALONE_COMMENT and must be cleared once replacements apply.
+        self._newlines_to_clear: list[Leaf] = []
 
     def _entry(self, parent: Node) -> tuple[Node, dict[int, Leaf], set[int]]:
         return self._by_parent.setdefault(id(parent), (parent, {}, set()))
 
-    def take_prefix(self, first: Leaf) -> str:
-        cached = self._taken_prefixes.get(id(first))
-        if cached is not None:
-            return cached
-        prefix = first.prefix
-        first.prefix = ""
-        # Immediate conversion replaced the whole run with a freshly built
-        # STANDALONE_COMMENT leaf, whose synthesized position is line 0. Recording
-        # the conversion leaves the original leaf in place, so mirror that line 0
-        # here: when a later, enclosing node shares this first leaf (a decorated
-        # block over an already-recorded decorator), _get_line_range sees the run
-        # as starting at line 0, matching the immediate behaviour.
-        first.lineno = 0
-        self._taken_prefixes[id(first)] = prefix
-        return prefix
-
     def is_recorded(self, node: LN) -> bool:
         return id(node) in self._recorded
 
-    def record(self, run: list[LN], standalone: Leaf) -> None:
+    def record(
+        self, run: list[LN], standalone: Leaf, *, trailing_newline: Leaf | None = None
+    ) -> None:
         first = run[0]
         first_parent = first.parent
         if first_parent is None or id(first) in self._recorded:
@@ -289,8 +271,12 @@ class _NodeReplacements:
             if parent is not None:
                 self._entry(parent)[2].add(id(node))
         self._entry(first_parent)[1][id(first)] = standalone
+        if trailing_newline is not None:
+            self._newlines_to_clear.append(trailing_newline)
 
     def apply(self) -> None:
+        for newline in self._newlines_to_clear:
+            newline.prefix = ""
         for parent, replaced, removed in self._by_parent.values():
             new_children: list[LN] = []
             for child in parent.children:
@@ -552,17 +538,22 @@ def _convert_node_to_standalone_comment(
     # This also means the indentation will be changed on the unchanged lines, and
     # this is actually required to not break incremental reformatting.
     first_lineno = first.lineno
-    prefix = replacements.take_prefix(first)
+    prefix = first.prefix
     # For a single-line decorated item the decorator and the item need a newline
     # between them. The conversions are recorded and applied in a single pass
     # instead of mutating the tree per node, so the decorator here is still its
     # own child node carrying its trailing NEWLINE, which already separates it
-    # from the item; there's nothing to add back. (A decorated item spanning
-    # multiple lines is handled by the earlier suite case in
-    # _convert_unchanged_line_by_line, which manages the newlines itself.)
+    # from the item; there's nothing to add back. Keeping `first.prefix` intact
+    # until `apply()` ensures enclosing nodes (such as a stacked-decorator block
+    # converted after its individual decorators) preserve inner decorators'
+    # indentation and comments.
     # Remove the '\n', as STANDALONE_COMMENT will have '\n' appended when
     # generating the formatted code.
-    value = _str_with_standalone_comments(node, mode=mode)[:-1]
+    first.prefix = ""
+    try:
+        value = _str_with_standalone_comments(node, mode=mode)[:-1]
+    finally:
+        first.prefix = prefix
     replacements.record(
         [node],
         Leaf(
@@ -592,12 +583,17 @@ def _convert_nodes_to_standalone_comment(
     if not parent or not first or replacements.is_recorded(nodes[0]):
         return
     first_lineno = first.lineno
-    prefix = replacements.take_prefix(first)
-    value = _str_with_standalone_comments(*nodes, mode=mode)
+    prefix = first.prefix
+    first.prefix = ""
+    try:
+        value = _str_with_standalone_comments(*nodes, mode=mode)
+    finally:
+        first.prefix = prefix
     # The prefix comment on the NEWLINE leaf is the trailing comment of the statement.
+    trailing_newline: Leaf | None = None
     if newline.prefix:
         value += newline.prefix
-        newline.prefix = ""
+        trailing_newline = newline
     replacements.record(
         list(nodes),
         Leaf(
@@ -608,6 +604,7 @@ def _convert_nodes_to_standalone_comment(
             line_ranges_first_lineno=first_lineno,
             line_ranges_selected=lines_set,
         ),
+        trailing_newline=trailing_newline,
     )
 
 
