@@ -167,6 +167,8 @@
   use bare carriage returns as line endings (#6033)
 - Reject non-string values for `include`, `exclude`, `extend-exclude`, and
   `force-exclude` in `pyproject.toml` before converting them to strings (#6029)
+- Fix `--verbose` crashing when the user home directory is unavailable or unreadable
+  (#6111)
 
 ### Packaging
 

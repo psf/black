@@ -705,7 +705,10 @@ def main(
 
         if config:
             config_source = ctx.get_parameter_source("config")
-            user_level_config = str(find_user_pyproject_toml())
+            try:
+                user_level_config: str | None = str(find_user_pyproject_toml())
+            except (PermissionError, RuntimeError):
+                user_level_config = None
             if config == user_level_config:
                 out(
                     "Using configuration from user-level config at "
