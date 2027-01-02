@@ -274,6 +274,8 @@
   more than once, including by both relative and absolute paths (#5990, #6107)
 - Keep `blackd-format` processing other files when an HTTP error response is cut short
   (#6038)
+- De-duplicate `blackd-format` paths that differ only by `..` segments or symlinks
+  (#6121)
 
 ### Integrations
 
