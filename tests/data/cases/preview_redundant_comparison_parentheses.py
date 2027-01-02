@@ -117,6 +117,38 @@ is_missing = offloadable_content_blocks(result=tool_result, store=FileSystemStor
     None
 )
 
+# Several multiline operands
+if self.exception_formatter is (
+    default_exception_formatter
+) or self.exception_formatter is (
+    default_monochrome_exception_formatter
+):
+    pass
+is_default = self.exception_formatter == (
+    default_exception_formatter
+) and not self.exception_formatter == (
+    default_monochrome_exception_formatter
+)
+if self.background_color_name_of_widget not in (
+    "#ffffff"
+) or self.foreground_color_name in (
+    default_foreground
+):
+    pass
+if current_formatter_name is (
+    -default_value  # why
+) and other_formatter_name is (
+    "plain_text"
+) == (
+    options.name
+):
+    pass
+x = first_long_name_aaaaaaaaaaaaaaaaaaaaaa == (
+    default_monochrome_exception_formatter
+) and foo(c == (
+    d
+))
+
 # output
 
 # Issue #2581 exact repro
@@ -238,3 +270,27 @@ is_missing = (
     offloadable_content_blocks(result=tool_result, store=FileSystemStore(root=tmp))
     is None
 )
+
+# Several multiline operands
+if (
+    self.exception_formatter is default_exception_formatter
+    or self.exception_formatter is default_monochrome_exception_formatter
+):
+    pass
+is_default = (
+    self.exception_formatter == default_exception_formatter
+    and not self.exception_formatter == default_monochrome_exception_formatter
+)
+if (
+    self.background_color_name_of_widget not in "#ffffff"
+    or self.foreground_color_name in default_foreground
+):
+    pass
+if (
+    current_formatter_name is -default_value
+    and other_formatter_name is "plain_text" == options.name  # why
+):
+    pass
+x = first_long_name_aaaaaaaaaaaaaaaaaaaaaa == (
+    default_monochrome_exception_formatter
+) and foo(c == d)
