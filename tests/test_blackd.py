@@ -185,6 +185,15 @@ class BlackDTestCase(AioHTTPTestCase):
         await check("3.6.invalid")
         await check("py3.6.4.5")
 
+        for header_value in ("2", "py2", "2.7", "py2.7"):
+            response = await self.client.post(
+                "/",
+                data=b"what",
+                headers={blackd.PYTHON_VARIANT_HEADER: header_value},
+            )
+            self.assertEqual(response.status, 400)
+            self.assertIn("Python 2 is not supported", await response.text())
+
     async def test_blackd_pyi(self) -> None:
         source, expected = read_data("cases", "stub.py")
         response = await self.client.post(
