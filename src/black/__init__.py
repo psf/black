@@ -1231,6 +1231,8 @@ def _format_file_in_place(
         dst_name = f"{name}\t{now}"
         if mode.is_ipynb:
             diff_contents = ipynb_diff(src_contents, dst_contents, src_name, dst_name)
+            # Cell line endings are independent of the surrounding JSON's newlines.
+            newline = "\n"
         else:
             src_contents, dst_contents, newline = _diff_line_endings(
                 bom + src_contents,
@@ -1319,6 +1321,7 @@ def format_stdin_to_stdout(
             bom, encoding = _separate_bom(encoding)
             if mode.is_ipynb:
                 d = ipynb_diff(src, dst, src_name, dst_name)
+                newline = "\n"
             else:
                 src, dst, newline = _diff_line_endings(
                     bom + src,
