@@ -2919,15 +2919,15 @@ class BlackTestCase(BlackBaseTestCase):
                     res_explicit = runner.invoke(
                         black.main, ["-v", "--config", str(config), str(target)]
                     )
-                    self.assertEqual(res_explicit.exit_code, 0, res_explicit.output)
+                    self.assertEqual(res_explicit.exit_code, 0, res_explicit.stderr)
                     self.assertIn(
-                        f"Using configuration in '{config}'.", res_explicit.output
+                        f"Using configuration in '{config}'.", res_explicit.stderr
                     )
 
                     res_root = runner.invoke(black.main, ["-v", str(target)])
-                    self.assertEqual(res_root.exit_code, 0, res_root.output)
+                    self.assertEqual(res_root.exit_code, 0, res_root.stderr)
                     self.assertIn(
-                        "Using configuration from project root.", res_root.output
+                        "Using configuration from project root.", res_root.stderr
                     )
 
     @patch(
