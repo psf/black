@@ -5138,6 +5138,37 @@ class TestFileCollection:
             for src in (["overlap.py", "."], [".", "overlap.py"]):
                 assert_collected_sources(src, ["overlap.py", root / "b.py"], root=root)
 
+    def test_get_sources_overlapping_parent_directory(self, tmp_path: Path) -> None:
+        root = tmp_path.resolve()
+        (root / "a.py").touch()
+        (root / "b.py").touch()
+        (root / "sub").mkdir()
+        with change_directory(root / "sub"):
+            for src in (["..", "../a.py"], ["../a.py", ".."]):
+                assert_collected_sources(src, ["../a.py", root / "b.py"], root=root)
+
+    def test_get_sources_overlapping_parent_through_symlink(
+        self, tmp_path: Path
+    ) -> None:
+        root = tmp_path.resolve()
+        (root / "nested" / "sub").mkdir(parents=True)
+        (root / "nested" / "a.py").touch()
+        (root / "a.py").touch()
+        symlink_or_skip(root / "link", root / "nested" / "sub")
+
+        # On Windows ".." is removed before following the link. On POSIX the
+        # relative path points at nested/a.py, so both files must be kept.
+        via_link = "link/../a.py"
+        absolute = str(root / "a.py")
+        expected = [via_link] if sys.platform == "win32" else [via_link, absolute]
+        with change_directory(root):
+            assert_collected_sources([via_link, absolute], expected, root=root)
+            # Both relative paths normalize to the same absolute path, but
+            # only the second one reaches root/a.py on POSIX.
+            direct = "nested/../a.py"
+            for paths in ([via_link, direct], [direct, via_link]):
+                assert_collected_sources([*paths, absolute], paths, root=root)
+
     def test_get_sources_with_stdin(self) -> None:
         src = ["-"]
         expected = ["-"]

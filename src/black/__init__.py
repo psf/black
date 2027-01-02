@@ -933,6 +933,7 @@ def get_sources(
     """Compute the set of files to be formatted."""
     sources: set[Path] = set()
     absolute_aliases: set[Path] = set()
+    parent_aliases: dict[Path, set[Path]] = {}
 
     assert (
         root is None or root.is_absolute()
@@ -994,6 +995,9 @@ def get_sources(
             sources.add(path)
             if not is_stdin and not path.is_absolute():
                 absolute_aliases.add(path.absolute())
+                if ".." in path.parts:
+                    normalized = Path(os.path.abspath(path))
+                    parent_aliases.setdefault(normalized, set()).add(path)
         elif path.is_dir():
             path = src_root / best_effort_relative_path(path, src_root)
             if path != src_root:
@@ -1036,6 +1040,18 @@ def get_sources(
             err(f"invalid path: {s}")
 
     # A directory listed after a relative file can add its absolute path.
+    if parent_aliases and not sources.isdisjoint(parent_aliases):
+        # Collapsing ".." across a symlink can point to a different file.
+        # Check the spelling actually collected, including its case on Windows.
+        for source in sources:
+            for alias in parent_aliases.get(source, ()):
+                try:
+                    same_file = source.samefile(alias)
+                except OSError:
+                    continue
+                if same_file:
+                    absolute_aliases.add(source)
+                    break
     sources.difference_update(absolute_aliases)
     return sources
 
