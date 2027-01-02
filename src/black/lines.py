@@ -254,6 +254,17 @@ class Line:
             leaf.fmt_pass_converted_first_leaf
         )
 
+    @property
+    def is_unselected_block(self) -> bool:
+        """Is this a whole block that --line-ranges keeps as written?"""
+        if not self.is_comment or self.leaves[0].line_ranges_selected is None:
+            return False
+        node: LN | None = self.leaves[0].fmt_pass_converted_first_leaf
+        while node is not None and node.parent is not None:
+            node = node.parent
+        last = last_leaf(node) if node is not None else None
+        return last is not None and last.type == token.DEDENT
+
     def contains_standalone_comments(self) -> bool:
         """If so, needs to be split before emitting."""
         for leaf in self.leaves:
@@ -1295,6 +1306,7 @@ class EmptyLineTracker:
         comment_to_add_newlines: LinesBlock | None = None
         if (
             self.previous_line.is_comment
+            and not self.previous_line.is_unselected_block
             and self.previous_line.depth == current_line.depth
             and before == 0
         ):
