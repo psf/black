@@ -66,13 +66,11 @@ def read_required_version(
         ("26.1.0", "==26.1.0"),
         ("26", "~=26.0"),
         (" 26 ", "~=26.0"),
-        ("<27", "<27"),
-        (">=26,<27", ">=26,<27"),
-        ("~=26.1", "~=26.1"),
+        ("21.5b1", "==21.5b1"),
         ("", ""),
     ],
 )
-def test_required_version_accepts_specifiers(
+def test_required_version_accepts_versions(
     read_required_version: Callable[[str], str], required_version: str, expected: str
 ) -> None:
     assert read_required_version(required_version) == expected
@@ -88,14 +86,20 @@ def test_version_input_accepts_major_only() -> None:
 @pytest.mark.parametrize(
     "required_version",
     [
+        "<27",
+        ">=26,<27",
+        "~=26.1",
         "not a version",
         "26.1.0 extra",
         "@ https://example.invalid/black.whl",
         "<27 @ https://example.invalid/black.whl",
     ],
 )
-def test_required_version_rejects_non_specifiers(
-    read_required_version: Callable[[str], str], required_version: str
+def test_required_version_rejects_unsupported_values(
+    read_required_version: Callable[[str], str],
+    required_version: str,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     with pytest.raises(SystemExit):
         read_required_version(required_version)
+    assert "expected a major or exact version" in capsys.readouterr().err
