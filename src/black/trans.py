@@ -311,10 +311,13 @@ class StringMerger(StringTransformer, CustomSplitMapMixin):
                         # An operator with a lower priority than adjacent strings
                         # is split after them. Until then, it is on one line with
                         # the last string, which moves a comment between the two.
-                        # Merging the strings keeps the comment there.
+                        # Merging the strings keeps the comment there. Not before
+                        # a `%`: StringSplitter takes that as part of the string,
+                        # and drops the comment.
                         priority = line.bracket_tracker.delimiters.get(id(LL[i]), 0)
-                        contains_comment = not (
-                            DOT_PRIORITY < priority < STRING_PRIORITY
+                        contains_comment = (
+                            not DOT_PRIORITY < priority < STRING_PRIORITY
+                            or LL[i + 1].type == token.PERCENT
                         )
                         break
                     i += 1
