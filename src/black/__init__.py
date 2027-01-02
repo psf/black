@@ -1,3 +1,4 @@
+import gc
 import io
 import json
 import os
@@ -9,10 +10,11 @@ import traceback
 from collections.abc import (
     Collection,
     Generator,
+    Iterator,
     MutableMapping,
     Sequence,
 )
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from dataclasses import replace
 from datetime import datetime, timezone
 from enum import Enum
@@ -1432,6 +1434,29 @@ def _echo_stdin_unchanged(data: bytes | None = None) -> None:
     out_buffer.flush()
 
 
+@contextmanager
+def _paused_gc() -> Iterator[None]:
+    """Pause the cyclic garbage collector while formatting.
+
+    Formatting builds large temporary object graphs (the lib2to3 parse tree
+    and the ASTs for the safety check) that stay alive while millions of
+    further objects are allocated. The cyclic collector would otherwise
+    rescan those live graphs on every collection, which dominates the
+    runtime on large files. Reference counting still frees non-cyclic
+    garbage promptly; cyclic garbage is collected once the collector is
+    resumed. The previous enabled state is restored on exit, so a caller
+    that had already disabled the collector is unaffected.
+    """
+    was_enabled = gc.isenabled()
+    if was_enabled:
+        gc.disable()
+    try:
+        yield
+    finally:
+        if was_enabled:
+            gc.enable()
+
+
 def check_stability_and_equivalence(
     src_contents: str,
     dst_contents: str,
@@ -1476,20 +1501,21 @@ def format_file_contents(
     `mode` is passed to :func:`format_str`.
     """
     is_stable = False
-    if mode.is_ipynb:
-        dst_contents = format_ipynb_string(src_contents, fast=fast, mode=mode)
-    else:
-        dst_contents, is_stable = _format_str_with_stability(
-            src_contents, mode=mode, lines=lines
-        )
-    if src_contents == dst_contents:
-        raise NothingChanged
+    with _paused_gc():
+        if mode.is_ipynb:
+            dst_contents = format_ipynb_string(src_contents, fast=fast, mode=mode)
+        else:
+            dst_contents, is_stable = _format_str_with_stability(
+                src_contents, mode=mode, lines=lines
+            )
+        if src_contents == dst_contents:
+            raise NothingChanged
 
-    if not fast and not mode.is_ipynb:
-        # Jupyter notebooks will already have been checked above.
-        check_stability_and_equivalence(
-            src_contents, dst_contents, mode=mode, lines=lines, is_stable=is_stable
-        )
+        if not fast and not mode.is_ipynb:
+            # Jupyter notebooks will already have been checked above.
+            check_stability_and_equivalence(
+                src_contents, dst_contents, mode=mode, lines=lines, is_stable=is_stable
+            )
     return dst_contents
 
 
@@ -1643,7 +1669,8 @@ def format_str(
         hey
 
     """
-    return _format_str_with_stability(src_contents, mode=mode, lines=lines)[0]
+    with _paused_gc():
+        return _format_str_with_stability(src_contents, mode=mode, lines=lines)[0]
 
 
 def _format_str_with_stability(

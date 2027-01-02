@@ -3,6 +3,7 @@
 import ast
 import asyncio
 import doctest
+import gc
 import inspect
 import io
 import itertools
@@ -367,6 +368,43 @@ def test_form_feed_on_first_line_is_retained() -> None:
     expected = '\f\nprint("a")\n'
 
     assert_format(source, expected)
+
+
+@pytest.mark.skipif(
+    sys.implementation.name == "pypy",
+    reason="PyPy's gc.get_stats() has no per-generation collection counts",
+)
+def test_format_str_pauses_gc_for_large_files() -> None:
+    # Formatting a large file builds a big live parse tree while millions of
+    # further objects are allocated, so the cyclic collector rescanning that
+    # tree on every collection dominates the runtime (#3179). Formatting
+    # pauses the collector, so no generation-2 collection should run while
+    # formatting even a file large enough to trigger several without the pause.
+    statement = (
+        "1 + 2 + 4 + 5 + 6 + 7 + 8 + 9 + 10"
+        " + ((((((11 * 12 * 13 * 14 * 15 + 16 * 17 + 18 * 19 * 20))))))\n"
+        "2*3 + 4*5*6\n"
+        "12 + (2 * 3 * 4 * 5 + 6 + 7 * 8)\n\n"
+    )
+    source = statement * 500
+    gc.collect()
+    before = gc.get_stats()[2]["collections"]
+    black.format_str(source, mode=Mode())
+    assert gc.get_stats()[2]["collections"] == before
+
+
+def test_format_str_restores_gc_state() -> None:
+    # The collector is paused only for the duration of the format call.
+    gc.enable()
+    black.format_str("x = 1\n", mode=Mode())
+    assert gc.isenabled()
+
+    gc.disable()
+    try:
+        black.format_str("x = 1\n", mode=Mode())
+        assert not gc.isenabled()
+    finally:
+        gc.enable()
 
 
 class BlackTestCase(BlackBaseTestCase):

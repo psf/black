@@ -199,6 +199,7 @@
 - Speed up parsing files that frequently use `match` and `case` (#6034)
 - Speed up formatting files that use `match` or `type` statements by no longer parsing
   them twice with the same grammar when no target version is set (#6116)
+- Pause the cyclic garbage collector while formatting, speeding up large files (#6129)
 
 ### Output
 
