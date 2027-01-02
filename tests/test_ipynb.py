@@ -5,6 +5,7 @@ import warnings
 from contextlib import AbstractContextManager
 from contextlib import ExitStack as does_not_raise
 from dataclasses import replace
+from decimal import Decimal
 from unittest.mock import patch
 
 import pytest
@@ -750,6 +751,51 @@ def test_notebook_with_lone_surrogate(tmp_path: pathlib.Path, surrogate: str) ->
     assert surrogate in content
     assert "\u00e9" in content
     assert json.loads(content)["cells"][0]["source"] == ["x = 1"]
+
+
+@pytest.mark.parametrize(
+    "number",
+    ["1e1000", "-1e1000", "1e-1000", "0.12345678901234567890123456789"],
+)
+def test_notebook_numbers_outside_float_range_are_preserved(number: str) -> None:
+    # A binary float cannot represent these JSON numbers: 1e1000 overflows
+    # to Infinity (not valid JSON), 1e-1000 underflows to 0.0, and the long
+    # decimal is rounded. Formatting a cell must not rewrite them.
+    content = (
+        '{"cells": [{"cell_type": "code", "metadata": {}, "outputs": [],'
+        ' "source": ["x=1"]}], "metadata": {"big": '
+        + number
+        + ', "normal": 1.5}, "nbformat": 4, "nbformat_minor": 5}'
+    )
+
+    result = format_file_contents(content, fast=True, mode=JUPYTER_MODE)
+
+    assert "Infinity" not in result
+    assert '"normal": 1.5' in result
+    notebook = json.loads(result, parse_float=Decimal)
+    assert notebook["metadata"]["big"] == Decimal(number)
+    assert notebook["cells"][0]["source"] == ["x = 1"]
+
+
+def test_notebook_numbers_preserved_with_original_indent() -> None:
+    # Indentation preservation and exact-number preservation must compose:
+    # a two-space-indented notebook keeps both its indent and 1e1000.
+    content = (
+        "{\n"
+        '  "cells": [{"cell_type": "code", "metadata": {}, "outputs": [],'
+        ' "source": ["x=1"]}],\n'
+        '  "metadata": {"big": 1e1000},\n'
+        '  "nbformat": 4,\n'
+        '  "nbformat_minor": 5\n'
+        "}"
+    )
+
+    result = format_file_contents(content, fast=True, mode=JUPYTER_MODE)
+
+    assert '\n  "metadata"' in result
+    assert json.loads(result, parse_float=Decimal)["metadata"]["big"] == Decimal(
+        "1e1000"
+    )
 
 
 def test_non_python_notebook() -> None:
