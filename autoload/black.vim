@@ -204,7 +204,11 @@ def Black(**kwargs):
     configs = get_configs()
 
     black_kwargs = {}
-    target_version = kwargs.get("target_version") or vim.eval("g:black_target_version")
+    target_version = (
+        kwargs.get("target_version")
+        or configs["target_version"]
+        or vim.eval("g:black_target_version")
+    )
     if target_version:
         if not isinstance(target_version, (list, set)):
             target_version = [target_version]
@@ -265,10 +269,12 @@ def get_configs():
     else:
         toml_config = {}
 
-    return {
+    configs = {
         flag.var_name: toml_config.get(flag.name, flag.cast(vim.eval(flag.vim_rc_name)))
         for flag in FLAGS
     }
+    configs["target_version"] = toml_config.get("target_version")
+    return configs
 
 
 def BlackUpgrade():

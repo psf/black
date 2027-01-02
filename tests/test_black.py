@@ -1267,6 +1267,24 @@ class BlackTestCase(BlackBaseTestCase):
         black.lib2to3_parse(py3_only)
         black.lib2to3_parse(py3_only, {TargetVersion.PY36})
 
+    def test_get_grammars(self) -> None:
+        from black.parsing import get_grammars
+        from blib2to3.pygram import python_grammar, python_grammar_soft_keywords
+
+        base, soft = python_grammar, python_grammar_soft_keywords
+        for versions, expected in (
+            (set(), [base, soft]),
+            ({TargetVersion.PY36}, [base]),
+            ({TargetVersion.PY36, TargetVersion.PY37}, [base]),
+            ({TargetVersion.PY39}, [base]),
+            ({TargetVersion.PY36, TargetVersion.PY310}, [base, soft]),
+            ({TargetVersion.PY39, TargetVersion.PY310}, [base, soft]),
+            ({TargetVersion.PY310, TargetVersion.PY311}, [soft]),
+        ):
+            with self.subTest(versions=versions):
+                # Files that need the last grammar are first parsed with all others
+                self.assertEqual(get_grammars(versions), expected)
+
     def test_pgen2_precompiled_push_chains(self) -> None:
         from black.parsing import get_grammars
         from blib2to3.pgen2 import parse as pgen2_parse
@@ -2182,6 +2200,25 @@ class BlackTestCase(BlackBaseTestCase):
                     self.assertEqual(result.exit_code, 0, result.stderr_bytes)
                     self.assertEqual(result.stdout_bytes, expected)
                     self.assertEqual(path.read_bytes(), b"x = 1\n")
+
+    def test_stdin_decode_error_echoes_source(self) -> None:
+        for flags, contents in (
+            ([], b'name = "caf\xe9"\n'),
+            ([], b'# coding: utf-8\r\nname = "caf\xe9"'),
+            ([], b"# coding: uft-8\nx=1\n"),
+            # The skipped first line has to come back as well.
+            (["-x"], b'#!/usr/bin/env python\r\nname = "caf\xe9"\n'),
+        ):
+            for options in ([], ["--check"], ["--diff"]):
+                with self.subTest(contents=contents, options=options):
+                    result = BlackRunner().invoke(
+                        black.main,
+                        ["--config", str(EMPTY_CONFIG), *flags, *options, "-"],
+                        input=BytesIO(contents),
+                    )
+                    self.assertEqual(result.exit_code, 123)
+                    self.assertIn("cannot format", result.stderr)
+                    self.assertEqual(result.stdout_bytes, b"" if options else contents)
 
     def test_force_excluded_stdin_is_echoed_unchanged(self) -> None:
         # Content passed through stdin for a file that `--force-exclude` excludes is
