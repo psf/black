@@ -261,6 +261,11 @@ Store Black's cache in the specified directory. This option takes precedence ove
 
 Show (or do not show) colored diff. Only applies when `--diff` is given.
 
+With `--color`, trailing whitespace on added and removed lines is highlighted with a red
+background, so a removed line ending in a space is visibly different from the added line
+without it. The diff text itself is unchanged: stripping the ANSI codes gives back the
+plain diff.
+
 #### `--line-ranges`
 
 When specified, _Black_ will try its best to only format these lines.

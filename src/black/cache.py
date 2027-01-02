@@ -101,12 +101,11 @@ class Cache:
         return hashlib.sha256(data).hexdigest()
 
     @staticmethod
-    def get_file_data(path: Path) -> FileData:
-        """Return file data for path."""
+    def get_file_data(st_mtime: float, contents: bytes) -> FileData:
+        """Return file data for a file that had these `contents` at `st_mtime`."""
 
-        stat = path.stat()
-        hash = Cache.hash_digest(path)
-        return FileData(stat.st_mtime, stat.st_size, hash)
+        hash = hashlib.sha256(contents).hexdigest()
+        return FileData(st_mtime, len(contents), hash)
 
     def is_changed(self, source: Path) -> bool:
         """Check if source has changed compared to cached version."""
@@ -139,11 +138,12 @@ class Cache:
                 done.add(src)
         return changed, done
 
-    def write(self, sources: Iterable[Path]) -> None:
-        """Update the cache file data and write a new cache file."""
-        self.file_data.update(**{
-            _cache_key(src, src.resolve()): Cache.get_file_data(src) for src in sources
-        })
+    def record(self, source: Path, data: FileData) -> None:
+        """Remember that `source` is formatted as long as it still matches `data`."""
+        self.file_data[_cache_key(source, source.resolve())] = data
+
+    def write(self) -> None:
+        """Write a new cache file."""
         tmp_name: str | None = None
         try:
             self.cache_file.parent.mkdir(parents=True, exist_ok=True)

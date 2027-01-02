@@ -155,9 +155,22 @@ def test_invalid_url_is_an_error_not_a_traceback(
     assert src.read_bytes().decode() == UNFORMATTED
 
 
-@pytest.mark.parametrize("status", [201, 202, 206])
-def test_unexpected_success_status_preserves_file(
-    status: int, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+@pytest.mark.parametrize(
+    ("status", "truncated", "error"),
+    [
+        (201, False, "unexpected HTTP 201"),
+        (202, False, "unexpected HTTP 202"),
+        (206, False, "unexpected HTTP 206"),
+        (400, True, "HTTP 400: IncompleteRead"),
+        (503, True, "HTTP 503: IncompleteRead"),
+    ],
+)
+def test_bad_response_preserves_file(
+    status: int,
+    truncated: bool,
+    error: str,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     class Handler(BaseHTTPRequestHandler):
         def do_POST(self) -> None:
@@ -166,7 +179,7 @@ def test_unexpected_success_status_preserves_file(
             self.send_response(status)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
-            self.wfile.write(body)
+            self.wfile.write(body[:-1] if truncated else body)
 
     src = tmp_path / "a.py"
     src.write_bytes(UNFORMATTED.encode())
@@ -183,7 +196,7 @@ def test_unexpected_success_status_preserves_file(
 
     assert src.read_bytes().decode() == UNFORMATTED
     assert code == 123
-    assert f"blackd returned unexpected HTTP {status}" in capsys.readouterr().err
+    assert f"blackd returned {error}" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize(
@@ -338,8 +351,12 @@ def test_diff(
 
 @pytest.mark.blackd
 def test_diff_repeated_path(
-    blackd_url: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    blackd_url: str,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.chdir(tmp_path)
     first, second = tmp_path / "b.py", tmp_path / "a.py"
     for src in (first, second):
         src.write_bytes(UNFORMATTED.encode())
@@ -347,9 +364,11 @@ def test_diff_repeated_path(
     code = blackd_format.main([
         f"--url={blackd_url}",
         "--diff",
-        str(first),
+        "./b.py",
         str(second),
         str(first),
+        "b.py",
+        "./b.py",
     ])
 
     assert code == 0
@@ -359,7 +378,7 @@ def test_diff_repeated_path(
         for line in captured.out.splitlines()
         if line.startswith("--- ")
     ]
-    assert headers == [f"--- {first}", f"--- {second}"]
+    assert headers == ["--- ./b.py", f"--- {second}"]
     assert "2 files would be reformatted." in captured.err
 
 
@@ -572,17 +591,17 @@ def test_keeps_source_encoding(blackd_url: str, tmp_path: Path) -> None:
 
 
 @pytest.mark.blackd
+@pytest.mark.parametrize("newline", ["\n", "\r\n", "\r"])
 def test_skip_source_first_line_reads_encoding_after_it(
-    blackd_url: str, tmp_path: Path
+    blackd_url: str, tmp_path: Path, newline: str
 ) -> None:
     src = tmp_path / "a.py"
-    src.write_bytes("header line\n# coding: latin-1\nx = 'é'\n".encode("latin-1"))
+    header = f"header line{newline}# coding: latin-1{newline}"
+    src.write_bytes(f"{header}x = 'é'{newline}".encode("latin-1"))
 
     code = blackd_format.main(
         [f"--url={blackd_url}", "-q", "--skip-source-first-line", str(src)]
     )
 
     assert code == 0
-    assert src.read_bytes() == 'header line\n# coding: latin-1\nx = "é"\n'.encode(
-        "latin-1"
-    )
+    assert src.read_bytes() == f'{header}x = "é"{newline}'.encode("latin-1")

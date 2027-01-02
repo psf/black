@@ -6,6 +6,7 @@ import ast
 import sys
 import warnings
 from collections.abc import Collection, Iterator
+from functools import lru_cache
 
 from black.mode import VERSION_TO_FEATURES, Feature, TargetVersion, supports_feature
 from black.nodes import syms
@@ -48,30 +49,22 @@ def get_grammars(target_versions: set[TargetVersion]) -> list[Grammar]:
     if not target_versions:
         # No target_version specified, so try all grammars.
         return [
-            # Python 3.7-3.9
-            pygram.python_grammar_async_keywords,
-            # Python 3.0-3.6
+            # Python 3.0-3.9
             pygram.python_grammar,
             # Python 3.10+
             pygram.python_grammar_soft_keywords,
         ]
 
     grammars = []
-    # If we have to parse both, try to parse async as a keyword first
-    if not supports_feature(
-        target_versions, Feature.ASYNC_IDENTIFIERS
-    ) and not supports_feature(target_versions, Feature.PATTERN_MATCHING):
-        # Python 3.7-3.9
-        grammars.append(pygram.python_grammar_async_keywords)
-    if not supports_feature(target_versions, Feature.ASYNC_KEYWORDS):
-        # Python 3.0-3.6
+    if not supports_feature(target_versions, Feature.PATTERN_MATCHING):
+        # Python 3.0-3.9
         grammars.append(pygram.python_grammar)
     if any(Feature.PATTERN_MATCHING in VERSION_TO_FEATURES[v] for v in target_versions):
         # Python 3.10+
         grammars.append(pygram.python_grammar_soft_keywords)
 
     # At least one of the above branches must have been taken, because every Python
-    # version has exactly one of the two 'ASYNC_*' flags
+    # version either has the 'PATTERN_MATCHING' flag or doesn't
     return grammars
 
 
@@ -220,6 +213,21 @@ def _stringify_ast_with_new_parent(
     parent_stack.pop()
 
 
+@lru_cache(maxsize=512)
+def _ast_layout(
+    depth: int, name: str, fields: tuple[str, ...]
+) -> tuple[str, str, list[tuple[str, str]], str]:
+    """Reuse structural lines across nodes without retaining any source values."""
+    indent = "    " * depth
+    field_indent = indent + "    "
+    return (
+        f"{indent}{name}(",
+        field_indent,
+        [(field, f"{field_indent}{field}=") for field in sorted(fields)],
+        f"{indent})  # /{name}",
+    )
+
+
 def _stringify_ast(
     node: ast.AST, parent_stack: list[ast.AST], lines: list[str]
 ) -> None:
@@ -233,11 +241,12 @@ def _stringify_ast(
         # over the kind
         node.kind = None
 
-    indent = "    " * len(parent_stack)
-    field_indent = indent + "    "
-    lines.append(f"{indent}{node.__class__.__name__}(")
+    header, field_indent, fields, footer = _ast_layout(
+        len(parent_stack), node.__class__.__name__, node._fields
+    )
+    lines.append(header)
 
-    for field in sorted(node._fields):
+    for field, label in fields:
         # TypeIgnore has only one field 'lineno' which breaks this comparison
         if isinstance(node, ast.TypeIgnore):
             break
@@ -247,7 +256,7 @@ def _stringify_ast(
         except AttributeError:
             continue
 
-        lines.append(f"{field_indent}{field}=")
+        lines.append(label)
 
         if isinstance(value, list):
             for item in value:
@@ -289,7 +298,7 @@ def _stringify_ast(
                 normalized = value
             lines.append(f"{field_indent}{normalized!r},  # {value.__class__.__name__}")
 
-    lines.append(f"{indent})  # /{node.__class__.__name__}")
+    lines.append(footer)
 
 
 def _unwrap_tuples(node: ast.Tuple) -> Iterator[ast.AST]:

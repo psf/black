@@ -24,7 +24,7 @@ from typing import Any
 import click
 from mypy_extensions import mypyc_attr
 
-from black import WriteBack, format_file_in_place
+from black import WriteBack, _format_file_in_place
 from black.cache import Cache
 from black.mode import Mode
 from black.output import err
@@ -210,7 +210,7 @@ async def schedule_formatting(
         return
 
     cancelled = []
-    sources_to_cache = []
+    update_cache = False
     lock: AbstractContextManager[object] | None = None
     manager = None
     if write_back in (WriteBack.DIFF, WriteBack.COLOR_DIFF):
@@ -241,7 +241,7 @@ async def schedule_formatting(
         tasks = {
             asyncio.ensure_future(
                 loop.run_in_executor(
-                    executor, format_file_in_place, src, fast, mode, write_back, lock
+                    executor, _format_file_in_place, src, fast, mode, write_back, lock
                 )
             ): src
             for src in sorted(sources)
@@ -273,20 +273,14 @@ async def schedule_formatting(
                     traceback.print_exception(type(exc), exc, exc.__traceback__)
                 report.failed(src, exc, line_offset=int(mode.skip_source_first_line))
             else:
-                changed = Changed.YES if task.result() else Changed.NO
-                can_cache_unmodified = (
-                    write_back in (
-                        WriteBack.CHECK,
-                        WriteBack.DIFF,
-                        WriteBack.COLOR_DIFF,
-                    )
-                    and changed is Changed.NO
-                )
-                if write_back is WriteBack.YES or can_cache_unmodified:
-                    sources_to_cache.append(src)
+                was_changed, file_data = task.result()
+                changed = Changed.YES if was_changed else Changed.NO
+                if cache is not None and file_data is not None:
+                    cache.record(src, file_data)
+                    update_cache = True
                 report.done(src, changed)
-        if sources_to_cache and not no_cache and cache is not None:
-            cache.write(sources_to_cache)
+        if cache is not None and update_cache:
+            cache.write()
         if cancelled:
             await asyncio.gather(*cancelled, return_exceptions=True)
             # Some files were never formatted, so don't report the run as a success.

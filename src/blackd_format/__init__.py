@@ -20,6 +20,7 @@ from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from enum import Enum
+from pathlib import Path
 from typing import NamedTuple
 
 DEFAULT_URL = "http://localhost:45484"
@@ -97,7 +98,10 @@ def request_format(
             return formatted
     except urllib.error.HTTPError as e:
         with e:
-            body = e.read().decode("utf-8", "replace").strip()
+            try:
+                body = e.read().decode("utf-8", "replace").strip()
+            except (http.client.HTTPException, OSError) as exc:
+                raise BlackdError(f"blackd returned HTTP {e.code}: {exc!r}") from None
         if e.code == 400:
             raise BlackdError(body) from None
         raise BlackdError(f"blackd returned HTTP {e.code}: {body}") from None
@@ -152,13 +156,11 @@ def format_one(src: str, args: argparse.Namespace, headers: dict[str, str]) -> R
         else:
             with open(src, "rb") as f:
                 data = f.read()
-        body = data
+        # Match black's handling of LF, CRLF and bare CR before decoding.
+        lines = (part for line in io.BytesIO(data) for part in line.splitlines(True))
         if args.skip_source_first_line:
-            # Like black, look for the encoding cookie after the skipped line.
-            _, newline, body = data.partition(b"\n")
-            if not newline:
-                body = b""
-        encoding = tokenize.detect_encoding(io.BytesIO(body).readline)[0]
+            next(lines, None)
+        encoding = tokenize.detect_encoding(lines.__next__)[0]
         if not args.pyi and not args.target_versions and src.endswith(".pyi"):
             headers = {**headers, "X-Python-Variant": "pyi"}
         then = datetime.now(timezone.utc)
@@ -361,9 +363,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
     headers = build_headers(args)
     # Overlapping globs can otherwise send two workers to write the same file.
-    sources = dict.fromkeys(args.src)
+    # Keep the first spelling for diff headers and distinguish stdin from ./-.
+    sources: dict[Path | None, str] = {}
+    for src in args.src:
+        key = None if src == "-" else Path(src).absolute()
+        sources.setdefault(key, src)
     with ThreadPoolExecutor(max_workers=min(args.workers, len(sources))) as pool:
-        results = list(pool.map(lambda src: format_one(src, args, headers), sources))
+        results = list(
+            pool.map(lambda src: format_one(src, args, headers), sources.values())
+        )
 
     for result in results:
         if result.stdout and not (args.check or args.diff):
