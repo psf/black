@@ -122,6 +122,9 @@
 
 <!-- Changes to how Black can be configured -->
 
+- Fix target version inference widening a compatible release specifier with a micro
+  version, such as `~=3.9.1`, to every later minor version (#6123)
+
 - Fix stale notebook cache results when switching from a comma-separated cell magic name
   to separate `--python-cell-magics` options (#6020)
 - Reject the `src` key in `pyproject.toml`, which could otherwise select files to
