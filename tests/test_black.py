@@ -370,6 +370,10 @@ def test_form_feed_on_first_line_is_retained() -> None:
     assert_format(source, expected)
 
 
+@pytest.mark.skipif(
+    sys.implementation.name == "pypy",
+    reason="PyPy's gc.get_stats() has no per-generation collection counts",
+)
 def test_format_str_pauses_gc_for_large_files() -> None:
     # Formatting a large file builds a big live parse tree while millions of
     # further objects are allocated, so the cyclic collector rescanning that
