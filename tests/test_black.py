@@ -275,7 +275,8 @@ def test_invalid_input_error_includes_path_location(tmp_path: Path) -> None:
         f"error: cannot parse: {source}:1:7\n"
         "    return if you can\n"
         "           ^\n"
-        "ParseError: bad input\n" in result.stderr
+        "ParseError: bad input\n"
+        in result.stderr
     )
 
     second_source = tmp_path / "also_invalid.py"
@@ -310,7 +311,8 @@ def test_invalid_input_error_line_number_with_leading_blank_lines(
         f"error: cannot parse: {source}:4:6\n"
         "    def f(:\n"
         "          ^\n"
-        "ParseError: bad input\n" in result.stderr
+        "ParseError: bad input\n"
+        in result.stderr
     )
 
 
@@ -2278,15 +2280,13 @@ class BlackTestCase(BlackBaseTestCase):
             (f"[tool]\nblack = {value}\n", "tool.black must be a table")
             for value in values
         ]
-        configs.extend(
-            [
-                ("tool = 42\n", "tool must be a table"),
-                (
-                    "project = 42\n\n[tool.black]\nline-length = 88\n",
-                    "project must be a table",
-                ),
-            ]
-        )
+        configs.extend([
+            ("tool = 42\n", "tool must be a table"),
+            (
+                "project = 42\n\n[tool.black]\nline-length = 88\n",
+                "project must be a table",
+            ),
+        ])
         configs.extend(
             (
                 f"[project]\nrequires-python = {value}\n",
@@ -5668,6 +5668,8 @@ def test_write_github_outputs_unwritable_is_ignored(tmp_path: Path) -> None:
     report = Report()
     report.done(Path("f1"), black.Changed.NO)
     report.write_github_outputs(tmp_path)
+
+
 def test_cache_write_cleans_up_temp_file_on_oserror() -> None:
     import tempfile
     from pathlib import Path
