@@ -1,5 +1,6 @@
 import io
 import json
+import math
 import os
 import platform
 import re
@@ -15,6 +16,7 @@ from collections.abc import (
 from contextlib import nullcontext
 from dataclasses import replace
 from datetime import datetime, timezone
+from decimal import Decimal
 from enum import Enum
 from json.decoder import JSONDecodeError
 from pathlib import Path
@@ -1564,6 +1566,45 @@ def validate_metadata(nb: MutableMapping[str, Any]) -> None:
         raise NothingChanged from None
 
 
+def _dumps_notebook(nb: Any, indent: int | str = 1) -> str:
+    """Serialize a notebook, preserving the exact value of JSON numbers.
+
+    Numbers are parsed as :class:`~decimal.Decimal` (see
+    :func:`format_ipynb_string`), because a binary float cannot represent
+    every JSON number: ``1e1000`` would overflow to ``Infinity`` -- which is
+    not valid JSON at all -- ``1e-1000`` would underflow to ``0.0``, and a
+    long decimal would be rounded. Numbers that a float round-trips exactly
+    keep the spelling ``json.dumps`` would have produced, so ordinary
+    notebooks are written exactly as before. The layout matches
+    ``json.dumps(nb, indent=indent, ensure_ascii=False)``.
+    """
+    unit = indent if isinstance(indent, str) else " " * indent
+
+    def dump(value: Any, level: int) -> str:
+        if isinstance(value, dict):
+            if not value:
+                return "{}"
+            items = [
+                f"{unit * (level + 1)}{json.dumps(key, ensure_ascii=False)}: "
+                f"{dump(item, level + 1)}"
+                for key, item in value.items()
+            ]
+            return "{\n" + ",\n".join(items) + "\n" + unit * level + "}"
+        if isinstance(value, list):
+            if not value:
+                return "[]"
+            items = [f"{unit * (level + 1)}{dump(item, level + 1)}" for item in value]
+            return "[\n" + ",\n".join(items) + "\n" + unit * level + "]"
+        if isinstance(value, Decimal):
+            as_float = float(value)
+            if math.isfinite(as_float) and Decimal(repr(as_float)) == value:
+                return repr(as_float)
+            return str(value)
+        return json.dumps(value, ensure_ascii=False)
+
+    return dump(nb, 0)
+
+
 def format_ipynb_string(src_contents: str, *, fast: bool, mode: Mode) -> FileContent:
     """Format Jupyter notebook.
 
@@ -1575,7 +1616,9 @@ def format_ipynb_string(src_contents: str, *, fast: bool, mode: Mode) -> FileCon
 
     trailing_newline = src_contents[-1] == "\n"
     modified = False
-    nb = json.loads(src_contents)
+    # Parse numbers as Decimal so that writing the notebook back cannot
+    # overflow, underflow, or round a number outside the formatted cells.
+    nb = json.loads(src_contents, parse_float=Decimal)
     try:
         validate_metadata(nb)
         code_cells = []
@@ -1601,7 +1644,7 @@ def format_ipynb_string(src_contents: str, *, fast: bool, mode: Mode) -> FileCon
     if modified:
         indent_match = re.search(r"\n([ \t]+)\"", src_contents)
         indent = indent_match.group(1) if indent_match else 1
-        dst_contents = json.dumps(nb, indent=indent, ensure_ascii=False)
+        dst_contents = _dumps_notebook(nb, indent)
         # A lone surrogate has no UTF-8 encoding, so it must stay escaped.
         dst_contents = dst_contents.encode("utf-8", "backslashreplace").decode("utf-8")
         if trailing_newline:
