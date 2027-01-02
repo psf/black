@@ -16,6 +16,9 @@
 - Preserve the JSON indentation of Jupyter notebooks when formatting a cell (#6026)
 - Skip Jupyter code cells containing a lone surrogate instead of failing to format the
   rest of the notebook (#6045)
+- Preserve JSON numbers in Jupyter notebooks that a binary float cannot represent,
+  such as `1e1000` in metadata or cell outputs, instead of rewriting them as
+  `Infinity`, `0.0`, or a rounded value when formatting a cell
 - Fix a crash that emptied a Jupyter notebook containing a lone surrogate, such as half
   of an emoji in a cell output (#5918)
 - Fix crashes and misformatting when docstrings or comment-only `# fmt: off` /
