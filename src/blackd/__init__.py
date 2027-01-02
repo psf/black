@@ -344,13 +344,13 @@ def parse_python_variant_header(value: str) -> tuple[bool, set[black.TargetVersi
                     raise InvalidVariantHeader("major version must be 2 or 3")
                 if len(rest) > 0:
                     minor = int(rest[0])
-                    if major == 2:
-                        raise InvalidVariantHeader("Python 2 is not supported")
                 else:
                     # Default to lowest supported minor version.
-                    minor = 7 if major == 2 else 3
+                    minor = 3
+                if major == 2:
+                    raise InvalidVariantHeader("Python 2 is not supported")
                 version_str = f"PY{major}{minor}"
-                if major == 3 and not hasattr(black.TargetVersion, version_str):
+                if not hasattr(black.TargetVersion, version_str):
                     raise InvalidVariantHeader(f"3.{minor} is not supported")
                 versions.add(black.TargetVersion[version_str])
             except (KeyError, ValueError):
