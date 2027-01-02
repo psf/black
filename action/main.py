@@ -23,6 +23,10 @@ BLACK_VERSION_RE = re.compile(
     r"(?:\s*,\s*(?:~=|==|!=|<=|>=|<|>|===)\s*[A-Za-z0-9*+._-]+)*)\s*$",
     re.IGNORECASE,
 )
+BLACK_REQUIRED_VERSION_RE = re.compile(
+    r"^(?:\d+|\d+(?:\.\d+)+(?:a|b|rc|\.post|\.dev)?\d*)$",
+    re.IGNORECASE,
+)
 EXTRAS_RE = re.compile(r"\[.*\]")
 EXPORT_SUBST_FAIL_RE = re.compile(r"\$Format:.*\$")
 
@@ -66,23 +70,21 @@ def read_version_specifier_from_pyproject() -> str:
         version = str(version).strip()
         if not version:
             return ""
-        # If bare version number or major version is provided, format accordingly:
-        if version[0] in "0123456789":
-            if "." in version:
-                version = f"=={version}"
-            else:
-                version = f"~={version}.0"
-        # Accept only version specifiers, as for the dependency arrays below, so
-        # this can't turn into a direct reference that installs something else.
-        if m := BLACK_VERSION_RE.match(f"black{version}"):
-            return m.group(1).strip()
-        print(
-            "::error::Invalid 'required-version' in pyproject.toml: expected a"
-            " version or version specifier, for example '26.1.0' or '>=26,<27'.",
-            file=sys.stderr,
-            flush=True,
-        )
-        sys.exit(1)
+        # Black's --required-version accepts only a major or exact version.
+        # Reject ranges here instead of installing a version that Black itself
+        # will reject when it reads the same value from pyproject.toml.
+        if not BLACK_REQUIRED_VERSION_RE.fullmatch(version):
+            print(
+                "::error::Invalid 'required-version' in pyproject.toml: expected a"
+                " major or exact version, for example '26' or '26.12.0'.",
+                file=sys.stderr,
+                flush=True,
+            )
+            sys.exit(1)
+        # If a bare version or major version is provided, format it for pip.
+        if "." in version:
+            return f"=={version}"
+        return f"~={version}.0"
 
     arrays = [
         *pyproject.get("dependency-groups", {}).values(),
