@@ -508,6 +508,15 @@ class BlackTestCase(BlackBaseTestCase):
         assert "\033[32m+b = 3\033[0m" in colored
         assert "\033[31m-b = 2\033[0m" in colored
 
+    def test_color_diff_highlights_only_trailing_spaces_and_tabs(self) -> None:
+        contents = "-    x\t  \r\n+    x \u00a0\r\n"
+        with patch.dict(os.environ, {"NO_COLOR": ""}):
+            colored = color_diff(contents)
+        assert (
+            colored
+            == "\033[31m-    x\033[41m\t  \033[0m\r\n\033[32m+    x \u00a0\033[0m\r\n"
+        )
+
     def test_piping_diff_with_color_respects_no_color(self) -> None:
         source, _ = read_data("cases", "expression.py")
         args = [

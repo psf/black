@@ -188,6 +188,8 @@
 
 <!-- Changes that improve Black's performance. -->
 
+- Speed up colored diffs for lines with long runs of spaces or tabs before
+  non-whitespace text (#6127)
 - Reduce memory use in the AST safety check by sharing repeated labels and indentation
   (#6056)
 - Clean up temporary cache file when `Cache.write` fails with `OSError` (#5970)

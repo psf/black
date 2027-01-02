@@ -139,11 +139,11 @@ def _color_line(line: str, color: str) -> str:
     Any trailing spaces or tabs are shown with a red background on top of the
     line color, so they stand out from the surrounding text.
     """
-    match = re.search(r"[ \t]+$", line)
-    if match is None:
+    stripped = line.rstrip(" \t")
+    if len(stripped) == len(line):
         return color + line + "\033[0m"  # color, reset
     # color, red background, reset
-    return color + line[: match.start()] + "\033[41m" + match[0] + "\033[0m"
+    return color + stripped + "\033[41m" + line[len(stripped) :] + "\033[0m"
 
 
 def style_output(message: str, **styles: Any) -> str:
