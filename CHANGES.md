@@ -36,6 +36,8 @@
   `%%bash` below `%%time`, instead of formatting their body as Python (#5930)
 - Fix crash when removing redundant parentheses would put multiple `# type: ignore`
   comments on the same line (#5943)
+- Fix crash producing invalid code when `# fmt: skip` is on the colon line of a
+  multiline `match` header (#5964)
 - Fix crash on a starred tuple target in nested parentheses that are split over lines,
   such as `((first,` ... `*rest)) = a` (#5971)
 - Fix crash on an awaited expression with several redundant parentheses, such as
