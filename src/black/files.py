@@ -245,6 +245,12 @@ def strip_specifier_set(specifier_set: SpecifierSet) -> SpecifierSet:
     for s in specifier_set:
         if "*" in str(s):
             specifiers.append(s)
+        elif s.operator == "~=" and len(Version(s.version).release) > 2:
+            # "~=3.9.1" means ">=3.9.1, ==3.9.*". Stripping it to "~=3.9"
+            # would widen it to every later minor version, so keep only the
+            # compatible-release upper bound that target versions can express.
+            version = Version(s.version)
+            specifiers.append(Specifier(f"=={version.major}.{version.minor}.*"))
         elif s.operator in ["~=", "==", ">=", "==="]:
             version = Version(s.version)
             stripped = Specifier(f"{s.operator}{version.major}.{version.minor}")
