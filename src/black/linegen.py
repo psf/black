@@ -2773,20 +2773,21 @@ def _normalize_comparison_operands(
     node: Node, mode: Mode, features: Collection[Feature]
 ) -> None:
     """Remove redundant parentheses around operands in comparison expressions."""
-    operands = [
-        operand for operand in _comparison_operands(node) if operand.type == syms.atom
-    ]
-    has_comments = any(_atom_has_inner_comments(operand) for operand in operands)
-    last_multiline = next(
-        (
-            operand
-            for operand in reversed(operands)
-            if _is_parenthesized_atom(operand)
+    operands: list[LN] = []
+    has_comments = False
+    last_multiline: LN | None = None
+    for operand in _comparison_operands(node):
+        if operand.type != syms.atom:
+            continue
+        operands.append(operand)
+        has_comments = has_comments or _atom_has_inner_comments(operand)
+        if (
+            _is_parenthesized_atom(operand)
             and not _is_disallowed_comparison_operand(operand)
             and _is_atom_multiline(operand, ignore_trailing_comments=True)
-        ),
-        None,
-    )
+        ):
+            last_multiline = operand
+    # The loop below changes the tree, so it can't be part of the one above.
     for operand in operands:
         # Keep at most one pair of multiline parentheses. If Black joins several of
         # them onto one line, they would be removed one pass at a time.
