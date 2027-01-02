@@ -366,7 +366,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     # Keep the first spelling for diff headers and distinguish stdin from ./-.
     sources: dict[Path | None, str] = {}
     for src in args.src:
-        key = None if src == "-" else Path(src).absolute()
+        key = None if src == "-" else Path(src).resolve()
         sources.setdefault(key, src)
     with ThreadPoolExecutor(max_workers=min(args.workers, len(sources))) as pool:
         results = list(

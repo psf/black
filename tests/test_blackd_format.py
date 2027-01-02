@@ -360,6 +360,11 @@ def test_diff_repeated_path(
     first, second = tmp_path / "b.py", tmp_path / "a.py"
     for src in (first, second):
         src.write_bytes(UNFORMATTED.encode())
+    (tmp_path / "sub").mkdir()
+    try:
+        (tmp_path / "link.py").symlink_to(first)
+    except OSError:
+        pass
 
     code = blackd_format.main([
         f"--url={blackd_url}",
@@ -369,6 +374,8 @@ def test_diff_repeated_path(
         str(first),
         "b.py",
         "./b.py",
+        "sub/../b.py",
+        *(["link.py"] if (tmp_path / "link.py").exists() else []),
     ])
 
     assert code == 0
