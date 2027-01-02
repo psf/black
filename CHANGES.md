@@ -167,6 +167,9 @@
   use bare carriage returns as line endings (#6033)
 - Reject non-string values for `include`, `exclude`, `extend-exclude`, and
   `force-exclude` in `pyproject.toml` before converting them to strings (#6029)
+- Infer only the compatible minor version from a `requires-python` compatible
+  release specifier with a micro version, such as `~=3.9.1`, instead of every
+  later minor version
 
 ### Packaging
 
