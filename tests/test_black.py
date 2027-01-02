@@ -2538,6 +2538,21 @@ class BlackTestCase(BlackBaseTestCase):
                 ],
             ),
             ("==3.8.*", [TargetVersion.PY38]),
+            # ~=3.9.1 pins the 3.9 series; ~=3.9 allows later minors.
+            ("~=3.9.1", [TargetVersion.PY39]),
+            ("~=3.10.0", [TargetVersion.PY310]),
+            (
+                "~=3.9",
+                [
+                    TargetVersion.PY39,
+                    TargetVersion.PY310,
+                    TargetVersion.PY311,
+                    TargetVersion.PY312,
+                    TargetVersion.PY313,
+                    TargetVersion.PY314,
+                    TargetVersion.PY315,
+                ],
+            ),
             (None, None),
             ("", None),
             ("invalid", None),
