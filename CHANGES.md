@@ -67,6 +67,9 @@
 
 <!-- Changes that affect Black's preview style -->
 
+- Keep parentheses around long bare implicitly concatenated string operands after
+  comparison operators in `string_processing` (#6005)
+
 - Keep parentheses around single-operator expressions in comprehension `in` clauses
   under `wrap_comprehension_in` instead of exploding an operand (#5856)
 - Fix comments being removed from a dict value in redundant parentheses when the key

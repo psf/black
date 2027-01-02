@@ -913,9 +913,16 @@ class StringParenStripper(StringTransformer, CustomSplitMapMixin):
                             (
                                 (
                                     LL[string_idx - 2].type in COMPARATORS
-                                    # A non-empty trailer, e.g. .format(x).
-                                    and LL[next_idx - 1].type in CLOSING_BRACKETS
-                                    and LL[next_idx - 2].type not in OPENING_BRACKETS
+                                    # A bare string or a non-empty trailer,
+                                    # e.g. .format(x).
+                                    and (
+                                        next_idx == string_idx + 1
+                                        or (
+                                            LL[next_idx - 1].type in CLOSING_BRACKETS
+                                            and LL[next_idx - 2].type
+                                            not in OPENING_BRACKETS
+                                        )
+                                    )
                                 )
                                 or (
                                     next_idx == string_idx + 1
@@ -931,7 +938,7 @@ class StringParenStripper(StringTransformer, CustomSplitMapMixin):
                     )
                     and self.has_custom_splits(LL[string_idx].value)
                 ):
-                    # Keep the merged string splittable. See #3497 and #3409.
+                    # Keep the merged string splittable. See #3497, #3409, and #3663.
                     continue
 
                 string_indices.append(string_idx)
