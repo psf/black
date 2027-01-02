@@ -242,9 +242,21 @@ def strip_specifier_set(specifier_set: SpecifierSet) -> SpecifierSet:
     https://peps.python.org/pep-0440/#version-specifiers
     """
     specifiers = []
+    has_other_specifier = any(s.operator != "!=" for s in specifier_set)
     for s in specifier_set:
         if "*" in str(s):
             specifiers.append(s)
+                elif (
+            s.operator == "!="
+            and len(Version(s.version).release) > 2
+            and has_other_specifier
+        ):
+            # Excluding one micro version, such as "!=3.9.0", still leaves
+            # the rest of that minor series. Target versions only name the
+            # minor series, and the "3.9" representative would compare equal
+            # to the excluded "3.9.0", so drop the exclusion when another
+            # specifier already bounds the result.
+            continue
         elif s.operator == "~=" and len(Version(s.version).release) > 2:
             # "~=3.9.1" means ">=3.9.1, ==3.9.*". Stripping it to "~=3.9"
             # would widen it to every later minor version, so keep only the
