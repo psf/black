@@ -4,6 +4,9 @@
 blank_issues_enabled: true
 
 contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/psf/black/security/advisories/new
+    about: Report suspected vulnerabilities privately to Black's maintainers.
   - name: Chat on Python Discord
     url: https://discord.gg/RtVdv86PrH
     about: >-

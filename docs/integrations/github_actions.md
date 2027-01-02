@@ -111,6 +111,11 @@ You can also configure the arguments passed to _Black_ via `options` (defaults t
 If you pass the `--check` flag, the [workflow will fail](labels/exit-code) if _Black_
 finds files that need to be formatted. Otherwise, Black will reformat discovered files.
 
+The action defaults to `--check --diff`, so a formatting difference causes the step to
+fail and the diff appears in the log. To reformat files in the runner's working
+directory, set `options` to omit `--check`. The action does not commit those changes to
+the repository.
+
 Here's an example configuration:
 
 ```yaml
