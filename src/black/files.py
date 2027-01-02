@@ -246,7 +246,7 @@ def strip_specifier_set(specifier_set: SpecifierSet) -> SpecifierSet:
     for s in specifier_set:
         if "*" in str(s):
             specifiers.append(s)
-                elif (
+        elif (
             s.operator == "!="
             and len(Version(s.version).release) > 2
             and has_other_specifier
