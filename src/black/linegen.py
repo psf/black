@@ -319,7 +319,8 @@ class LineGenerator(Visitor[Line]):
 
     def visit_funcdef(self, node: Node) -> Iterator[Line]:
         """Visit function definition."""
-        yield from self.line()
+        if not _is_same_line_after_fmt_skip(node):
+            yield from self.line()
 
         header = (
             ""
@@ -392,6 +393,13 @@ class LineGenerator(Visitor[Line]):
 
     def visit_simple_stmt(self, node: Node) -> Iterator[Line]:
         """Visit a statement without nested statements."""
+        if _is_same_line_after_fmt_skip(node):
+            # `# fmt: skip` hid the start of the expression (and the one-liner
+            # suite header) into a preceding STANDALONE_COMMENT. `node` only holds
+            # the tail after the hidden closing bracket, so wrapping or splitting
+            # it here would detach it from its left operand.
+            yield from self.visit_default(node)
+            return
         prev_type: int | None = None
         for i, child in enumerate(node.children):
             if prev_type is None or prev_type == token.SEMI:
@@ -2541,6 +2549,27 @@ def _is_hidden_by_fmt_skip(leaf: Leaf) -> bool:
         leaf.type == STANDALONE_COMMENT
         and leaf.fmt_pass_converted_first_leaf is not None
         and leaf.line_ranges_selected is None
+    )
+
+
+def _is_same_line_after_fmt_skip(node: Node) -> bool:
+    """Does `node` continue the same line as code hidden by `# fmt: skip`?
+
+    When `# fmt: skip` hides the header of a one-liner compound statement up to an
+    opening bracket, the rest of the expression is still a child of that statement
+    on the hidden closing bracket's line, not a new statement on its own line.
+    """
+    prev: LN | None = node.prev_sibling
+    if prev is None and node.parent is not None:
+        prev = node.parent.prev_sibling
+    if not isinstance(prev, Leaf) or not _is_hidden_by_fmt_skip(prev):
+        return False
+    leaf = next(node.leaves(), None)
+    return (
+        leaf is not None
+        and leaf.type != token.NEWLINE
+        and "\n" not in leaf.prefix
+        and not prev.value.endswith("\n")
     )
 
 
