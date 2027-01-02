@@ -63,6 +63,9 @@
 - Fix crash on a comment inside redundant parentheses that are followed by a type
   comment, such as `x = (f(a)  # comment` followed by `)  # type: int` (#6076)
 
+- Preserve `with` headers with `# fmt: skip` on an opening parenthesis to avoid
+  producing invalid code (#5865)
+
 ### Preview style
 
 <!-- Changes that affect Black's preview style -->
