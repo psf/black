@@ -15,9 +15,10 @@ from black.nodes import (
     first_leaf,
     furthest_ancestor_with_last_leaf,
     last_leaf,
+    preceding_leaf,
     syms,
 )
-from blib2to3.pgen2.token import ASYNC, NEWLINE
+from blib2to3.pgen2.token import ASYNC, DEDENT, NEWLINE
 
 
 def parse_line_ranges(line_ranges: Sequence[str]) -> list[tuple[int, int]]:
@@ -615,9 +616,33 @@ def _leaf_line_end(leaf: Leaf) -> int:
     """Returns the line number of the leaf node's last line."""
     if leaf.type == NEWLINE:
         return leaf.lineno
+    elif leaf.type == DEDENT:
+        return _block_line_end(leaf)
     else:
         # Leaf nodes like multiline strings can occupy multiple lines.
         return leaf.lineno + str(leaf).count("\n")
+
+
+def _block_line_end(dedent: Leaf) -> int:
+    """Returns the line number of the last line of the block that `dedent` closes.
+
+    The position of a DEDENT is the start of the next statement, so it can't be used.
+    The block ends with its last statement, or with the comments after it. Those are
+    in the prefixes of the DEDENTs.
+    """
+    block = dedent.parent and dedent.parent.parent
+    if block is not None and block.type == syms.case_block:
+        # A case can't be kept as written when the rest of its match is reindented.
+        return dedent.lineno
+    comment_lines = 0
+    leaf: Leaf | None = dedent
+    while leaf is not None and leaf.type == DEDENT:
+        comment_lines += leaf.prefix.count("\n")
+        leaf = preceding_leaf(leaf)
+    if leaf is None or leaf.type != NEWLINE:
+        # A `# fmt: off` region at the end of the block has no position.
+        return dedent.lineno
+    return leaf.lineno + comment_lines
 
 
 def _get_line_range(node_or_nodes: LN | list[LN]) -> set[int]:

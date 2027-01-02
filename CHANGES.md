@@ -62,6 +62,8 @@
   as `-> Annotated[Item, Body({}, example={"a": """` ... `"""})]` (#6075)
 - Fix crash on a comment inside redundant parentheses that are followed by a type
   comment, such as `x = (f(a)  # comment` followed by `)  # type: int` (#6076)
+- Fix `--line-ranges` reindenting an unselected class, function or other block when only
+  the statement below it is selected (#6128)
 
 ### Preview style
 
